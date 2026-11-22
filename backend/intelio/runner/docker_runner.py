@@ -12,13 +12,12 @@ The Celery worker calls :func:`run_enricher_container` instead of invoking
    appends warnings/errors to the ``EnrichmentRequest``).
 
 The container image is ``<ENRICHER_DOCKER_IMAGE_PREFIX>/<slug>`` (see
-:func:`_docker_image_slug`), e.g. ``cradle/enricher/virustotalenricher``.
+:meth:`~intelio.models.base.BaseEnricher.docker_image_slug`), e.g. ``cradle/enricher/virustotalenricher``.
 
 No database credentials, Django source code, or internal network routes are
 available inside the container.
 """
 
-import json
 import logging
 import os
 import tempfile
@@ -29,111 +28,11 @@ from django.conf import settings
 from entries.enums import EntryType, RelationReason
 from entries.models import Entry, EntryClass, Relation
 
-from ..models.base import EnrichmentRequest
+from ..models.base import BaseEnricher, EnrichmentRequest
 from .network import NETWORK_EXTERNAL, NETWORK_NONE, ensure_enricher_network, resolve_network_mode
 from .serializers import EnricherResult, deserialize_result, serialize_job
 
 logger = logging.getLogger(__name__)
-
-
-# Enrichers that need outbound internet access (all current ones do).
-# Enrichers that are purely offline (e.g. local file analysis) would use "none".
-_ENRICHERS_NEEDING_EXTERNAL_NETWORK = frozenset(
-    {
-        "DNSEnricher",
-        "VirusTotalEnricher",
-        "AbuseIPDBEnricher",
-        "CIRCLPDNSEnricher",
-        "MISPEnricher",
-        "MWDBEnricher",
-        "OpenCTIEnricher",
-        "URLScanEnricher",
-    }
-)
-
-
-def _default_network_for(enricher_type: str) -> str:
-    """Return the default Docker network mode for a given enricher type."""
-    if enricher_type in _ENRICHERS_NEEDING_EXTERNAL_NETWORK:
-        return NETWORK_EXTERNAL
-    return NETWORK_NONE
-
-
-def _build_extra_payload(enricher_type: str) -> dict:
-    """Build extra type-mapping payload to inject into the container job JSON.
-
-    These mappings are read from the database here (in the worker) and passed
-    as plain dicts so the container never needs a DB connection.
-    """
-    payload: dict = {}
-
-    if enricher_type in ("DNSEnricher", "CIRCLPDNSEnricher"):
-        from ..models.mappings.dns import DNSMapping
-
-        payload["dns_typemapping"] = {
-            record_type: ec.subtype for record_type, ec in DNSMapping.get_typemapping_rev().items() if ec is not None
-        }
-
-    elif enricher_type == "MISPEnricher":
-        from ..models.mappings.misp import MISPMapping
-
-        # Forward mapping: cradle_subtype -> [misp_attr_type, ...]
-        misp_typemapping: dict[str, list[str]] = {}
-        # Reverse mapping: misp_attr_type -> cradle_subtype
-        misp_rev_typemapping: dict[str, str] = {}
-
-        for mapping in MISPMapping.objects.select_related("internal_class").all():
-            subtype = mapping.internal_class.subtype
-            attr_type = mapping.attribute_type
-            misp_typemapping.setdefault(subtype, []).append(attr_type)
-            misp_rev_typemapping[attr_type] = subtype
-
-        payload["misp_typemapping"] = misp_typemapping
-        payload["misp_rev_typemapping"] = misp_rev_typemapping
-
-    elif enricher_type == "MWDBEnricher":
-        from ..models.mappings.mwdb import MWDBMapping
-
-        payload["mwdb_typemapping"] = {
-            mwdb_type: ec.subtype for mwdb_type, ec in MWDBMapping.get_typemapping_rev().items() if ec is not None
-        }
-
-    elif enricher_type == "OpenCTIEnricher":
-        from ..models.mappings.opencti import OpenCTIMapping
-
-        payload["opencti_rev_typemapping"] = {
-            opencti_type: ec.subtype
-            for opencti_type, ec in OpenCTIMapping.get_typemapping_rev().items()
-            if ec is not None
-        }
-
-    elif enricher_type == "URLScanEnricher":
-        from ..models.mappings.urlscan import URLScanMapping
-
-        payload["urlscan_typemapping"] = {
-            urlscan_type: ec.subtype
-            for urlscan_type, ec in URLScanMapping.get_typemapping_rev().items()
-            if ec is not None
-        }
-
-    return payload
-
-
-# Must stay aligned with backend/enrichers/build.sh image tags.
-_DOCKER_IMAGE_SLUG_OVERRIDES: dict[str, str] = {
-    "DNSEnricher": "dnsenricher",
-    "CIRCLPDNSEnricher": "circl_pdnsenricher",
-}
-
-
-def _docker_image_slug(enricher_type: str) -> str:
-    """Return the image repository segment (``<prefix>/<slug>``) for this enricher."""
-    return _DOCKER_IMAGE_SLUG_OVERRIDES.get(enricher_type, enricher_type.lower())
-
-
-def _image_name(enricher_type: str) -> str:
-    prefix = settings.ENRICHER_DOCKER_IMAGE_PREFIX
-    return f"{prefix}/{_docker_image_slug(enricher_type)}"
 
 
 def _apply_result(
@@ -147,7 +46,6 @@ def _apply_result(
     Creates ``Entry`` rows (via ``get_or_create``) and bulk-creates ``Relation``
     rows.  Appends any warnings/errors to the ``EnrichmentRequest``.
     """
-    # Cache entry-class lookups within this call
     ec_cache: dict[str, EntryClass] = {}
 
     def _get_ec(subtype: str) -> EntryClass:
@@ -221,6 +119,7 @@ def run_enricher_container(
         An :class:`~.serializers.EnricherResult` with relations, warnings, errors.
 
     Raises:
+        ``ValueError``: If ``enricher_type`` names no ``BaseEnricher`` subclass.
         ``docker.errors.ImageNotFound``: If the image is not in the registry
             (including after an attempted pull).
         ``docker.errors.DockerException`` / ``docker.errors.APIError``: On other
@@ -228,10 +127,12 @@ def run_enricher_container(
         ``pydantic.ValidationError`` / ``json.JSONDecodeError``: If stdout is
             non-empty but not valid ``EnricherResult`` JSON.
     """
-    # Determine network mode: enrichers that call external APIs need outbound internet.
-    # All current enrichers except a hypothetical offline one need external access.
-    # Admins can override per-enricher via EnricherSettings.settings["network"].
-    network_setting = enricher_settings.get("network", _default_network_for(enricher_type))
+    enricher_class = BaseEnricher.get_subclass(enricher_type)
+    if enricher_class is None:
+        raise ValueError(f"Unknown enricher type: {enricher_type}")
+
+    default_network = NETWORK_EXTERNAL if enricher_class.needs_external_network else NETWORK_NONE
+    network_setting = enricher_settings.get("network", default_network)
     external_network = settings.ENRICHER_EXTERNAL_NETWORK
 
     if network_setting == NETWORK_EXTERNAL:
@@ -239,13 +140,9 @@ def run_enricher_container(
 
     network_mode = resolve_network_mode(network_setting, external_network)
 
-    # Build the sentinel entry info (name + class subtype only — no DB inside container)
     sentinel = request.entry
     enrichment_entry_name = sentinel.name
     enrichment_entry_class = sentinel.entry_class.subtype
-
-    # Build optional type mappings for enrichers that need them (no DB inside container)
-    extra_payload = _build_extra_payload(enricher_type)
 
     job_json = serialize_job(
         enricher_type=enricher_type,
@@ -253,16 +150,10 @@ def run_enricher_container(
         entries=entries,
         enrichment_entry_name=enrichment_entry_name,
         enrichment_entry_class=enrichment_entry_class,
-        dns_typemapping=extra_payload.get("dns_typemapping"),
+        extra=enricher_class.job_payload(),
     )
 
-    # Inject additional mapping payloads directly into the JSON
-    if extra_payload:
-        job_dict = json.loads(job_json)
-        job_dict.update(extra_payload)
-        job_json = json.dumps(job_dict)
-
-    image = _image_name(enricher_type)
+    image = f"{settings.ENRICHER_DOCKER_IMAGE_PREFIX}/{enricher_class.docker_image_slug()}"
     mem_limit = settings.ENRICHER_MEM_LIMIT
     cpu_quota = settings.ENRICHER_CPU_QUOTA
     timeout = settings.ENRICHER_TIMEOUT
@@ -365,7 +256,6 @@ def run_enricher_container(
 
     result = deserialize_result(stdout)
 
-    # Apply result to DB (Entry/Relation creation, warnings, errors)
     _apply_result(result, request, enricher_type, request.access_vector)
 
     return result

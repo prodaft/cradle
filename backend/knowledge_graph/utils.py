@@ -7,7 +7,6 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.models import IntegerField, Q, QuerySet, Value
 
-from entries.managers import fieldtype
 from entries.models import Edge, Entry
 
 User = get_user_model()
@@ -174,12 +173,12 @@ def get_edges_for_paths(
     """
     target_array = "ARRAY[%s]" % ",".join(str(int(t)) for t in targets)
 
-    inner_sql = f"""
+    inner_sql = """
         SELECT DISTINCT ON (id) id, src AS source, dst AS target, age AS cost
         FROM edges
         WHERE created_at <= %s
           AND last_seen_at >= %s
-          AND (%s & access_vector) = '{fieldtype.get_prep_value(0)}'
+          AND (access_vector | %s) = %s
         ORDER BY id, age
     """
 
@@ -193,10 +192,12 @@ def get_edges_for_paths(
         );
     """
 
+    vector = user.access_vector  # computed with a query; read once
     params = [
         end_time,
         start_time,
-        user.access_vector_inv,
+        vector,
+        vector,
         start_id,
     ]
 

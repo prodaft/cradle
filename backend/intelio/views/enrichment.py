@@ -55,13 +55,13 @@ class EnrichmentRequestObjectMixin:
 
     enrichment_prefetch = ("enrichers_settings", "entities")
 
-    def get_enrichment_request(self, pk, user):
-        """Return EnrichmentRequest by pk if user has access, else None."""
+    def get_enrichment_request(self, pk, user) -> EnrichmentRequest:
+        """Return the EnrichmentRequest by pk if user has access, else raise EnrichmentNotFoundException."""
         queryset = EnrichmentRequest.objects.get_accessible_by(user)
         try:
             return queryset.prefetch_related(*self.enrichment_prefetch).get(pk=pk)
         except EnrichmentRequest.DoesNotExist:
-            return None
+            raise EnrichmentNotFoundException(detail="That enrichment could not be found.") from None
 
     def _check_owner_or_admin(self, enrichment_request, user, action: str):
         """Raise PermissionDeniedException if user is not owner or admin."""
@@ -119,7 +119,6 @@ class EnrichmentSubclassesAPIView(APIView):
                 "enabled": subclass.__name__ in enabled_enrichers,
             }
             for subclass in subclasses
-            if hasattr(subclass, "display_name")
         ]
 
         node = parse_search(request.query_params.get("search"))
@@ -397,9 +396,6 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
         """Retrieve enrichment request details."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
 
-        if enrichment_request is None:
-            raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
-
         self._check_owner_or_admin(enrichment_request, request.user, "view")
         serializer = EnrichmentRequestDetailSerializer(enrichment_request)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -407,9 +403,6 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
     def delete(self, request: Request, enrichment_id: uuid.UUID) -> Response:
         """Delete an enrichment request."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
-
-        if enrichment_request is None:
-            raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
 
         from entries.tasks import refresh_edges_materialized_view
 
@@ -448,9 +441,6 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
     def post(self, request: Request, enrichment_id: uuid.UUID) -> Response:
         """Restart an enrichment request."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
-
-        if enrichment_request is None:
-            raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
 
         self._check_owner_or_admin(enrichment_request, request.user, "restart")
         with transaction.atomic():
@@ -571,9 +561,6 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
     def get(self, request: Request, enrichment_id: uuid.UUID) -> Response:
         """Retrieve relations created by an enrichment request, optionally filtered by enricher type."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
-
-        if enrichment_request is None:
-            raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
 
         self._check_owner_or_admin(enrichment_request, request.user, "view")
 

@@ -13,8 +13,8 @@ from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from user.models import CradleUser, UserSession
 from user.testing import session_access_token
+from user.websocket import CLOSE_UNAUTHENTICATED
 
-from ..consumers import CLOSE_UNAUTHENTICATED
 from ..models import AccessRequestNotification, MessageNotification
 
 
@@ -57,9 +57,9 @@ class NotificationSocketTest(TransactionTestCase):
         self.assertEqual((await comm.receive_output(timeout=5))["code"], CLOSE_UNAUTHENTICATED)
 
     async def test_closes_without_auth(self):
-        from .. import consumers
+        from user import websocket
 
-        with patch.object(consumers, "AUTH_TIMEOUT", 0.05):
+        with patch.object(websocket, "AUTH_TIMEOUT", 0.05):
             comm = await self._communicator(self.user)
             await comm.connect()
             self.assertEqual((await comm.receive_output(timeout=5))["code"], CLOSE_UNAUTHENTICATED)

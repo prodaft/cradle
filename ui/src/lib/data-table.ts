@@ -6,6 +6,7 @@ import {
     columnSizingFeature,
     columnVisibilityFeature,
     metaHelper,
+    type PaginationState,
     type ReactTable,
     type Row,
     rowExpandingFeature,
@@ -13,6 +14,7 @@ import {
     rowSelectionFeature,
     rowSortingFeature,
     tableFeatures,
+    type Updater,
 } from '@tanstack/react-table';
 
 interface DataTableColumnMeta {
@@ -68,5 +70,31 @@ export function getCommonPinningStyles<TData extends object>({
         background: isPinned ? 'var(--background)' : 'var(--background)',
         width: column.getSize(),
         zIndex: isPinned ? 1 : undefined,
+    };
+}
+
+/**
+ * `onPaginationChange` for a server-paginated table whose 1-based `page` and `pageSize`
+ * live outside the table (URL search params, parent state). A new page size calls
+ * `onPageSizeChange` (callers usually return to page 1); a new page calls `onPageChange`.
+ */
+export function serverPaginationChange(
+    { page, pageSize }: { page: number; pageSize: number },
+    {
+        onPageChange,
+        onPageSizeChange,
+    }: {
+        onPageChange: (page: number) => void;
+        onPageSizeChange: (pageSize: number) => void;
+    },
+) {
+    return (updater: Updater<PaginationState>) => {
+        const current = { pageIndex: page - 1, pageSize };
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        if (next.pageSize !== pageSize) {
+            onPageSizeChange(next.pageSize);
+        } else if (next.pageIndex + 1 !== page) {
+            onPageChange(next.pageIndex + 1);
+        }
     };
 }

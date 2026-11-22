@@ -7,22 +7,13 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -34,7 +25,12 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import {
+    type DataTableColumnDef,
+    dataTableFeatures,
+    serverPaginationChange,
+} from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { cn, formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
@@ -140,7 +136,8 @@ export default function FilesList({
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
     }, [page, pageSize, orderBy, scope, searchState]);
-    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
+    const { rowSelection, setRowSelection, clearSelection } =
+        usePageRowSelection(listQuery);
 
     const {
         data: filesPage,
@@ -220,11 +217,11 @@ export default function FilesList({
             toast.success(
                 `Queued ${checkedIds.length} file${checkedIds.length > 1 ? 's' : ''} for reprocessing`,
             );
-            setRowSelection({});
+            clearSelection();
         } catch (_error) {
             // Error handled by mutation
         }
-    }, [checkedIds, reprocessFile, setRowSelection]);
+    }, [checkedIds, reprocessFile, clearSelection]);
 
     const deleteFile = useMutation({
         mutationFn: async (id: string) => {
@@ -253,7 +250,7 @@ export default function FilesList({
             toast.success(
                 `Deleted ${fileIds.length} file${fileIds.length > 1 ? 's' : ''}`,
             );
-            setRowSelection({});
+            clearSelection();
         } catch (error) {
             const parsed = await parseAPIError(error);
             toast.error(getDisplayMessage(parsed));
@@ -274,16 +271,7 @@ export default function FilesList({
         [checkedIds],
     );
 
-    const goTo = useCallback(
-        (target: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: ((prev: any) => ({ ...prev, files_page: target })) as any,
-                replace: true,
-            });
-        },
-        [router, location.pathname],
-    );
+    const { goToPage, changePageSize } = useSearchParamPaging('files');
 
     const applySearch = useCallback(
         (state: SearchState) => {
@@ -300,69 +288,9 @@ export default function FilesList({
         [search, router, location.pathname],
     );
 
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
-
-    const changePageSize = useCallback(
-        (size: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    files_page: 1,
-                    files_pagesize: size,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
-
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-
-            if (size !== pageSize) {
-                changePageSize(size);
-            } else if (target !== page) {
-                goTo(target);
-            }
-        },
-        [page, pageSize, goTo, changePageSize],
-    );
-
     const columns = useMemo<DataTableColumnDef<FileRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<FileRow>(),
             {
                 accessorKey: 'name',
                 id: 'name',
@@ -602,14 +530,10 @@ export default function FilesList({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goToPage, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: true,
         manualPagination: true,
         enableSorting: false,
@@ -699,40 +623,24 @@ export default function FilesList({
                     Clear
                 </ActionBarClose>
             </ActionBar>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
                     if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                            file
-                            {pendingDeleteIds.length > 1 ? 's' : ''}?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                deleteFiles(pendingDeleteIds);
-                                setPendingDeleteIds([]);
-                                setIsDeleteOpen(false);
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={
+                    <>
+                        Are you sure you want to delete {pendingDeleteIds.length} file
+                        {pendingDeleteIds.length > 1 ? 's' : ''}?
+                    </>
+                }
+                onConfirm={() => {
+                    deleteFiles(pendingDeleteIds);
+                    setPendingDeleteIds([]);
+                    setIsDeleteOpen(false);
+                }}
+            />
         </div>
     );
 }

@@ -1,19 +1,10 @@
 import PageHeader from '@/components/base/page-header';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -242,42 +233,27 @@ export default function ReportTemplatesList() {
                 copyFrom={copyFrom}
                 onCreated={(template) => openTemplate(template.id)}
             />
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingDelete !== null}
                 onOpenChange={(open) => {
                     if (!open) setPendingDelete(null);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Delete report template?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            "{pendingDelete?.name}" will be deleted with its images and
-                            fonts. Existing reports keep their files; regenerating one
-                            uses the default template
-                            {pendingDelete?.is_default
-                                ? ', which goes back to the built-in one'
-                                : ''}
-                            .
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                if (pendingDelete)
-                                    deleteTemplate.mutate(pendingDelete.id);
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title='Delete report template?'
+                description={
+                    <>
+                        "{pendingDelete?.name}" will be deleted with its images and
+                        fonts. Existing reports keep their files; regenerating one uses
+                        the default template
+                        {pendingDelete?.is_default
+                            ? ', which goes back to the built-in one'
+                            : ''}
+                        .
+                    </>
+                }
+                onConfirm={() => {
+                    if (pendingDelete) deleteTemplate.mutate(pendingDelete.id);
+                }}
+            />
         </div>
     );
 }

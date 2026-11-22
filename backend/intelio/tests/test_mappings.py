@@ -2,13 +2,16 @@
 
 import uuid
 
-from django.test import TestCase
+from django.db import models
+from django.test import SimpleTestCase, TestCase
+from django.test.utils import isolate_apps
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from entries.enums import EntryType
 from entries.models import EntryClass
+from intelio.models.base import ClassMapping
 from intelio.models.mappings.catalyst import CatalystMapping
 from user.models import CradleUser, UserRoles
 
@@ -96,3 +99,12 @@ class MappingSchemaViewTest(TestCase):
         response = self.client.delete(self.detail_url(uuid.uuid4()))
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+@isolate_apps("intelio")
+class MappingDisplayNameTestCase(SimpleTestCase):
+    def test_concrete_mapping_requires_display_name(self):
+        with self.assertRaisesMessage(TypeError, "must define a class attribute 'display_name'"):
+
+            class UnnamedMapping(ClassMapping):
+                external_type = models.CharField(max_length=10)

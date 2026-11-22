@@ -7,23 +7,18 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
+import {
+    dataTableFeatures,
+    serverPaginationChange,
+    type DataTableColumnDef,
+} from '@/lib/data-table';
 import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
@@ -68,57 +63,12 @@ export default function DigestsTable({
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = usePageRowSelection(selectionKey);
-
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
-
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-
-            if (size !== pageSize) {
-                onPageSizeChange(size);
-            } else if (target !== page) {
-                onPageChange(target);
-            }
-        },
-        [page, pageSize, onPageChange, onPageSizeChange],
-    );
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection(selectionKey);
 
     const columns = useMemo<DataTableColumnDef<DigestRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<DigestRow>(),
             {
                 accessorKey: 'title',
                 id: 'title',
@@ -267,24 +217,16 @@ export default function DigestsTable({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: onPageChange, onPageSizeChange: onPageSizeChange },
+        ),
         enableRowSelection: true,
         manualPagination: true,
         enableSorting: false,
         pageCount: totalPages,
         rowCount: totalCount,
     });
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
 
     const confirmDelete = useCallback(() => {
         if (checkedIds.length === 0) return;
@@ -373,41 +315,25 @@ export default function DigestsTable({
                 <ActionBarSeparator />
                 <ActionBarClose className='px-2 text-sm'>Clear</ActionBarClose>
             </ActionBar>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
                     if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                            digest
-                            {pendingDeleteIds.length > 1 ? 's' : ''}?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                if (pendingDeleteIds.length > 0) {
-                                    deleteDigests(pendingDeleteIds);
-                                    setPendingDeleteIds([]);
-                                }
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={
+                    <>
+                        Are you sure you want to delete {pendingDeleteIds.length} digest
+                        {pendingDeleteIds.length > 1 ? 's' : ''}?
+                    </>
+                }
+                onConfirm={() => {
+                    if (pendingDeleteIds.length > 0) {
+                        deleteDigests(pendingDeleteIds);
+                        setPendingDeleteIds([]);
+                    }
+                }}
+            />
         </>
     );
 }

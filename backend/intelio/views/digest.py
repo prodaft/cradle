@@ -251,7 +251,6 @@ class DigestSubclassesAPIView(APIView):
                 "infer_entities": getattr(subclass, "infer_entities", False),
             }
             for subclass in subclasses
-            if hasattr(subclass, "display_name")
         ]
 
         serializer = DigestSubclassSerializer(subclass_data, many=True)

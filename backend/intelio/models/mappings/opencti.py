@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import models
 
 from ..base import ClassMapping
@@ -14,6 +12,7 @@ class OpenCTIMapping(ClassMapping):
     """
 
     display_name = "opencti"
+    external_type_field = "observable_type"
 
     # OpenCTI STIX Cyber Observable type choices
     # Based on: https://docs.oasis-open.org/cti/stix/v2.1/stix-v2.1.html
@@ -59,20 +58,6 @@ class OpenCTIMapping(ClassMapping):
         choices=OBSERVABLE_TYPE_CHOICES,
         help_text="OpenCTI STIX Cyber Observable type",
     )
-
-    @classmethod
-    def get_typemapping_rev(cls):
-        """Returns a dictionary mapping OpenCTI observable types to EntryClass objects.
-
-        Returns:
-            dict: Mapping of observable_type to EntryClass.
-        """
-        typemapping = defaultdict(lambda: None)
-
-        for mapping in cls.objects.all():
-            typemapping[mapping.observable_type] = mapping.internal_class
-
-        return typemapping
 
     def __str__(self):
         return f"OpenCTI {self.observable_type} -> {self.internal_class.subtype}"

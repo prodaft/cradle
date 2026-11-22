@@ -13,6 +13,7 @@ from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from user.models import CradleUser
 from user.testing import session_access_token
+from user.websocket import CLOSE_UNAUTHENTICATED
 
 from ..collab import consumers
 from ..collab.changes import InvalidChangeSet, apply_changes, replace_all
@@ -110,7 +111,7 @@ class NoteCollabConsumerTest(TransactionTestCase):
         )
         await comm.connect()
         await comm.send_json_to({"type": "auth"})
-        self.assertEqual((await comm.receive_output(timeout=5))["code"], consumers.CLOSE_UNAUTHENTICATED)
+        self.assertEqual((await comm.receive_output(timeout=5))["code"], CLOSE_UNAUTHENTICATED)
 
     async def test_rejects_user_without_access(self):
         comm = await self.connect(self.reader)  # fleeting note: author only

@@ -1,6 +1,7 @@
 from django.db import models
 
 from ..base import BaseEnricher
+from ..mappings.mwdb import MWDBMapping
 
 
 class MWDBEnricher(BaseEnricher):
@@ -12,6 +13,7 @@ class MWDBEnricher(BaseEnricher):
     """
 
     display_name = "MWDB"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(max_length=255, help_text="MWDB API key from https://mwdb.cert.pl/"),
@@ -22,3 +24,7 @@ class MWDBEnricher(BaseEnricher):
             help_text="Extract related hashes (parents, children) as separate entries",
         ),
     }
+
+    @classmethod
+    def job_payload(cls) -> dict:
+        return {"mwdb_typemapping": MWDBMapping.subtype_mapping()}

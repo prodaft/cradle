@@ -1,6 +1,7 @@
 from django.db import models
 
 from ..base import BaseEnricher
+from ..mappings.opencti import OpenCTIMapping
 
 
 class OpenCTIEnricher(BaseEnricher):
@@ -12,6 +13,7 @@ class OpenCTIEnricher(BaseEnricher):
     """
 
     display_name = "OpenCTI"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(max_length=255, help_text="OpenCTI API token"),
@@ -25,3 +27,7 @@ class OpenCTIEnricher(BaseEnricher):
             help_text="Extract related observables from reports as separate entries",
         ),
     }
+
+    @classmethod
+    def job_payload(cls) -> dict:
+        return {"opencti_rev_typemapping": OpenCTIMapping.subtype_mapping()}

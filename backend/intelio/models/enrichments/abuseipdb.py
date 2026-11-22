@@ -12,6 +12,7 @@ class AbuseIPDBEnricher(BaseEnricher):
     """
 
     display_name = "AbuseIPDB"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(

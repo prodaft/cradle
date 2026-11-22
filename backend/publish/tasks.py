@@ -26,18 +26,19 @@ def _get_report(report_id):
         return None
 
 
-def _notify_error(report, action):
-    """Tell the owner that ``action`` failed, unless the report was deleted meanwhile."""
+def _notify_error(report):
+    """Tell the owner that generating the report failed, unless the report was deleted meanwhile."""
     if report.user and PublishedReport.objects.filter(pk=report.pk).exists():
         ReportProcessingErrorNotification.objects.create(
             user=report.user,
-            message=f"There was an error {action} your report: {report.title}",
+            message=f"There was an error generating your report: {report.title}",
             published_report=report,
             error_message=report.error_message,
         )
 
 
 def _notify_ready(report):
+    """Tell the owner the report is ready."""
     if report.user:
         ReportRenderNotification.objects.create(
             user=report.user,
@@ -58,7 +59,7 @@ def generate_report(report_id):
         if publisher is None:
             raise ValueError("Strategy not found.")
         if not publisher.create_report(report):
-            _notify_error(report, "generating")
+            _notify_error(report)
             return
 
         report.status = ReportStatus.DONE
@@ -67,5 +68,5 @@ def generate_report(report_id):
     except Exception:
         logger.exception("Report generation failed for report %s.", report_id)
         report.mark_error("An unknown error occurred while generating the report. Please contact your administrator.")
-        _notify_error(report, "generating")
+        _notify_error(report)
         raise

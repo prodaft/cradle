@@ -12,6 +12,7 @@ class VirusTotalEnricher(BaseEnricher):
     """
 
     display_name = "VirusTotal"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(

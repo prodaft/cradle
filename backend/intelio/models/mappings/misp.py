@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import models
 
 from ..base import ClassMapping
@@ -14,6 +12,7 @@ class MISPMapping(ClassMapping):
     """
 
     display_name = "misp"
+    external_type_field = "attribute_type"
 
     # MISP attribute type choices
     # Based on: https://www.misp-project.org/datamodels/
@@ -65,20 +64,6 @@ class MISPMapping(ClassMapping):
         choices=ATTRIBUTE_TYPE_CHOICES,
         help_text="MISP attribute type",
     )
-
-    @classmethod
-    def get_typemapping_rev(cls):
-        """Returns a dictionary mapping MISP attribute types to EntryClass objects.
-
-        Returns:
-            dict: Mapping of attribute_type to EntryClass.
-        """
-        typemapping = defaultdict(lambda: None)
-
-        for mapping in cls.objects.all():
-            typemapping[mapping.attribute_type] = mapping.internal_class
-
-        return typemapping
 
     def __str__(self):
         return f"MISP {self.attribute_type} -> {self.internal_class.subtype}"

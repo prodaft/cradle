@@ -33,6 +33,7 @@ import {
     dataTableFeatures,
     type DataTableFeatures,
     type DataTableRow,
+    serverPaginationChange,
 } from '@/lib/data-table';
 import type {
     QualifierSpec,
@@ -291,7 +292,7 @@ export default function Relations({ obj }: RelationsProps) {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
 
-    const [rowSelection, setRowSelection] = usePageRowSelection([
+    const { rowSelection, setRowSelection } = usePageRowSelection([
         obj.id,
         depth,
         page,
@@ -526,16 +527,16 @@ export default function Relations({ obj }: RelationsProps) {
         onColumnVisibilityChange: setColumnVisibility,
         onExpandedChange: setExpanded,
         autoResetExpanded: false,
-        onPaginationChange: (updater) => {
-            const current = { pageIndex: page - 1, pageSize };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            if (next.pageSize !== pageSize) {
-                setPageSize(next.pageSize);
-                setPage(1);
-            } else if (next.pageIndex + 1 !== page) {
-                setPage(next.pageIndex + 1);
-            }
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            {
+                onPageChange: setPage,
+                onPageSizeChange: (size) => {
+                    setPageSize(size);
+                    setPage(1);
+                },
+            },
+        ),
         manualPagination: true,
         pageCount: totalPages,
         enableRowSelection: true,

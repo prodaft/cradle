@@ -1,6 +1,7 @@
 from django.db import models
 
 from ..base import BaseEnricher
+from ..mappings.urlscan import URLScanMapping
 
 
 class URLScanEnricher(BaseEnricher):
@@ -12,6 +13,7 @@ class URLScanEnricher(BaseEnricher):
     """
 
     display_name = "URLScan"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(
@@ -46,3 +48,7 @@ class URLScanEnricher(BaseEnricher):
             help_text="Extract discovered IPs and domains as separate entries",
         ),
     }
+
+    @classmethod
+    def job_payload(cls) -> dict:
+        return {"urlscan_typemapping": URLScanMapping.subtype_mapping()}

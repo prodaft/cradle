@@ -9,20 +9,11 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -33,7 +24,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import {
+    dataTableFeatures,
+    serverPaginationChange,
+    type DataTableColumnDef,
+} from '@/lib/data-table';
 import {
     sortFromUrl,
     sortToOrderBy,
@@ -83,12 +79,8 @@ export default function ReportsList() {
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = usePageRowSelection([
-        page,
-        pageSize,
-        appliedSearch,
-        statusFilter,
-    ]);
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection([page, pageSize, appliedSearch, statusFilter]);
     const queryClient = useQueryClient();
 
     const searchState = useMemo<SearchState>(() => {
@@ -157,11 +149,6 @@ export default function ReportsList() {
         },
     });
 
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
-
     const orderBy = sortToOrderBy(searchState.sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY;
 
     const listQuery = useMemo((): ListQuery => {
@@ -187,36 +174,7 @@ export default function ReportsList() {
 
     const totalPages = reports?.total_pages || 1;
 
-    const goTo = useCallback(
-        (target: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: ((prev: any) => ({ ...prev, reports_page: target })) as any,
-                replace: true,
-            });
-        },
-        [router, location.pathname],
-    );
-
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-            if (size !== pageSize) {
-                router.navigate({
-                    to: location.pathname as any,
-                    search: {
-                        ...search,
-                        reports_page: 1,
-                        reports_pagesize: size,
-                    } as any,
-                    replace: true,
-                });
-            } else if (target !== page) {
-                goTo(target);
-            }
-        },
-        [page, pageSize, search, router, location.pathname, goTo],
-    );
+    const { goToPage, changePageSize } = useSearchParamPaging('reports');
 
     const { mutateAsync: deleteReport } = useMutation({
         mutationFn: async (id: string) => {
@@ -262,7 +220,7 @@ export default function ReportsList() {
                 queryKey: queryKeys.reports.lists(),
             });
 
-            setRowSelection({});
+            clearSelection();
         } catch (error) {
             const parsed = await parseAPIError(error);
             toast.error(getDisplayMessage(parsed));
@@ -317,13 +275,13 @@ export default function ReportsList() {
                     );
                 }
 
-                setRowSelection({});
+                clearSelection();
             } catch (error) {
                 const parsed = await parseAPIError(error);
                 toast.error(getDisplayMessage(parsed));
             }
         },
-        [retryReport, setRowSelection],
+        [retryReport, clearSelection],
     );
 
     const download = useCallback(
@@ -355,35 +313,7 @@ export default function ReportsList() {
 
     const columns = useMemo<DataTableColumnDef<ReportRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<ReportRow>(),
             {
                 accessorKey: 'title',
                 id: 'title',
@@ -529,14 +459,10 @@ export default function ReportsList() {
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goToPage, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: true,
         manualPagination: true,
         enableSorting: false,
@@ -585,7 +511,7 @@ export default function ReportsList() {
             <ActionBar
                 open={checkedIds.length > 0}
                 onOpenChange={(open) => {
-                    if (!open) setRowSelection({});
+                    if (!open) clearSelection();
                 }}
             >
                 <ActionBarSelection>
@@ -626,30 +552,18 @@ export default function ReportsList() {
                 <ActionBarSeparator />
                 <ActionBarClose className='px-2 text-sm'>Clear</ActionBarClose>
             </ActionBar>
-            <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                            {pendingDeleteIds.length > 1 ? 'reports' : 'report'}? This
-                            action is irreversible.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => deleteReports(pendingDeleteIds)}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={setIsDeleteOpen}
+                description={
+                    <>
+                        Are you sure you want to delete {pendingDeleteIds.length}{' '}
+                        {pendingDeleteIds.length > 1 ? 'reports' : 'report'}? This
+                        action is irreversible.
+                    </>
+                }
+                onConfirm={() => deleteReports(pendingDeleteIds)}
+            />
         </div>
     );
 }

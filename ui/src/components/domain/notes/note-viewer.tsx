@@ -1,4 +1,5 @@
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import ShareNoteDialog from '@/components/domain/notes/dialogs/share-note-dialog';
 import RestrictedNote from '@/components/domain/notes/restricted-note';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
@@ -1219,53 +1220,20 @@ export default function NoteViewer() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete this note? This action is
-                            irreversible.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={deleteCurrentNote}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-            <AlertDialog open={isUnpublishOpen} onOpenChange={setIsUnpublishOpen}>
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Unpublish this note?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The note becomes a private draft again. It is removed from
-                            the graph, and only you can see it until you share it or
-                            publish it again.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={unpublish}
-                        >
-                            Unpublish
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={setIsDeleteOpen}
+                description='Are you sure you want to delete this note? This action is irreversible.'
+                onConfirm={deleteCurrentNote}
+            />
+            <ConfirmDialog
+                open={isUnpublishOpen}
+                onOpenChange={setIsUnpublishOpen}
+                title='Unpublish this note?'
+                description='The note becomes a private draft again. It is removed from the graph, and only you can see it until you share it or publish it again.'
+                confirmLabel='Unpublish'
+                onConfirm={unpublish}
+            />
             {isFleeting && isAuthor && (
                 <ShareNoteDialog
                     open={isShareOpen}

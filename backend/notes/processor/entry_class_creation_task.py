@@ -12,10 +12,6 @@ from .base_task import BaseTask
 
 
 class EntryClassCreationTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return False
-
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[Signature, Iterable[Entry]]:
         """Create the entry classes that are missing for a note.
 

@@ -186,6 +186,16 @@ class EntryListCompressedTreeSerializer(serializers.BaseSerializer):
         return tree
 
 
+class FlattenEntryClassMixin:
+    """Serialize the nested ``entry_class`` as top-level fields; the entry's own fields win on a name clash."""
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        for key, value in representation.pop("entry_class").items():
+            representation.setdefault(key, value)
+        return representation
+
+
 class EntryClassSerializerMinimal(serializers.ModelSerializer):
     """Minimal entry class: type, subtype, color."""
 
@@ -194,7 +204,7 @@ class EntryClassSerializerMinimal(serializers.ModelSerializer):
         fields = ["type", "subtype", "color"]
 
 
-class EntrySerializerMinimal(serializers.ModelSerializer):
+class EntrySerializerMinimal(FlattenEntryClassMixin, serializers.ModelSerializer):
     """Minimal entry: id, name, entry_class (flattened)."""
 
     entry_class = EntryClassSerializerMinimal(read_only=True)
@@ -202,18 +212,6 @@ class EntrySerializerMinimal(serializers.ModelSerializer):
     class Meta:
         model = Entry
         fields = ["id", "name", "entry_class"]
-
-    def to_representation(self, instance):
-        """Flatten entry_class fields into the representation."""
-        representation = super().to_representation(instance)
-        entry_class_repr = representation.pop("entry_class")
-
-        for key in entry_class_repr:
-            if key in representation:
-                continue
-            representation[key] = entry_class_repr[key]
-
-        return representation
 
 
 class EntryClassOptionsField(serializers.ListField):
@@ -426,7 +424,7 @@ class EntryResponseSerializerExtension(OpenApiSerializerExtension):
         return schema
 
 
-class EntryResponseSerializer(serializers.ModelSerializer):
+class EntryResponseSerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
     """Entry with flattened entry_class fields for API responses."""
 
     description = serializers.CharField(required=False, allow_blank=True)
@@ -435,29 +433,6 @@ class EntryResponseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Entry
         fields = ["id", "name", "description", "entry_class"]
-
-    def to_representation(self, instance):
-        """Flatten entry_class fields into the representation."""
-        representation = super().to_representation(instance)
-        entry_class_repr = representation.pop("entry_class")
-
-        for key in entry_class_repr:
-            if key in representation:
-                continue
-            representation[key] = entry_class_repr[key]
-
-        return representation
-
-    def to_internal_value(self, data):
-        """Extract entry_class fields into nested dict for validation."""
-        entry_class_internal = {}
-        for key in EntryClassSerializerNoTeams.Meta.fields:
-            if key in data:
-                entry_class_internal[key] = data.pop(key)
-
-        internal = super().to_internal_value(data)
-        internal["entry_class"] = entry_class_internal
-        return internal
 
 
 class EntrySerializerExtension(OpenApiSerializerExtension):
@@ -482,7 +457,7 @@ class EntrySerializerExtension(OpenApiSerializerExtension):
         return schema
 
 
-class EntrySerializer(serializers.ModelSerializer):
+class EntrySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
     """Entry with flattened entry_class for create/update."""
 
     entry_class = EntryClassSerializerNoChildren(read_only=True)
@@ -491,29 +466,8 @@ class EntrySerializer(serializers.ModelSerializer):
         model = Entry
         fields = ["id", "name", "entry_class"]
 
-    def to_representation(self, instance):
-        """Flatten entry_class fields into the representation."""
-        representation = super().to_representation(instance)
-        entry_class_repr = representation.pop("entry_class")
-        for key in entry_class_repr:
-            representation[key] = entry_class_repr[key]
 
-        return representation
-
-    def to_internal_value(self, data):
-        """Extract entry_class fields into nested dict for validation."""
-        entry_class_internal = {}
-
-        for key in EntryClassSerializerNoChildren.Meta.fields:
-            if key in data:
-                entry_class_internal[key] = data.pop(key)
-
-        internal = super().to_internal_value(data)
-        internal["entry_class"] = entry_class_internal
-        return internal
-
-
-class EntitySerializer(serializers.ModelSerializer):
+class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
     """Serializer for entity creation and update with aliases."""
 
     entry_class = EntryClassSerializerNoChildren(read_only=True)
@@ -553,18 +507,6 @@ class EntitySerializer(serializers.ModelSerializer):
             "description": {"help_text": "Optional entity description"},
             "is_public": {"help_text": "Whether the entity is publicly visible"},
         }
-
-    def to_representation(self, instance):
-        """Flatten entry_class fields into the representation."""
-        representation = super().to_representation(instance)
-        entry_class_repr = representation.pop("entry_class")
-
-        for key in entry_class_repr:
-            if key in representation:
-                continue
-            representation[key] = entry_class_repr[key]
-
-        return representation
 
     def to_internal_value(self, data):
         """Resolve ``subtype`` to the entity's entry class; a partial update may leave it out."""

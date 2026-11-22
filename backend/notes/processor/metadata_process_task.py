@@ -12,10 +12,6 @@ from .base_task import BaseTask
 
 
 class MetadataProcessTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return False
-
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[Signature, Iterable[Entry]]:
         """Process the metadata frontmatter of a note and set relevant fields.
 

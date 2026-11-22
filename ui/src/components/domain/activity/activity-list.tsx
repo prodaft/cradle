@@ -8,6 +8,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
     dataTableFeatures,
+    serverPaginationChange,
     type DataTableColumnDef,
     type DataTableRow,
 } from '@/lib/data-table';
@@ -467,19 +468,6 @@ export default function ActivityList({
         [hasUserColumn],
     );
 
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-            if (size !== pageSize) {
-                setPageSize(size);
-                setPage(1);
-            } else if (target !== page) {
-                setPage(target);
-            }
-        },
-        [page, pageSize],
-    );
-
     const table = useTable({
         features: dataTableFeatures,
         data: rows,
@@ -493,11 +481,16 @@ export default function ActivityList({
         },
         onExpandedChange: setExpanded,
         autoResetExpanded: false,
-        onPaginationChange: (updater) => {
-            const current = { pageIndex: page - 1, pageSize };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            {
+                onPageChange: setPage,
+                onPageSizeChange: (size) => {
+                    setPageSize(size);
+                    setPage(1);
+                },
+            },
+        ),
         getRowCanExpand: (row) => !!(row.original.details || row.original.srcLog),
         getRowId: (row) => row.id,
         manualPagination: true,

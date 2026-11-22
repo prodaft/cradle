@@ -12,10 +12,6 @@ from .base_task import BaseTask
 
 
 class AliasConnectionTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return False
-
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[Signature, Iterable[Entry]]:
         """Create alias entries and relations from note reference tree.
 

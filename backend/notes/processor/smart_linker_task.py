@@ -12,10 +12,6 @@ from .base_task import BaseTask
 
 
 class SmartLinkerTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return False
-
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[Signature, Iterable[Entry]]:
         """Schedule NOTE graph relations (note hub->entities, artifact<->entity clique).
 

@@ -1,6 +1,7 @@
 from django.db import models
 
 from ..base import BaseEnricher
+from ..mappings.dns import DNSMapping
 
 
 class DNSEnricher(BaseEnricher):
@@ -12,6 +13,7 @@ class DNSEnricher(BaseEnricher):
     """
 
     display_name = "DNS"
+    needs_external_network = True
 
     settings_fields = {
         "dns_server": models.CharField(
@@ -21,3 +23,7 @@ class DNSEnricher(BaseEnricher):
         "resolve_ipv4": models.BooleanField(default=True, help_text="Resolve A records (IPv4 addresses)"),
         "resolve_ipv6": models.BooleanField(default=True, help_text="Resolve AAAA records (IPv6 addresses)"),
     }
+
+    @classmethod
+    def job_payload(cls) -> dict:
+        return {"dns_typemapping": DNSMapping.subtype_mapping()}

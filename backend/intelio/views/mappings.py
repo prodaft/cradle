@@ -139,11 +139,7 @@ class ClassMappingSubclassesAPIView(APIView):
     def get(self, request: Request, *args, **kwargs) -> Response:
         subclasses = ClassMapping.__subclasses__()
 
-        subclass_data = [
-            {"class": subclass.__name__, "name": subclass.display_name}
-            for subclass in subclasses
-            if hasattr(subclass, "display_name")
-        ]
+        subclass_data = [{"class": subclass.__name__, "name": subclass.display_name} for subclass in subclasses]
 
         node = parse_search(request.query_params.get("search"))
         if node is not None:

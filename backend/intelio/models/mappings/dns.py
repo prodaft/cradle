@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import models
 
 from ..base import ClassMapping
@@ -18,6 +16,7 @@ class DNSMapping(ClassMapping):
     """
 
     display_name = "dns"
+    external_type_field = "record_type"
 
     # DNS record type choices
     # Based on: https://en.wikipedia.org/wiki/List_of_DNS_record_types
@@ -53,20 +52,6 @@ class DNSMapping(ClassMapping):
         choices=RECORD_TYPE_CHOICES,
         help_text="DNS record type",
     )
-
-    @classmethod
-    def get_typemapping_rev(cls):
-        """Returns a dictionary mapping DNS record types to EntryClass objects.
-
-        Returns:
-            dict: Mapping of record_type to EntryClass.
-        """
-        typemapping = defaultdict(lambda: None)
-
-        for mapping in cls.objects.all():
-            typemapping[mapping.record_type] = mapping.internal_class
-
-        return typemapping
 
     def __str__(self):
         return f"DNS {self.record_type} -> {self.internal_class.subtype}"

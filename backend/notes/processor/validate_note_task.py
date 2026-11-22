@@ -23,9 +23,7 @@ from .base_task import BaseTask
 
 
 class ValidateNoteTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return True
+    is_validator = True
 
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[None, Iterable[Entry]]:
         """Validate note references: entry classes, entities, and minimum counts.

@@ -1,14 +1,5 @@
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import SetUserPasswordDialog from '@/components/domain/manage/user/dialogs/set-password-dialog';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -17,7 +8,6 @@ import {
     FieldGroup,
     FieldLabel,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
@@ -38,7 +28,6 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
     const queryClient = useQueryClient();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isSetPasswordOpen, setIsSetPasswordOpen] = useState(false);
-    const [typed, setTyped] = useState('');
 
     const { data: user } = $api.useQuery(
         'get',
@@ -236,51 +225,13 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
                     }}
                 />
             )}
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
-                onOpenChange={(open) => {
-                    setIsDeleteOpen(open);
-                    if (!open) setTyped('');
-                }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Deleting this user will permanently remove all their data,
-                            including notes, entries, and settings. This action cannot
-                            be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <FieldGroup className='gap-4'>
-                        <Field>
-                            <FieldLabel htmlFor='confirm-delete-user'>
-                                Type below to confirm
-                            </FieldLabel>
-                            <Input
-                                id='confirm-delete-user'
-                                type='text'
-                                placeholder={`Type "${user?.username || 'DELETE'}" to confirm`}
-                                value={typed}
-                                onChange={(e) => setTyped(e.target.value)}
-                            />
-                        </Field>
-                    </FieldGroup>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => deleteUser.mutate()}
-                            disabled={typed !== (user?.username || 'DELETE')}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                onOpenChange={setIsDeleteOpen}
+                description='Deleting this user will permanently remove all their data, including notes, entries, and settings. This action cannot be undone.'
+                confirmPhrase={user?.username || 'DELETE'}
+                onConfirm={() => deleteUser.mutate()}
+            />
         </>
     );
 }

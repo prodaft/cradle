@@ -13,10 +13,10 @@ contract, image build and network policy are documented in [`../enrichers/README
 2. `run_enricher` calls `intelio.runner.docker_runner.run_enricher_container`, which:
    - builds the job JSON (`enricher_type`, the `EnricherSettings.settings` dict, the entries, the sentinel
      enrichment entry, and any type mappings the enricher needs, read from the database in the worker by
-     `_build_extra_payload`);
+     the enricher class's `job_payload()`);
    - starts `<ENRICHER_DOCKER_IMAGE_PREFIX>/<slug>` with the job bind-mounted read-only at `/job.json`, no
      capabilities, a read-only root filesystem, memory/CPU limits and `ENRICHER_TIMEOUT`, on the network chosen
-     by `_default_network_for` (or `settings["network"]`);
+     by the class's `needs_external_network` (or `settings["network"]`);
    - parses stdout as an `EnricherResult` (`intelio/runner/serializers.py`) and, in `_apply_result`, creates the
      returned entries and relations with the request's access vector and records warnings/errors on the request.
 3. Per-enricher status (`EnrichmentStatus`) and messages are stored on the `EnrichmentRequest`; failures are
@@ -51,11 +51,12 @@ contract, image build and network policy are documented in [`../enrichers/README
    into structured errors. Use `make_relation` and `enrichment_entry` from the same module to build relations.
    Report recoverable problems in `warnings` and fatal ones in `errors`; both are shown to the user.
 
-3. **Runner wiring** in `intelio/runner/docker_runner.py`:
-   - add the class name to `_ENRICHERS_NEEDING_EXTERNAL_NETWORK` if it calls external services
-     (otherwise it runs with no network);
-   - add a branch to `_build_extra_payload` if the container needs a type mapping from the database;
-   - add an entry to `_DOCKER_IMAGE_SLUG_OVERRIDES` only if the image tag is not `<classname lowercased>`.
+3. **Runner wiring** on the enricher class (read by `intelio/runner/docker_runner.py`):
+   - set `needs_external_network = True` if it calls external services (otherwise it runs with no network);
+   - override the `job_payload()` classmethod if the container needs a type mapping from the database
+     (`<Mapping>.subtype_mapping()` gives external type → entry class subtype; the mapping model must set
+     `external_type_field` to the field holding the external type);
+   - set `image_slug` only if the image tag is not `<classname lowercased>`.
 
 4. **Build** - add the directory name to `ALL_ENRICHERS` in `enrichers/build.sh` and build the image
    (`./build.sh <name>`). The worker pulls the image on first use if it is not present locally.

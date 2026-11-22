@@ -30270,7 +30270,7 @@
             },
             "MessageNotification": {
                 "type": "object",
-                "description": "Base notification serializer with common fields; subclasses set ``type_value`` and their own Meta.",
+                "description": "Base notification serializer with common fields; subclasses set their own Meta.",
                 "properties": {
                     "id": {
                         "type": "string",

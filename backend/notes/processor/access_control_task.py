@@ -12,9 +12,7 @@ from .base_task import BaseTask
 
 
 class AccessControlTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return True
+    is_validator = True
 
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[None, Iterable[Entry]]:
         """Check if the user has READ_WRITE access to all entity entries being referenced.

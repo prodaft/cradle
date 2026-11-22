@@ -48,9 +48,9 @@ IMAGE_PREFIX=myregistry.example.com/cradle/enricher ./build.sh
 
 Images are tagged as `<IMAGE_PREFIX>/<build_name>enricher:latest` (see
 `build.sh`). The backend uses `ENRICHER_DOCKER_IMAGE_PREFIX/<slug>` where
-`slug` matches that tag except for class-name quirks (`DNSEnricher` →
-`dnsenricher`, `CIRCLPDNSEnricher` → `circl_pdnsenricher`); see
-`intelio/runner/docker_runner.py` (`_DOCKER_IMAGE_SLUG_OVERRIDES`).
+`slug` is the enricher class name lowercased (`DNSEnricher` → `dnsenricher`),
+unless the class sets `image_slug` (`CIRCLPDNSEnricher` → `circl_pdnsenricher`);
+see `BaseEnricher.docker_image_slug` in `intelio/models/base.py`.
 
 ## Configuration
 

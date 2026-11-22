@@ -12,10 +12,6 @@ from .base_task import BaseTask
 
 
 class FinalizeNoteTask(BaseTask):
-    @property
-    def is_validator(self) -> bool:
-        return False
-
     def run(self, note: Note, entries: Iterable[Entry]) -> Tuple[Signature, Iterable[Entry]]:
         """Mark note as healthy when processing complete.
 

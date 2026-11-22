@@ -28,28 +28,11 @@ from .realtime import broadcast_notification
 
 logger = logging.getLogger(__name__)
 
-_SOCKET_TYPES = {
-    "AccessGrantedNotification": "access_granted_notification",
-    "AccessRequestNotification": "request_access_notification",
-    "TeamMembershipNotification": "team_membership_notification",
-    "NoteSharedNotification": "note_shared_notification",
-    "NewUserNotification": "new_user_notification",
-    "ReportRenderNotification": "report_render_notification",
-    "ReportProcessingErrorNotification": "report_processing_error_notification",
-    "EnrichmentCompleteNotification": "enrichment_complete_notification",
-    "EnrichmentErrorNotification": "enrichment_error_notification",
-    "DigestCompleteNotification": "digest_complete_notification",
-    "DigestErrorNotification": "digest_error_notification",
-}
-
-
-def _socket_type(notification: "MessageNotification") -> str:
-    """Type name for the live signal, matching the in-app notification title."""
-    return _SOCKET_TYPES.get(type(notification).__name__, "message_notification")
-
 
 class MessageNotification(LifecycleModel):
     """Base notification model. Dispatches email on creation via get_mail."""
+
+    notification_type = "message_notification"
 
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user: models.ForeignKey = models.ForeignKey(
@@ -82,7 +65,7 @@ class MessageNotification(LifecycleModel):
     @hook(AFTER_CREATE, on_commit=True)
     def broadcast_created(self, *args, **kwargs):
         """Signal open clients to refetch once the row is committed."""
-        broadcast_notification(self.user_id, self.message, _socket_type(self), str(self.id))
+        broadcast_notification(self.user_id, self.message, self.notification_type, str(self.id))
 
     @hook(AFTER_CREATE, on_commit=True)
     def send_mail(self, *args, **kwargs):
@@ -101,6 +84,8 @@ class MessageNotification(LifecycleModel):
 class AccessGrantedNotification(MessageNotification):
     """Notification when access to an entity is granted."""
 
+    notification_type = "access_granted_notification"
+
     entity: models.ForeignKey = models.ForeignKey(
         Entry, on_delete=models.CASCADE, help_text="Entity access was granted for."
     )
@@ -113,6 +98,8 @@ class AccessGrantedNotification(MessageNotification):
 
 class AccessRequestNotification(MessageNotification):
     """Notification when another user requests access to an entity."""
+
+    notification_type = "request_access_notification"
 
     requesting_user: models.ForeignKey = models.ForeignKey(
         CradleUser, on_delete=models.CASCADE, help_text="User who requested access."
@@ -159,6 +146,8 @@ class AccessRequestNotification(MessageNotification):
 class TeamMembershipNotification(MessageNotification):
     """Notification when the recipient is added to a team or their team role changes."""
 
+    notification_type = "team_membership_notification"
+
     team: models.ForeignKey = models.ForeignKey(
         "teams.Team", on_delete=models.CASCADE, help_text="Team the recipient was added to."
     )
@@ -167,6 +156,8 @@ class TeamMembershipNotification(MessageNotification):
 class NoteSharedNotification(MessageNotification):
     """Notification when the recipient's access to a fleeting note changes, or someone joins their note via a link."""
 
+    notification_type = "note_shared_notification"
+
     note: models.ForeignKey = models.ForeignKey(
         "notes.Note", on_delete=models.CASCADE, help_text="Fleeting note shared with the recipient."
     )
@@ -174,6 +165,8 @@ class NoteSharedNotification(MessageNotification):
 
 class NewUserNotification(MessageNotification):
     """Notification when a new user registers."""
+
+    notification_type = "new_user_notification"
 
     new_user: models.ForeignKey = models.ForeignKey(
         CradleUser, on_delete=models.CASCADE, help_text="Newly registered user."
@@ -187,6 +180,8 @@ class NewUserNotification(MessageNotification):
 
 class ReportRenderNotification(MessageNotification):
     """Notification when a published report is ready for download."""
+
+    notification_type = "report_render_notification"
 
     published_report: models.ForeignKey = models.ForeignKey(
         "publish.PublishedReport",
@@ -203,6 +198,8 @@ class ReportRenderNotification(MessageNotification):
 
 class ReportProcessingErrorNotification(MessageNotification):
     """Notification when report processing fails."""
+
+    notification_type = "report_processing_error_notification"
 
     published_report: models.ForeignKey = models.ForeignKey(
         "publish.PublishedReport",
@@ -223,6 +220,8 @@ class ReportProcessingErrorNotification(MessageNotification):
 class EnrichmentCompleteNotification(MessageNotification):
     """Notification when an enrichment request completes successfully."""
 
+    notification_type = "enrichment_complete_notification"
+
     enrichment_request: models.ForeignKey = models.ForeignKey(
         "intelio.EnrichmentRequest",
         on_delete=models.CASCADE,
@@ -238,6 +237,8 @@ class EnrichmentCompleteNotification(MessageNotification):
 
 class EnrichmentErrorNotification(MessageNotification):
     """Notification when an enrichment request fails."""
+
+    notification_type = "enrichment_error_notification"
 
     enrichment_request: models.ForeignKey = models.ForeignKey(
         "intelio.EnrichmentRequest",
@@ -258,6 +259,8 @@ class EnrichmentErrorNotification(MessageNotification):
 class DigestCompleteNotification(MessageNotification):
     """Notification when a digest import finishes, possibly with warnings."""
 
+    notification_type = "digest_complete_notification"
+
     digest: models.ForeignKey = models.ForeignKey(
         "intelio.BaseDigest",
         on_delete=models.CASCADE,
@@ -268,6 +271,8 @@ class DigestCompleteNotification(MessageNotification):
 
 class DigestErrorNotification(MessageNotification):
     """Notification when a digest import fails."""
+
+    notification_type = "digest_error_notification"
 
     digest: models.ForeignKey = models.ForeignKey(
         "intelio.BaseDigest",

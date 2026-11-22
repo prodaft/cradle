@@ -37,7 +37,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.layers import get_channel_layer
 from django.conf import settings
 
-from user.websocket import CLOSE_UNAUTHENTICATED, SessionBoundConsumerMixin
+from user.websocket import SessionBoundConsumerMixin
 
 from .changes import InvalidChangeSet, apply_changes, normalize_newlines, replace_all
 from .persist import PersistResult, current_access, load_note, persist_document, read_note_content
@@ -48,7 +48,6 @@ SESSION_TTL = 24 * 60 * 60
 MAX_LOG = 1000
 MAX_UPDATES_PER_PUSH = 1000
 PERSIST_DELAY = 1.5
-AUTH_TIMEOUT = 10
 ACCESS_RECHECK = 30
 MAX_POSITION = 50_000_000
 
@@ -296,20 +295,13 @@ async def persist_now(note_id: str, force: bool = False) -> None:
 class NoteCollabConsumer(SessionBoundConsumerMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.note_id = str(self.scope["url_route"]["kwargs"]["note_id"])
-        self.user = None
         self.can_write = False
         self.joined = False
-        await self.accept()
-        self.auth_timeout = asyncio.get_running_loop().create_task(self._close_if_unauthenticated())
         self.access_watch: asyncio.Task | None = None
-
-    async def _close_if_unauthenticated(self):
-        await asyncio.sleep(AUTH_TIMEOUT)
-        if self.user is None:
-            await self.close(code=CLOSE_UNAUTHENTICATED)
+        await self.accept()
+        self.start_auth_timeout()
 
     async def disconnect(self, code):
-        self.auth_timeout.cancel()
         if self.access_watch:
             self.access_watch.cancel()
         await self.unbind_session()
@@ -319,13 +311,7 @@ class NoteCollabConsumer(SessionBoundConsumerMixin, AsyncJsonWebsocketConsumer):
         if self.can_write:
             schedule_persist(self.note_id, delay=0)
 
-    async def receive_json(self, content, **kwargs):
-        if not isinstance(content, dict):
-            return
-        if self.user is None:
-            await self._authenticate(content)
-            return
-
+    async def receive_message(self, content):
         if content.get("type") == "presence":
             await self._presence(content)
             return
@@ -350,7 +336,7 @@ class NoteCollabConsumer(SessionBoundConsumerMixin, AsyncJsonWebsocketConsumer):
     async def collab_message(self, event):
         await self.send_json(event["payload"])
 
-    async def _authenticate(self, content):
+    async def authenticate(self, content):
         session = await self.open_session(content)
         if session is None:
             return

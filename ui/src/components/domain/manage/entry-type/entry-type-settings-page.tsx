@@ -1,15 +1,8 @@
-import {
-    SettingsHeaderActionsProvider,
-    SettingsHeaderActionsTarget,
-} from '@/components/base/settings-header-actions/settings-header-actions';
+import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import ActivityList from '@/components/domain/activity/activity-list';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { CardContent } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { queryKeys } from '@/hooks/query';
 import { ClockCounterClockwiseIcon, GearIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -118,101 +111,45 @@ export default function EntryTypeSettingsPage() {
     }
 
     return (
-        <SettingsHeaderActionsProvider>
-            <div className='w-full h-full'>
-                <main
-                    data-layout='fixed'
-                    className='px-4 pt-4 pb-6 flex grow flex-col overflow-hidden @7xl/content:mx-auto @7xl/content:w-full @7xl/content:max-w-7xl'
-                >
-                    <div className='flex flex-wrap items-end justify-between gap-2'>
-                        <div className='space-y-1'>
-                            <h2 className='text-2xl font-bold tracking-tight'>
-                                {entryType?.subtype || subtype}
-                            </h2>
-                            <p className='text-muted-foreground'>
-                                {currentDescription || 'Manage entry type'}
-                            </p>
-                        </div>
-                        <SettingsHeaderActionsTarget />
-                    </div>
-                    <div className='flex flex-1 flex-col space-y-2 overflow-hidden md:space-y-2 mt-4'>
-                        <Tabs value={tab} onValueChange={changeTab}>
-                            <TabsList className='flex-nowrap overflow-x-auto overflow-y-hidden w-full md:w-fit min-w-0 justify-start md:justify-center [&>button]:shrink-0 [&>button]:flex-none'>
-                                {ENTRY_TYPE_SETTINGS_ITEMS.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <TabsTrigger key={item.id} value={item.id}>
-                                            <Icon />
-                                            {item.label}
-                                        </TabsTrigger>
-                                    );
-                                })}
-                            </TabsList>
-                        </Tabs>
-                        <div className='flex w-full overflow-y-hidden p-1'>
-                            <div className='flex flex-1 flex-col'>
-                                <ScrollArea className='faded-bottom h-full w-full pb-12'>
-                                    <CardContent className='px-0'>
-                                        <div className='flex-none mb-4'>
-                                            <h3 className='text-lg font-medium'>
-                                                {currentTab?.label || 'Settings'}
-                                            </h3>
-                                            <p className='text-sm text-muted-foreground'>
-                                                {currentDescription}
-                                            </p>
-                                        </div>
-                                        <Separator
-                                            data-orientation='horizontal'
-                                            role='none'
-                                            className='mb-4 flex-none'
-                                        />
-                                        {tab === 'activity' ? (
-                                            <ActivityList
-                                                contentType='entryclass'
-                                                objectId={subtype}
-                                            />
-                                        ) : (
-                                            <EntryTypeForm
-                                                id={subtype}
-                                                onAdd={(newEntryType: EntryClass) => {
-                                                    queryClient.invalidateQueries({
-                                                        queryKey:
-                                                            queryKeys.entryTypes.apiList(),
-                                                    });
-                                                    queryClient.invalidateQueries({
-                                                        queryKey:
-                                                            queryKeys.entryTypes.stream(),
-                                                    });
-                                                    queryClient.invalidateQueries({
-                                                        queryKey:
-                                                            queryKeys.entryTypes.apiDetail(
-                                                                subtype,
-                                                            ),
-                                                    });
-                                                    if (
-                                                        newEntryType.subtype &&
-                                                        newEntryType.subtype !== subtype
-                                                    ) {
-                                                        queryClient.invalidateQueries({
-                                                            queryKey:
-                                                                queryKeys.entryTypes.apiDetail(
-                                                                    newEntryType.subtype,
-                                                                ),
-                                                        });
-                                                        router.navigate({
-                                                            to: `/manage/entry-types/${encodeURIComponent(newEntryType.subtype)}` as any,
-                                                        });
-                                                    }
-                                                }}
-                                            />
-                                        )}
-                                    </CardContent>
-                                </ScrollArea>
-                            </div>
-                        </div>
-                    </div>
-                </main>
-            </div>
-        </SettingsHeaderActionsProvider>
+        <SettingsPageLayout
+            title={entryType?.subtype || subtype}
+            description={currentDescription || 'Manage entry type'}
+            tabs={ENTRY_TYPE_SETTINGS_ITEMS}
+            tab={tab}
+            onTabChange={changeTab}
+            section={{
+                title: currentTab?.label || 'Settings',
+                description: currentDescription,
+            }}
+        >
+            {tab === 'activity' ? (
+                <ActivityList contentType='entryclass' objectId={subtype} />
+            ) : (
+                <EntryTypeForm
+                    id={subtype}
+                    onAdd={(newEntryType: EntryClass) => {
+                        queryClient.invalidateQueries({
+                            queryKey: queryKeys.entryTypes.apiList(),
+                        });
+                        queryClient.invalidateQueries({
+                            queryKey: queryKeys.entryTypes.stream(),
+                        });
+                        queryClient.invalidateQueries({
+                            queryKey: queryKeys.entryTypes.apiDetail(subtype),
+                        });
+                        if (newEntryType.subtype && newEntryType.subtype !== subtype) {
+                            queryClient.invalidateQueries({
+                                queryKey: queryKeys.entryTypes.apiDetail(
+                                    newEntryType.subtype,
+                                ),
+                            });
+                            router.navigate({
+                                to: `/manage/entry-types/${encodeURIComponent(newEntryType.subtype)}` as any,
+                            });
+                        }
+                    }}
+                />
+            )}
+        </SettingsPageLayout>
     );
 }

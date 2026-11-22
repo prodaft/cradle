@@ -1,14 +1,5 @@
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { useFileDownload } from '@/components/domain/files/use-file-download';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -320,42 +311,27 @@ export default function FilesOutline({
                 ))}
             </div>
 
-            <AlertDialog
+            <ConfirmDialog
                 open={Boolean(pendingRemove)}
                 onOpenChange={(open) => {
                     if (!open) setPendingRemove(null);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Permanently delete{' '}
-                            <span className='font-medium text-foreground break-all'>
-                                {pendingRemove?.file.name ?? 'this file'}
-                            </span>
-                            ? This cannot be undone
-                            {pendingRemove && pendingRemove.references.length > 0
-                                ? `, and the ${pendingRemove.references.length === 1 ? 'reference' : `${pendingRemove.references.length} references`} to it in this note will stop working.`
-                                : ', and any references to it in other notes will stop working.'}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                if (pendingRemove) removeFile(pendingRemove.file);
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={
+                    <>
+                        Permanently delete{' '}
+                        <span className='font-medium text-foreground break-all'>
+                            {pendingRemove?.file.name ?? 'this file'}
+                        </span>
+                        ? This cannot be undone
+                        {pendingRemove && pendingRemove.references.length > 0
+                            ? `, and the ${pendingRemove.references.length === 1 ? 'reference' : `${pendingRemove.references.length} references`} to it in this note will stop working.`
+                            : ', and any references to it in other notes will stop working.'}
+                    </>
+                }
+                onConfirm={() => {
+                    if (pendingRemove) removeFile(pendingRemove.file);
+                }}
+            />
         </div>
     );
 }

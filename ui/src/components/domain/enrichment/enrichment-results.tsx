@@ -12,16 +12,13 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
 import { queryKeys } from '@/hooks/query';
+import { usePagedSearch } from '@/hooks/use-paged-search';
 import {
     type DataTableColumnDef,
     dataTableFeatures,
     type DataTableRow,
 } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    type SearchSchema,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
+import { type SearchSchema } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
     CalendarIcon,
@@ -37,12 +34,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import {
-    type ColumnVisibilityState,
-    type PaginationState,
-    type Updater,
-    useTable,
-} from '@tanstack/react-table';
+import { type ColumnVisibilityState, useTable } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -156,9 +148,8 @@ export default function EnrichmentResults() {
     const queryClient = useQueryClient();
 
     const [tab, setTab] = useState<ResultsTab>('relations');
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(20);
-    const [applied, setApplied] = useState<SearchState>(EMPTY_SEARCH_STATE);
+    const { page, pageSize, pagination, onPaginationChange, applied, applySearch } =
+        usePagedSearch();
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const [isDownloading, setIsDownloading] = useState(false);
 
@@ -266,28 +257,6 @@ export default function EnrichmentResults() {
         title: dockPanelTitle,
         icon: isError ? 'not-found' : 'enrichment',
     });
-
-    const applySearch = useCallback((state: SearchState) => {
-        setApplied(state);
-        setPage(1);
-    }, []);
-
-    const pagination = useMemo<PaginationState>(
-        () => ({ pageIndex: page - 1, pageSize }),
-        [page, pageSize],
-    );
-    const onPaginationChange = useCallback(
-        (updater: Updater<PaginationState>) => {
-            const next = typeof updater === 'function' ? updater(pagination) : updater;
-            if (next.pageSize !== pageSize) {
-                setPageSize(next.pageSize);
-                setPage(1);
-            } else {
-                setPage(next.pageIndex + 1);
-            }
-        },
-        [pagination, pageSize],
-    );
 
     const columns = useMemo<DataTableColumnDef<EnrichmentRelation>[]>(
         () => [

@@ -4075,7 +4075,7 @@ export interface components {
             /** @description The display name of the mapping */
             name: string;
         };
-        /** @description Base notification serializer with common fields; subclasses set ``type_value`` and their own Meta. */
+        /** @description Base notification serializer with common fields; subclasses set their own Meta. */
         MessageNotification: {
             /** Format: uuid */
             readonly id?: string;

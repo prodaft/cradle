@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import models
 
 from ..base import ClassMapping
@@ -14,6 +12,7 @@ class URLScanMapping(ClassMapping):
     """
 
     display_name = "urlscan"
+    external_type_field = "observable_type"
 
     # URLScan observable type choices
     # Based on URLScan.io API response structure
@@ -33,20 +32,6 @@ class URLScanMapping(ClassMapping):
         choices=OBSERVABLE_TYPE_CHOICES,
         help_text="URLScan observable type",
     )
-
-    @classmethod
-    def get_typemapping_rev(cls):
-        """Returns a dictionary mapping URLScan observable types to EntryClass objects.
-
-        Returns:
-            dict: Mapping of observable_type to EntryClass.
-        """
-        typemapping = defaultdict(lambda: None)
-
-        for mapping in cls.objects.all():
-            typemapping[mapping.observable_type] = mapping.internal_class
-
-        return typemapping
 
     def __str__(self):
         return f"URLScan {self.observable_type} -> {self.internal_class.subtype}"

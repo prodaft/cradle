@@ -8,6 +8,8 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
+from django.db.models import ExpressionWrapper, F, Q, Value
+from django.db.models.lookups import Exact
 from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -216,13 +218,15 @@ class CradleUser(AbstractUser, LoggableModelMixin):
             return "1" * USER_ACCESS_VECTOR_LENGTH
         return _ACCESS_VECTOR_FIELD.get_prep_value(self._compute_access_bitmask())
 
-    @property
-    def access_vector_inv(self) -> str:
-        """Inverted access vector for exclusion queries."""
+    def covers_access_vector(self) -> Q | Exact:
+        """Query condition: the row's ``access_vector`` has no bit outside the user's (no condition for admins).
+
+        Usable in ``filter()`` and inside ``Q``.
+        """
         if self.is_admin:
-            return "0" * USER_ACCESS_VECTOR_LENGTH
-        inverter = (1 << USER_ACCESS_VECTOR_LENGTH) - 1
-        return _ACCESS_VECTOR_FIELD.get_prep_value(self._compute_access_bitmask() ^ inverter)
+            return Q()
+        vector = Value(self.access_vector, output_field=_ACCESS_VECTOR_FIELD)
+        return Exact(ExpressionWrapper(F("access_vector").bitor(vector), output_field=_ACCESS_VECTOR_FIELD), vector)
 
     def enable_2fa(self) -> str | None:
         """Start 2FA setup and return the config URL of the pending TOTP device.

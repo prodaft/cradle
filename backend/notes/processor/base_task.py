@@ -14,14 +14,10 @@ from ..models import Note
 class BaseTask(ABC):
     """Abstract base for pipeline tasks. Each task runs on a note and may chain Celery tasks."""
 
+    is_validator: bool = False
+
     def __init__(self, user: CradleUser) -> None:
         self.user = user
-
-    @property
-    @abstractmethod
-    def is_validator(self) -> bool:
-        """True if this task should be skipped when validate=False."""
-        ...
 
     @abstractmethod
     def run(self, note: Note, entries: Iterable[Entry]) -> tuple[Signature | None, Iterable[Entry]]:

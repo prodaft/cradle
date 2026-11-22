@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import models
 
 from ..base import ClassMapping
@@ -14,6 +12,7 @@ class MWDBMapping(ClassMapping):
     """
 
     display_name = "mwdb"
+    external_type_field = "artifact_type"
 
     # MWDB artifact type choices
     # Based on: https://mwdb.readthedocs.io/en/latest/
@@ -41,20 +40,6 @@ class MWDBMapping(ClassMapping):
         choices=ARTIFACT_TYPE_CHOICES,
         help_text="MWDB artifact type",
     )
-
-    @classmethod
-    def get_typemapping_rev(cls):
-        """Returns a dictionary mapping MWDB artifact types to EntryClass objects.
-
-        Returns:
-            dict: Mapping of artifact_type to EntryClass.
-        """
-        typemapping = defaultdict(lambda: None)
-
-        for mapping in cls.objects.all():
-            typemapping[mapping.artifact_type] = mapping.internal_class
-
-        return typemapping
 
     def __str__(self):
         return f"MWDB {self.artifact_type} -> {self.internal_class.subtype}"

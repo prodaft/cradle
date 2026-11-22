@@ -8,21 +8,12 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -32,13 +23,16 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import {
+    type DataTableColumnDef,
+    dataTableFeatures,
+    serverPaginationChange,
+} from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import {
     ClockCounterClockwiseIcon,
@@ -71,23 +65,10 @@ export default function TeamsList() {
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
-    const [rowSelection, setRowSelection] = usePageRowSelection([
-        page,
-        pageSize,
-        applied,
-    ]);
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection([page, pageSize, applied]);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [typed, setTyped] = useState('');
-
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
 
     const { data: teamsPage, isPending } = $api.useQuery('get', '/teams/', {
         params: {
@@ -157,6 +138,8 @@ export default function TeamsList() {
         [router, location.pathname, search],
     );
 
+    const { goToPage, changePageSize } = useSearchParamPaging('teams');
+
     const searchState = useMemo<SearchState>(
         () => ({ q: applied || undefined, values: {}, dates: {} }),
         [applied],
@@ -164,41 +147,7 @@ export default function TeamsList() {
 
     const columns = useMemo<DataTableColumnDef<TeamRow>[]>(
         () => [
-            ...(isAdmin
-                ? [
-                      {
-                          id: 'select',
-                          size: 28,
-                          minSize: 28,
-                          maxSize: 28,
-                          header: ({ table }) => (
-                              <Checkbox
-                                  checked={table.getIsAllPageRowsSelected()}
-                                  indeterminate={
-                                      table.getIsSomePageRowsSelected() &&
-                                      !table.getIsAllPageRowsSelected()
-                                  }
-                                  onCheckedChange={(value) =>
-                                      table.toggleAllPageRowsSelected(!!value)
-                                  }
-                                  aria-label='Select all'
-                              />
-                          ),
-                          cell: ({ row }) => (
-                              <Checkbox
-                                  checked={row.getIsSelected()}
-                                  onCheckedChange={(value) =>
-                                      row.toggleSelected(!!value)
-                                  }
-                                  aria-label='Select row'
-                                  onClick={(e) => e.stopPropagation()}
-                              />
-                          ),
-                          enableSorting: false,
-                          enableHiding: false,
-                      } satisfies DataTableColumnDef<TeamRow>,
-                  ]
-                : []),
+            ...(isAdmin ? [selectColumn<TeamRow>()] : []),
             {
                 accessorKey: 'name',
                 id: 'name',
@@ -286,15 +235,10 @@ export default function TeamsList() {
         state: { rowSelection, pagination: { pageIndex: page - 1, pageSize } },
         getRowId: (row) => row.id,
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = { pageIndex: page - 1, pageSize };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            if (next.pageSize !== pageSize) {
-                navigateSearch({ teams_page: 1, teams_pagesize: next.pageSize });
-            } else if (next.pageIndex + 1 !== page) {
-                navigateSearch({ teams_page: next.pageIndex + 1 });
-            }
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goToPage, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: isAdmin,
         enableSorting: false,
         manualPagination: true,
@@ -405,58 +349,24 @@ export default function TeamsList() {
                     Clear
                 </ActionBarClose>
             </ActionBar>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
-                    if (!open) {
-                        setPendingDeleteIds([]);
-                        setTyped('');
-                    }
+                    if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>{message}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <FieldGroup className='gap-4'>
-                        <Field>
-                            <FieldLabel htmlFor='confirm-delete-teams'>
-                                Type below to confirm
-                            </FieldLabel>
-                            <Input
-                                id='confirm-delete-teams'
-                                type='text'
-                                placeholder={`Type "${phrase}" to confirm`}
-                                value={typed}
-                                onChange={(e) => setTyped(e.target.value)}
-                            />
-                        </Field>
-                    </FieldGroup>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                if (pendingDeleteIds.length > 0) {
-                                    deleteTeams.mutate(pendingDeleteIds, {
-                                        onSettled: () => clearSelection(),
-                                    });
-                                }
-                                setPendingDeleteIds([]);
-                                setIsDeleteOpen(false);
-                            }}
-                            disabled={typed !== phrase}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={message}
+                confirmPhrase={phrase}
+                onConfirm={() => {
+                    if (pendingDeleteIds.length > 0) {
+                        deleteTeams.mutate(pendingDeleteIds, {
+                            onSettled: () => clearSelection(),
+                        });
+                    }
+                    setPendingDeleteIds([]);
+                    setIsDeleteOpen(false);
+                }}
+            />
         </div>
     );
 }

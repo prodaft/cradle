@@ -8,25 +8,20 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
+import {
+    dataTableFeatures,
+    serverPaginationChange,
+    type DataTableColumnDef,
+} from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     sortToOrderBy,
@@ -90,11 +85,8 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
             ...(orderBy ? { order_by: orderBy } : {}),
         };
     }, [searchState, page, pageSize]);
-    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
+    const { rowSelection, setRowSelection, clearSelection } =
+        usePageRowSelection(listQuery);
 
     const { data: sessions, isPending } = $api.useQuery(
         'get',
@@ -238,50 +230,9 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         [search, router, location.pathname],
     );
 
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-
-            if (size !== pageSize) {
-                changePageSize(size);
-            } else if (target !== page) {
-                goTo(target);
-            }
-        },
-        [page, pageSize, goTo, changePageSize],
-    );
-
     const columns = useMemo<DataTableColumnDef<SessionRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<SessionRow>(),
             {
                 accessorKey: 'device_info',
                 meta: { label: 'Device' },
@@ -408,11 +359,10 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         },
         getRowId: (row, index) => row.id ?? String(index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = { pageIndex: page - 1, pageSize };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goTo, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: true,
         manualPagination: true,
         enableSorting: false,
@@ -464,34 +414,23 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     Clear
                 </ActionBarClose>
             </ActionBar>
-            <AlertDialog open={isRevokeOpen} onOpenChange={setIsRevokeOpen}>
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Action</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {revokeCount === 1
-                                ? isCurrentSession
-                                    ? 'Are you sure you want to revoke this session? This is your current session and you will be logged out immediately.'
-                                    : 'Are you sure you want to revoke this session? The device will be signed out and will need to sign in again.'
-                                : isCurrentSession
-                                  ? `Are you sure you want to revoke ${revokeCount} sessions? This includes your current session, so you will be logged out immediately.`
-                                  : `Are you sure you want to revoke ${revokeCount} sessions? The devices will be signed out and will need to sign in again.`}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='default'
-                            size='sm'
-                            onClick={() => revoke(pendingRevokeIds)}
-                        >
-                            Confirm
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={isRevokeOpen}
+                onOpenChange={setIsRevokeOpen}
+                title='Confirm Action'
+                description={
+                    revokeCount === 1
+                        ? isCurrentSession
+                            ? 'Are you sure you want to revoke this session? This is your current session and you will be logged out immediately.'
+                            : 'Are you sure you want to revoke this session? The device will be signed out and will need to sign in again.'
+                        : isCurrentSession
+                          ? `Are you sure you want to revoke ${revokeCount} sessions? This includes your current session, so you will be logged out immediately.`
+                          : `Are you sure you want to revoke ${revokeCount} sessions? The devices will be signed out and will need to sign in again.`
+                }
+                confirmLabel='Confirm'
+                variant='default'
+                onConfirm={() => revoke(pendingRevokeIds)}
+            />
         </div>
     );
 }

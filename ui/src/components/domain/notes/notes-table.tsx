@@ -10,23 +10,14 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -40,10 +31,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import {
     type DataTableColumnDef,
     dataTableFeatures,
     type DataTableFeatures,
+    serverPaginationChange,
 } from '@/lib/data-table';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
@@ -64,7 +57,7 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
 import { type CellContext, flexRender, useTable } from '@tanstack/react-table';
 import startCase from 'lodash/startCase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -187,9 +180,6 @@ export default function NotesTable({
     onCount = null,
 }: NotesTableProps) {
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
     const search = useSearch({ strict: false }) as any;
     const { isAdmin } = useAuthState();
     const page = Number(search?.notes_page ?? 1) || 1;
@@ -264,7 +254,8 @@ export default function NotesTable({
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
     }, [page, pageSize, scope, hideFleetingNotes, orderBy]);
-    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection(listQuery);
 
     const {
         data: notesData,
@@ -292,38 +283,7 @@ export default function NotesTable({
         }
     }, [rows.length, totalCount, onCount]);
 
-    const goTo = useCallback(
-        (target: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: ((prev: any) => ({ ...prev, notes_page: target })) as any,
-                replace: true,
-            });
-        },
-        [router, location.pathname],
-    );
-
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-
-            if (size !== pageSize) {
-                const next: any = {
-                    ...search,
-                    notes_page: 1,
-                    notes_pagesize: size,
-                };
-                router.navigate({
-                    to: location.pathname as any,
-                    search: next as any,
-                    replace: true,
-                });
-            } else if (target !== page) {
-                goTo(target);
-            }
-        },
-        [page, pageSize, search, router, location.pathname, goTo],
-    );
+    const { goToPage, changePageSize } = useSearchParamPaging('notes');
 
     const deleteNote = useMutation({
         mutationFn: async (id: string) => {
@@ -363,7 +323,7 @@ export default function NotesTable({
                 );
             }
 
-            setRowSelection({});
+            clearSelection();
         } catch (error) {
             const parsed = await parseAPIError(error);
             toast.error(getDisplayMessage(parsed));
@@ -394,13 +354,8 @@ export default function NotesTable({
             );
         }
 
-        setRowSelection({});
+        clearSelection();
     };
-
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
 
     const confirmDelete = useCallback(
         (item?: NoteRow) => {
@@ -436,35 +391,7 @@ export default function NotesTable({
 
     const columns = useMemo<DataTableColumnDef<NoteRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<NoteRow>(),
             {
                 id: 'status',
                 header: 'Status',
@@ -775,14 +702,10 @@ export default function NotesTable({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goToPage, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: (row) => row.original.accessible,
         manualPagination: true,
         enableSorting: false,
@@ -890,7 +813,7 @@ export default function NotesTable({
             <ActionBar
                 open={checkedIds.length > 0}
                 onOpenChange={(open) => {
-                    if (!open) setRowSelection({});
+                    if (!open) clearSelection();
                 }}
             >
                 <ActionBarSelection>
@@ -944,42 +867,26 @@ export default function NotesTable({
                 <ActionBarSeparator />
                 <ActionBarClose className='px-2 text-sm'>Clear</ActionBarClose>
             </ActionBar>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
                     if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                            note
-                            {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
-                            irreversible.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={async () => {
-                                if (pendingDeleteIds.length > 0) {
-                                    await deleteNotes(pendingDeleteIds);
-                                    setPendingDeleteIds([]);
-                                }
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={
+                    <>
+                        Are you sure you want to delete {pendingDeleteIds.length} note
+                        {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
+                        irreversible.
+                    </>
+                }
+                onConfirm={async () => {
+                    if (pendingDeleteIds.length > 0) {
+                        await deleteNotes(pendingDeleteIds);
+                        setPendingDeleteIds([]);
+                    }
+                }}
+            />
             <ReportGenerationDialog
                 open={isReportOpen}
                 onOpenChange={setIsReportOpen}
@@ -990,32 +897,23 @@ export default function NotesTable({
                 onOpenChange={setIsEnrichOpen}
                 notes={enrichNotes}
             />
-            <AlertDialog open={isRelinkOpen} onOpenChange={setIsRelinkOpen}>
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Relinking</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to relink {pendingRelinkIds.length}{' '}
-                            note{pendingRelinkIds.length > 1 ? 's' : ''}? This will
-                            reprocess the relationships between{' '}
-                            {pendingRelinkIds.length > 1 ? 'these notes' : 'this note'}{' '}
-                            and entities.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='default'
-                            size='sm'
-                            onClick={() => relinkNotes(pendingRelinkIds)}
-                        >
-                            Relink
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={isRelinkOpen}
+                onOpenChange={setIsRelinkOpen}
+                title='Confirm Relinking'
+                description={
+                    <>
+                        Are you sure you want to relink {pendingRelinkIds.length} note
+                        {pendingRelinkIds.length > 1 ? 's' : ''}? This will reprocess
+                        the relationships between{' '}
+                        {pendingRelinkIds.length > 1 ? 'these notes' : 'this note'} and
+                        entities.
+                    </>
+                }
+                confirmLabel='Relink'
+                variant='default'
+                onConfirm={() => relinkNotes(pendingRelinkIds)}
+            />
         </>
     );
 }

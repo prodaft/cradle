@@ -1,6 +1,7 @@
 from django.db import models
 
 from ..base import BaseEnricher
+from ..mappings.misp import MISPMapping
 
 
 class MISPEnricher(BaseEnricher):
@@ -12,6 +13,7 @@ class MISPEnricher(BaseEnricher):
     """
 
     display_name = "MISP"
+    needs_external_network = True
 
     settings_fields = {
         "api_key": models.CharField(max_length=255, help_text="MISP API key"),
@@ -30,3 +32,12 @@ class MISPEnricher(BaseEnricher):
             default=False, help_text="Extract related IPs, domains, and hashes from MISP attributes"
         ),
     }
+
+    @classmethod
+    def job_payload(cls) -> dict:
+        # Forward: cradle subtype -> [MISP attribute type, ...]; reverse: MISP attribute type -> cradle subtype.
+        rev = MISPMapping.subtype_mapping()
+        forward: dict[str, list[str]] = {}
+        for attr_type, subtype in rev.items():
+            forward.setdefault(subtype, []).append(attr_type)
+        return {"misp_typemapping": forward, "misp_rev_typemapping": rev}

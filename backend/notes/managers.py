@@ -4,14 +4,11 @@ from typing import Optional
 from uuid import UUID
 
 from django.db import models
-from django.db.models import Exists, ExpressionWrapper, F, OuterRef, Q, Value
+from django.db.models import Exists, OuterRef, Q
 
-from core.fields import BitStringField
 from entries.enums import EntryType
 from entries.models import Entry
 from user.models import CradleUser
-
-fieldtype = BitStringField(max_length=2048, null=False, default=1, varying=False)
 
 
 class NoteQuerySet(models.QuerySet):
@@ -42,19 +39,14 @@ class NoteQuerySet(models.QuerySet):
         if user.is_admin:
             return self.filter(Q(fleeting=False) | Q(fleeting=True, author=user) | Q(shared, fleeting=True))
 
-        v = user.access_vector
-
         linked_entity = Entry.objects.filter(
             notes__id=OuterRef("pk"),
             entry_class__type=EntryType.ENTITY,
         )
-        queryset = self.annotate(
-            bit_or=ExpressionWrapper(F("access_vector").bitor(Value(v)), output_field=fieldtype),
-            _has_linked_entity=Exists(linked_entity),
-        ).filter(
+        queryset = self.annotate(_has_linked_entity=Exists(linked_entity)).filter(
             Q(fleeting=True, author=user)
             | Q(shared, fleeting=True)
-            | Q(fleeting=False, _has_linked_entity=True, bit_or=v)
+            | Q(user.covers_access_vector(), fleeting=False, _has_linked_entity=True)
             | Q(fleeting=False, _has_linked_entity=False, author=user)
         )
 

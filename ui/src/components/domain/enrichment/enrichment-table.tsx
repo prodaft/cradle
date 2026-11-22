@@ -8,21 +8,16 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import {
+    type DataTableColumnDef,
+    dataTableFeatures,
+    serverPaginationChange,
+} from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import { truncateText } from '@/utils/dashboard';
@@ -67,33 +62,8 @@ export default function EnrichmentTable({
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = usePageRowSelection([
-        page,
-        pageSize,
-        searchState,
-    ]);
-
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
-
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-
-            if (size !== (pageSize || 20)) {
-                onPageSizeChange(size);
-            } else if (target !== page) {
-                onPageChange(target);
-            }
-        },
-        [onPageChange, page, pageSize, onPageSizeChange],
-    );
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection([page, pageSize, searchState]);
 
     const statusDetail = useCallback((item: EnrichmentRow) => {
         const msgs: string[] = [];
@@ -120,35 +90,7 @@ export default function EnrichmentTable({
 
     const columns = useMemo<DataTableColumnDef<EnrichmentRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<EnrichmentRow>(),
             {
                 accessorKey: 'title',
                 id: 'title',
@@ -236,14 +178,10 @@ export default function EnrichmentTable({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize: pageSize || 20,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page: page, pageSize: pageSize || 20 },
+            { onPageChange: onPageChange, onPageSizeChange: onPageSizeChange },
+        ),
         enableRowSelection: true,
         manualPagination: true,
         enableSorting: false,
@@ -300,43 +238,28 @@ export default function EnrichmentTable({
                 <ActionBarSeparator />
                 <ActionBarClose className='px-2 text-sm'>Clear</ActionBarClose>
             </ActionBar>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
                     if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                            request
-                            {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
-                            irreversible.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={async () => {
-                                const target = pendingDeleteIds;
-                                setPendingDeleteIds([]);
-                                if (target.length > 0 && (await onDelete?.(target))) {
-                                    clearSelection();
-                                }
-                            }}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={
+                    <>
+                        Are you sure you want to delete {pendingDeleteIds.length}{' '}
+                        request
+                        {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
+                        irreversible.
+                    </>
+                }
+                onConfirm={async () => {
+                    const target = pendingDeleteIds;
+                    setPendingDeleteIds([]);
+                    if (target.length > 0 && (await onDelete?.(target))) {
+                        clearSelection();
+                    }
+                }}
+            />
         </div>
     );
 }

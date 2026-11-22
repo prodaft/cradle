@@ -1,12 +1,15 @@
 import logging
 import os
 import uuid
+from collections import defaultdict
 from typing import Any
 
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models.signals import class_prepared
+from django.dispatch import receiver
 from django.utils import timezone
 from django_lifecycle import (
     AFTER_DELETE,
@@ -38,6 +41,14 @@ def digest_upload_path(instance: "BaseDigest", _filename: str) -> str:
     return f"{instance.user_id}/{instance.id}"
 
 
+class SubclassLookupMixin:
+    """Look up a direct subclass by class name (the name stored in ``digest_type`` / ``enricher_type``)."""
+
+    @classmethod
+    def get_subclass(cls, name):
+        return next((subclass for subclass in cls.__subclasses__() if subclass.__name__ == name), None)
+
+
 class EntitiesAccessVectorMixin:
     """For models with ``entities`` and generic ``relations``: their access vector comes from those entities."""
 
@@ -50,7 +61,7 @@ class EntitiesAccessVectorMixin:
         self.relations.update(access_vector=self.access_vector)
 
 
-class BaseDigest(EntitiesAccessVectorMixin, LifecycleModel):
+class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LifecycleModel):
     """An import of multiple external objects and connections, bulk "digested" into the platform."""
 
     infer_entities = False
@@ -133,24 +144,6 @@ class BaseDigest(EntitiesAccessVectorMixin, LifecycleModel):
         instance = cls.from_db(db, field_names, values)
 
         return instance
-
-    @classmethod
-    def get_subclass(cls, name):
-        for subclass in cls.__subclasses__():
-            if subclass.__name__ == name:
-                return subclass
-
-        return None
-
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-
-        if cls._meta.abstract:
-            return
-
-        display_name = getattr(cls, "display_name", None)
-        if not isinstance(display_name, str):
-            raise TypeError(f"{cls.__name__} must define a class attribute 'display_name' as a string")
 
     @hook(AFTER_DELETE)
     def delete_file(self):
@@ -274,17 +267,23 @@ class BaseDigest(EntitiesAccessVectorMixin, LifecycleModel):
             self.warnings = instance.warnings
 
 
-class BaseEnricher:
+class BaseEnricher(SubclassLookupMixin):
     display_name = None
     settings_fields = {}
+    # Whether the container gets outbound internet by default (admins can override per enricher).
+    needs_external_network = False
+    # Image repository segment (``<prefix>/<slug>``), matching backend/enrichers/build.sh; defaults to the
+    # lowercased class name.
+    image_slug: str | None = None
 
     @classmethod
-    def get_subclass(cls, name):
-        for subclass in cls.__subclasses__():
-            if subclass.__name__ == name:
-                return subclass
+    def docker_image_slug(cls) -> str:
+        return cls.image_slug or cls.__name__.lower()
 
-        return None
+    @classmethod
+    def job_payload(cls) -> dict:
+        """Type mappings to add to the container's job JSON, read here so the container needs no database."""
+        return {}
 
     @classmethod
     def display_label_for_type(cls, enricher_type: str) -> str:
@@ -380,6 +379,9 @@ class ClassMapping(models.Model):
     Subclasses should implement the actual key-value pairs.
     """
 
+    # Field holding the external type name; set it to use get_typemapping_rev() / subtype_mapping().
+    external_type_field: str | None = None
+
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4)
 
     internal_class = models.ForeignKey(
@@ -392,15 +394,29 @@ class ClassMapping(models.Model):
     class Meta:
         abstract = True
 
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
+    @classmethod
+    def get_typemapping_rev(cls) -> dict:
+        """External type name -> EntryClass (missing names give None)."""
+        typemapping = defaultdict(lambda: None)
+        for mapping in cls.objects.select_related("internal_class"):
+            typemapping[getattr(mapping, cls.external_type_field)] = mapping.internal_class
+        return typemapping
 
-        if cls._meta.abstract:
-            return
+    @classmethod
+    def subtype_mapping(cls) -> dict[str, str]:
+        """External type name -> entry class subtype, as plain strings for enricher containers."""
+        return {external_type: ec.subtype for external_type, ec in cls.get_typemapping_rev().items()}
 
-        display_name = getattr(cls, "display_name", None)
-        if not isinstance(display_name, str):
-            raise TypeError(f"{cls.__name__} must define a class attribute 'display_name' as a string")
+
+@receiver(class_prepared)
+def _require_display_name(sender, **kwargs):
+    """Digest and mapping models must name themselves.
+
+    Checked once the model is prepared (Django skips this signal for abstract models): during
+    ``__init_subclass__`` a model's ``_meta`` is still its parent's. Connected after ``BaseDigest`` is prepared.
+    """
+    if issubclass(sender, (BaseDigest, ClassMapping)) and not isinstance(getattr(sender, "display_name", None), str):
+        raise TypeError(f"{sender.__name__} must define a class attribute 'display_name' as a string")
 
 
 class EnrichmentRequestArtifactSchema(BaseModel):

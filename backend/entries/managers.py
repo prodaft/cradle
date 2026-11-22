@@ -5,26 +5,12 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import BooleanField, Case, Exists, OuterRef, Value, When
-from django.db.models.expressions import RawSQL
 from django.db.models.query_utils import Q
 
-from core.fields import BitStringField
 from user.models import CradleUser
 
 from .constants import INTERNAL_SUBTYPES
 from .enums import EntryType, RelationReason
-
-fieldtype = BitStringField(max_length=2048, null=False, default=1, varying=False)
-
-
-def _accessible_by_access_vector(queryset: models.QuerySet, user: CradleUser) -> models.QuerySet:
-    """Filter queryset to rows where (access_vector & user.access_vector_inv) = 0."""
-    return queryset.annotate(
-        _av_check=RawSQL(
-            "(access_vector & %s) = %s",
-            [user.access_vector_inv, fieldtype.get_prep_value(0)],
-        )
-    ).filter(_av_check=True)
 
 
 class EntryQuerySet(models.QuerySet):
@@ -82,7 +68,7 @@ class RelationQuerySet(models.QuerySet):
         Relations with reason NOTE must reference a note that passes ``Note``
         access rules (access-vector alone is insufficient for orphan notes).
         """
-        qs = _accessible_by_access_vector(self, user)
+        qs = self.filter(user.covers_access_vector())
         if user.is_admin:
             return qs
 
@@ -104,7 +90,7 @@ class EdgeQuerySet(models.QuerySet):
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
         """Filter to edges accessible to the user."""
-        return _accessible_by_access_vector(self, user)
+        return self.filter(user.covers_access_vector())
 
 
 class EntryManager(models.Manager):

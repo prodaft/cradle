@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { dateRangeFromUrl, dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import {
     sortFromUrl,
@@ -140,25 +141,7 @@ export default function DigestsList() {
         }
     }, [queryClient]);
 
-    const goTo = (target: number) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: ((prev: any) => ({ ...prev, digests_page: target })) as any,
-            replace: true,
-        });
-    };
-
-    const changePageSize = (size: number) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: {
-                ...search,
-                digests_page: 1,
-                digests_pagesize: size,
-            } as any,
-            replace: true,
-        });
-    };
+    const { goToPage, changePageSize } = useSearchParamPaging('digests');
 
     return (
         <div className='w-full h-full'>
@@ -204,7 +187,7 @@ export default function DigestsList() {
                     page={page}
                     totalPages={totalPages}
                     totalCount={digests?.count}
-                    onPageChange={goTo}
+                    onPageChange={goToPage}
                     onRefresh={invalidate}
                     pageSize={pageSize}
                     onPageSizeChange={changePageSize}

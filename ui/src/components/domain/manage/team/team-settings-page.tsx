@@ -1,16 +1,9 @@
-import {
-    SettingsHeaderActionsProvider,
-    SettingsHeaderActionsTarget,
-} from '@/components/base/settings-header-actions/settings-header-actions';
+import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
 import ActivityList from '@/components/domain/activity/activity-list';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { CardContent } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import {
     ClockCounterClockwiseIcon,
@@ -123,82 +116,38 @@ export default function TeamSettingsPage() {
     const teamWithId = { ...team, id: team.id };
 
     return (
-        <SettingsHeaderActionsProvider>
-            <div className='w-full h-full'>
-                <main
-                    data-layout='fixed'
-                    className='px-4 pt-4 pb-6 flex grow flex-col overflow-hidden @7xl/content:mx-auto @7xl/content:w-full @7xl/content:max-w-7xl'
-                >
-                    <div className='flex flex-wrap items-end justify-between gap-2'>
-                        <div className='space-y-1'>
-                            <h2 className='text-2xl font-bold tracking-tight flex items-center gap-2'>
-                                {team.name}
-                                {team.my_role && (
-                                    <Badge
-                                        variant={
-                                            team.my_role === 'lead'
-                                                ? 'default'
-                                                : 'secondary'
-                                        }
-                                    >
-                                        {team.my_role === 'lead'
-                                            ? 'You lead'
-                                            : 'Member'}
-                                    </Badge>
-                                )}
-                            </h2>
-                            <p className='text-muted-foreground'>
-                                {team.description || currentTab?.description}
-                            </p>
-                        </div>
-                        <SettingsHeaderActionsTarget />
-                    </div>
-                    <div className='flex flex-1 flex-col space-y-2 overflow-hidden mt-4'>
-                        <Tabs value={currentTab?.id} onValueChange={changeTab}>
-                            <TabsList className='flex-nowrap overflow-x-auto overflow-y-hidden w-full md:w-fit min-w-0 justify-start md:justify-center [&>button]:shrink-0 [&>button]:flex-none'>
-                                {items.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <TabsTrigger key={item.id} value={item.id}>
-                                            <Icon />
-                                            {item.label}
-                                        </TabsTrigger>
-                                    );
-                                })}
-                            </TabsList>
-                        </Tabs>
-                        <div className='flex w-full overflow-y-hidden p-1'>
-                            <div className='flex flex-1 flex-col'>
-                                <ScrollArea className='faded-bottom h-full w-full pb-12'>
-                                    <CardContent className='px-0'>
-                                        <div className='flex-none mb-4'>
-                                            <h3 className='text-lg font-medium'>
-                                                {currentTab?.label}
-                                            </h3>
-                                            <p className='text-sm text-muted-foreground'>
-                                                {currentTab?.description}
-                                            </p>
-                                        </div>
-                                        <Separator className='mb-4 flex-none' />
-                                        {currentTab?.id === 'members' ? (
-                                            <TeamMembersForm team={teamWithId} />
-                                        ) : currentTab?.id === 'access' ? (
-                                            <TeamAccessForm team={teamWithId} />
-                                        ) : currentTab?.id === 'activity' ? (
-                                            <ActivityList
-                                                contentType='team'
-                                                objectId={teamId}
-                                            />
-                                        ) : (
-                                            <TeamForm team={teamWithId} />
-                                        )}
-                                    </CardContent>
-                                </ScrollArea>
-                            </div>
-                        </div>
-                    </div>
-                </main>
-            </div>
-        </SettingsHeaderActionsProvider>
+        <SettingsPageLayout
+            title={
+                <>
+                    {team.name}
+                    {team.my_role && (
+                        <Badge
+                            variant={team.my_role === 'lead' ? 'default' : 'secondary'}
+                        >
+                            {team.my_role === 'lead' ? 'You lead' : 'Member'}
+                        </Badge>
+                    )}
+                </>
+            }
+            titleClassName='flex items-center gap-2'
+            description={team.description || currentTab?.description}
+            tabs={items}
+            tab={currentTab?.id}
+            onTabChange={changeTab}
+            section={{
+                title: currentTab?.label,
+                description: currentTab?.description,
+            }}
+        >
+            {currentTab?.id === 'members' ? (
+                <TeamMembersForm team={teamWithId} />
+            ) : currentTab?.id === 'access' ? (
+                <TeamAccessForm team={teamWithId} />
+            ) : currentTab?.id === 'activity' ? (
+                <ActivityList contentType='team' objectId={teamId} />
+            ) : (
+                <TeamForm team={teamWithId} />
+            )}
+        </SettingsPageLayout>
     );
 }

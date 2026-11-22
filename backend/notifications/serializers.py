@@ -23,10 +23,9 @@ from .models import (
 
 
 class MessageNotificationSerializer(serializers.ModelSerializer):
-    """Base notification serializer with common fields; subclasses set ``type_value`` and their own Meta."""
+    """Base notification serializer with common fields; subclasses set their own Meta."""
 
     type = serializers.SerializerMethodField(help_text="Discriminator for polymorphic type.")
-    type_value: str = "message_notification"
     is_unread = serializers.SerializerMethodField(
         help_text="Whether the notification is unread: not yet seen, or marked unread by the user."
     )
@@ -38,7 +37,7 @@ class MessageNotificationSerializer(serializers.ModelSerializer):
 
     def get_type(self, obj: Any) -> str:
         """Return the notification type discriminator."""
-        return self.type_value
+        return self.Meta.model.notification_type
 
     def get_is_unread(self, obj: MessageNotification) -> bool:
         return obj.shows_as_unread
@@ -47,7 +46,6 @@ class MessageNotificationSerializer(serializers.ModelSerializer):
 class AccessGrantedNotificationSerializer(MessageNotificationSerializer):
     """Serializer for access granted notifications."""
 
-    type_value = "access_granted_notification"
     entity_id = serializers.IntegerField(help_text="ID of the entity access was granted for.")
 
     class Meta:
@@ -58,7 +56,6 @@ class AccessGrantedNotificationSerializer(MessageNotificationSerializer):
 class NewUserNotificationSerializer(MessageNotificationSerializer):
     """Serializer for new user registration notifications."""
 
-    type_value = "new_user_notification"
     new_user = EssentialUserRetrieveSerializer(help_text="The newly registered user.")
 
     class Meta:
@@ -69,7 +66,6 @@ class NewUserNotificationSerializer(MessageNotificationSerializer):
 class AccessRequestNotificationSerializer(MessageNotificationSerializer):
     """Serializer for access request notifications."""
 
-    type_value = "request_access_notification"
     entity_id = serializers.IntegerField(help_text="ID of the entity access was requested for.")
     requesting_user_id = serializers.UUIDField(help_text="ID of the user who requested access.")
 
@@ -81,7 +77,6 @@ class AccessRequestNotificationSerializer(MessageNotificationSerializer):
 class TeamMembershipNotificationSerializer(MessageNotificationSerializer):
     """Serializer for team membership notifications."""
 
-    type_value = "team_membership_notification"
     team_id = serializers.UUIDField(help_text="ID of the team the user was added to.")
 
     class Meta:
@@ -92,7 +87,6 @@ class TeamMembershipNotificationSerializer(MessageNotificationSerializer):
 class NoteSharedNotificationSerializer(MessageNotificationSerializer):
     """Serializer for note shared notifications."""
 
-    type_value = "note_shared_notification"
     note_id = serializers.UUIDField(help_text="ID of the note shared with the user.")
 
     class Meta:
@@ -103,7 +97,6 @@ class NoteSharedNotificationSerializer(MessageNotificationSerializer):
 class ReportRenderNotificationSerializer(MessageNotificationSerializer):
     """Serializer for report ready notifications."""
 
-    type_value = "report_render_notification"
     report_id = serializers.UUIDField(source="published_report_id", help_text="ID of the published report.")
 
     class Meta:
@@ -114,7 +107,6 @@ class ReportRenderNotificationSerializer(MessageNotificationSerializer):
 class ReportProcessingErrorNotificationSerializer(MessageNotificationSerializer):
     """Serializer for report processing error notifications."""
 
-    type_value = "report_processing_error_notification"
     report_id = serializers.UUIDField(source="published_report_id", help_text="ID of the report that failed.")
 
     class Meta:
@@ -125,7 +117,6 @@ class ReportProcessingErrorNotificationSerializer(MessageNotificationSerializer)
 class EnrichmentCompleteNotificationSerializer(MessageNotificationSerializer):
     """Serializer for enrichment complete notifications."""
 
-    type_value = "enrichment_complete_notification"
     enrichment_request_id = serializers.UUIDField(help_text="ID of the completed enrichment request.")
 
     class Meta:
@@ -136,7 +127,6 @@ class EnrichmentCompleteNotificationSerializer(MessageNotificationSerializer):
 class EnrichmentErrorNotificationSerializer(MessageNotificationSerializer):
     """Serializer for enrichment error notifications."""
 
-    type_value = "enrichment_error_notification"
     enrichment_request_id = serializers.UUIDField(help_text="ID of the failed enrichment request.")
 
     class Meta:
@@ -147,7 +137,6 @@ class EnrichmentErrorNotificationSerializer(MessageNotificationSerializer):
 class DigestCompleteNotificationSerializer(MessageNotificationSerializer):
     """Serializer for digest complete notifications."""
 
-    type_value = "digest_complete_notification"
     digest_id = serializers.UUIDField(read_only=True, help_text="ID of the digest that finished.")
 
     class Meta:
@@ -158,7 +147,6 @@ class DigestCompleteNotificationSerializer(MessageNotificationSerializer):
 class DigestErrorNotificationSerializer(MessageNotificationSerializer):
     """Serializer for digest error notifications."""
 
-    type_value = "digest_error_notification"
     digest_id = serializers.UUIDField(read_only=True, help_text="ID of the digest that failed.")
 
     class Meta:

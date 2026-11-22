@@ -8,22 +8,13 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
-import { Checkbox } from '@/components/custom/checkbox';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -33,13 +24,16 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import {
+    type DataTableColumnDef,
+    dataTableFeatures,
+    serverPaginationChange,
+} from '@/lib/data-table';
 import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
 import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/utils/auth';
 import {
@@ -86,27 +80,13 @@ export default function UsersList() {
         return { q: applied || undefined, values, dates: {} };
     }, [applied, appliedRole]);
 
-    const [rowSelection, setRowSelection] = usePageRowSelection([
-        page,
-        pageSize,
-        applied,
-        appliedRole,
-    ]);
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection([page, pageSize, applied, appliedRole]);
     const { userId: selfId } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddUserOpen, setIsAddUserOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [typed, setTyped] = useState('');
-
-    const checkedIds = useMemo(
-        () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
-        [rowSelection],
-    );
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, [setRowSelection]);
 
     const listQuery = useMemo(() => {
         const trimmed = applied.trim();
@@ -208,61 +188,11 @@ export default function UsersList() {
         [search, router, location.pathname],
     );
 
-    const paginate = useCallback(
-        (pageIndex: number, size: number) => {
-            const target = pageIndex + 1;
-            if (size !== pageSize) {
-                router.navigate({
-                    to: location.pathname as any,
-                    search: {
-                        ...search,
-                        users_page: 1,
-                        users_pagesize: size,
-                    } as any,
-                    replace: true,
-                });
-            } else if (target !== page) {
-                router.navigate({
-                    to: location.pathname as any,
-                    search: ((prev: any) => ({ ...prev, users_page: target })) as any,
-                    replace: true,
-                });
-            }
-        },
-        [page, pageSize, search, router, location.pathname],
-    );
+    const { goToPage, changePageSize } = useSearchParamPaging('users');
 
     const columns = useMemo<DataTableColumnDef<UserRow>[]>(
         () => [
-            {
-                id: 'select',
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: ({ table }) => (
-                    <Checkbox
-                        checked={table.getIsAllPageRowsSelected()}
-                        indeterminate={
-                            table.getIsSomePageRowsSelected() &&
-                            !table.getIsAllPageRowsSelected()
-                        }
-                        onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(!!value)
-                        }
-                        aria-label='Select all'
-                    />
-                ),
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.getIsSelected()}
-                        onCheckedChange={(value) => row.toggleSelected(!!value)}
-                        aria-label='Select row'
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                ),
-                enableSorting: false,
-                enableHiding: false,
-            },
+            selectColumn<UserRow>(),
             {
                 accessorKey: 'username',
                 id: 'username',
@@ -383,14 +313,10 @@ export default function UsersList() {
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: (updater) => {
-            const current = {
-                pageIndex: page - 1,
-                pageSize,
-            };
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            paginate(next.pageIndex, next.pageSize);
-        },
+        onPaginationChange: serverPaginationChange(
+            { page, pageSize },
+            { onPageChange: goToPage, onPageSizeChange: changePageSize },
+        ),
         enableRowSelection: true,
         enableSorting: false,
         manualPagination: true,
@@ -483,58 +409,24 @@ export default function UsersList() {
                     <AddUserForm onAdd={handleUserCreated} />
                 </DialogContent>
             </Dialog>
-            <AlertDialog
+            <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={(open) => {
                     setIsDeleteOpen(open);
-                    if (!open) {
-                        setPendingDeleteIds([]);
-                        setTyped('');
-                    }
+                    if (!open) setPendingDeleteIds([]);
                 }}
-            >
-                <AlertDialogContent className='sm:max-w-md'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-                        <AlertDialogDescription>{message}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <FieldGroup className='gap-4'>
-                        <Field>
-                            <FieldLabel htmlFor='confirm-delete-users'>
-                                Type below to confirm
-                            </FieldLabel>
-                            <Input
-                                id='confirm-delete-users'
-                                type='text'
-                                placeholder={`Type "${phrase}" to confirm`}
-                                value={typed}
-                                onChange={(e) => setTyped(e.target.value)}
-                            />
-                        </Field>
-                    </FieldGroup>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel variant='outline' size='sm'>
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            size='sm'
-                            onClick={() => {
-                                if (pendingDeleteIds.length > 0) {
-                                    deleteUsers.mutate(pendingDeleteIds, {
-                                        onSuccess: () => clearSelection(),
-                                    });
-                                }
-                                setPendingDeleteIds([]);
-                                setIsDeleteOpen(false);
-                            }}
-                            disabled={typed !== phrase}
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                description={message}
+                confirmPhrase={phrase}
+                onConfirm={() => {
+                    if (pendingDeleteIds.length > 0) {
+                        deleteUsers.mutate(pendingDeleteIds, {
+                            onSuccess: () => clearSelection(),
+                        });
+                    }
+                    setPendingDeleteIds([]);
+                    setIsDeleteOpen(false);
+                }}
+            />
         </div>
     );
 }
