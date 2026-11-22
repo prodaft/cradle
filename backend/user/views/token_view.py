@@ -45,7 +45,6 @@ logger = logging.getLogger(__name__)
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_login_create",
         description="Obtain a new pair of access and refresh tokens by providing valid user credentials. If 2FA is enabled for the user, an otp must be provided.",  # noqa: E501
         request=TokenObtainSerializer,
         auth=[],
@@ -120,7 +119,6 @@ class TokenObtainPairLogView(TokenObtainPairView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_refresh_create",
         summary="Refresh Access Token",
         description="Refresh the access token using the refresh token cookie.",
         request=None,
@@ -208,7 +206,6 @@ class TokenRefreshLogView(TokenRefreshView):
     post=extend_schema(
         description="Log out by blacklisting the refresh token, removing the session, and clearing JWT cookies.",
         request=None,
-        operation_id="auth_logout_create",
         auth=[],
         responses={
             204: {"description": "Successfully logged out"},

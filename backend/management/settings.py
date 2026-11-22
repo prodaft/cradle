@@ -100,6 +100,17 @@ class SearchSettings(BaseSettingsSection):
         return self.get("reveal_restricted_matches", False)
 
 
+class ReportSettings(BaseSettingsSection):
+    """Report generation settings."""
+
+    prefix = "reports"
+
+    @property
+    def default_template(self):
+        """ID of the report template used when a report does not name one; empty uses the built-in template."""
+        return self.get("default_template", "")
+
+
 class SystemSettings:
     """Aggregate of all settings sections."""
 
@@ -108,6 +119,7 @@ class SystemSettings:
         self.users = UserSettings()
         self.files = FileSettings()
         self.search = SearchSettings()
+        self.reports = ReportSettings()
 
 
 system_settings = SystemSettings()

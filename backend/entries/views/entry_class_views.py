@@ -51,7 +51,6 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entry_classes_list",
         summary="List Entry Classes",
         description="Retrieve a paginated list of all entry classes.",
         parameters=[
@@ -85,7 +84,6 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
         },
     ),
     post=extend_schema(
-        operation_id="entry_classes_create",
         summary="Create entry class",
         description="Creates a new entry class. Requires manager or admin role.",
         request=EntryClassSerializer,
@@ -137,7 +135,6 @@ class EntryClassList(ListCreateAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entry_classes_retrieve",
         summary="Get entry class details",
         description="Returns details of a specific entry class.",
         responses={
@@ -149,7 +146,6 @@ class EntryClassList(ListCreateAPIView):
         },
     ),
     delete=extend_schema(
-        operation_id="entry_classes_destroy",
         summary="Delete entry class",
         description="Deletes an entry class. Only available to admin users. Cannot delete the 'alias' entry class.",
         responses={
@@ -163,7 +159,6 @@ class EntryClassList(ListCreateAPIView):
         },
     ),
     put=extend_schema(
-        operation_id="entry_classes_update",
         summary="Update entry class",
         description="Updates an existing entry class. Cannot edit the 'alias' entry class.",
         request=EntryClassSerializer,

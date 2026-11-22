@@ -22,7 +22,6 @@ from ..models import Note
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="notes_access_requests_create",
         summary="Request access to a note",
         description=(
             "Requests access to the sources/cases of a published note the user cannot read. Admins and "

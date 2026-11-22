@@ -2,23 +2,20 @@
 
 from typing import Any, Dict, cast
 
+from django.db.models import Prefetch, prefetch_related_objects
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from access.enums import AccessType
-from entries.constants import INTERNAL_SUBTYPES
 from entries.enums import EntryType
 from entries.models import Entry
-from entries.serializers import (
-    EntryTypesCompressedTreeSerializer,
-)
 from file_transfer.models import FileReference
 from management.settings import system_settings
 from user.models import CradleUser
 from user.serializers import EssentialUserRetrieveSerializer
 
-from .models import Note, NoteShare, Snippet
+from .models import Note, NoteShare, NoteShareLink, Snippet
 from .processor.task_scheduler import TaskScheduler
 
 
@@ -117,8 +114,8 @@ class FileReferenceBaseSerializer(serializers.ModelSerializer):
 class FileReferenceWithNoteSerializer(FileReferenceBaseSerializer):
     """File reference with note_id and entities for list views."""
 
-    note_id = serializers.SerializerMethodField(read_only=True)
-    entities = OptimizedEntryResponseSerializer(many=True, read_only=True)
+    note_id = serializers.UUIDField(read_only=True, allow_null=True, help_text="Note UUID the file is attached to")
+    entities = serializers.SerializerMethodField(help_text="Entities linked to the file's note")
 
     class Meta:
         model = FileReference
@@ -135,9 +132,9 @@ class FileReferenceWithNoteSerializer(FileReferenceBaseSerializer):
             "created_at",
         ]
 
-    @extend_schema_field(serializers.UUIDField(allow_null=True))
-    def get_note_id(self, obj):
-        return obj.note.id if obj.note else None
+    @extend_schema_field(OptimizedEntryResponseSerializer(many=True))
+    def get_entities(self, obj: FileReference) -> list:
+        return _serialize_entities(obj.note.entries.all()) if obj.note_id else []
 
 
 class FileDetailSerializer(FileReferenceBaseSerializer):
@@ -157,44 +154,6 @@ class FileDetailSerializer(FileReferenceBaseSerializer):
         ]
 
 
-class FileReferenceListSerializer(serializers.BaseSerializer):
-    """Serializer for file reference list operations."""
-
-    def to_representation(self, file_ref):
-        """Serialize a single file reference."""
-        return {
-            "id": str(file_ref.id),
-            "name": file_ref.file_name,
-            "mime_type": file_ref.mime_type,
-            "size": file_ref.file_size,
-            "md5": file_ref.md5_hash,
-            "sha1": file_ref.sha1_hash,
-            "sha256": file_ref.sha256_hash,
-            "note_id": str(file_ref.note.id) if file_ref.note else None,
-            "entities": self._get_entities_optimized(file_ref),
-            "created_at": file_ref.created_at.isoformat(),
-        }
-
-    def _get_entities_optimized(self, file_ref):
-        """Get entities for the file reference (from its note)."""
-        return _serialize_entities(file_ref.note.entries.all()) if file_ref.note else []
-
-
-class FileReferenceInNoteListSerializer(serializers.Serializer):
-    """Schema for file reference in note list responses."""
-
-    id = serializers.UUIDField(help_text="File reference UUID")
-    name = serializers.CharField(help_text="Original filename")
-    mime_type = serializers.CharField(help_text="MIME type of the file")
-    size = serializers.IntegerField(allow_null=True, help_text="File size in bytes")
-    md5 = serializers.CharField(allow_null=True, help_text="MD5 hash of file contents")
-    sha1 = serializers.CharField(allow_null=True, help_text="SHA-1 hash of file contents")
-    sha256 = serializers.CharField(allow_null=True, help_text="SHA-256 hash of file contents")
-    note_id = serializers.UUIDField(allow_null=True, help_text="Note UUID the file is attached to")
-    entities = OptimizedEntryResponseSerializer(many=True, help_text="Entities linked to this file")
-    created_at = serializers.DateTimeField(help_text="When the file was uploaded")
-
-
 class NoteListResponseSerializer(serializers.Serializer):
     """OpenAPI schema for note list items. Content may be truncated per truncate param."""
 
@@ -211,7 +170,7 @@ class NoteListResponseSerializer(serializers.Serializer):
     entry_classes = serializers.ListField(
         child=serializers.CharField(), read_only=True, help_text="Entry class subtypes in the note"
     )
-    files = FileReferenceInNoteListSerializer(many=True, read_only=True, help_text="Files attached to the note")
+    files = FileReferenceWithNoteSerializer(many=True, read_only=True, help_text="Files attached to the note")
     created_by = EssentialUserRetrieveSerializer(allow_null=True, read_only=True, help_text="Who created the note")
     created_at = serializers.DateTimeField(read_only=True, help_text="When the note was created")
     updated_by = EssentialUserRetrieveSerializer(allow_null=True, read_only=True, help_text="Who last edited the note")
@@ -275,23 +234,7 @@ class NoteListSerializer:
                 "updated_at": note.updated_at.isoformat() if note.updated_at else None,
             }
 
-        entities = _serialize_entities(note.entries.all())
-
-        files_data = []
-        for file_ref in note.files.all():
-            file_data = {
-                "id": str(file_ref.id),
-                "name": file_ref.file_name,
-                "mime_type": file_ref.mime_type,
-                "size": file_ref.file_size,
-                "md5": file_ref.md5_hash,
-                "sha1": file_ref.sha1_hash,
-                "sha256": file_ref.sha256_hash,
-                "note_id": str(note.id),
-                "entities": entities,
-                "created_at": file_ref.created_at.isoformat(),
-            }
-            files_data.append(file_data)
+        entries = note.entries.all()
 
         return {
             "id": str(note.id),
@@ -303,9 +246,9 @@ class NoteListSerializer:
             "status_message": note.status_message,
             "status_changed_at": note.status_changed_at.isoformat() if note.status_changed_at else None,
             "metadata": note.metadata,
-            "entities": entities,
-            "entry_classes": list(note.entries.values_list("entry_class__subtype", flat=True).distinct()),
-            "files": files_data,
+            "entities": _serialize_entities(entries),
+            "entry_classes": note.entry_classes,
+            "files": FileReferenceWithNoteSerializer(note.files.all(), many=True).data,
             "created_by": {"id": str(note.author.id), "username": note.author.username} if note.author else None,
             "created_at": note.created_at.isoformat(),
             "updated_by": {"id": str(note.editor.id), "username": note.editor.username} if note.editor else None,
@@ -351,8 +294,8 @@ class NoteRetrieveSerializer(serializers.ModelSerializer):
     updated_by = EssentialUserRetrieveSerializer(
         source="editor", read_only=True, allow_null=True, help_text="Who last edited the note."
     )
-    entry_classes = EntryTypesCompressedTreeSerializer(
-        source="entries", exclude=INTERNAL_SUBTYPES, help_text="Entry class subtypes in the note."
+    entry_classes = serializers.ListField(
+        child=serializers.CharField(), read_only=True, help_text="Entry class subtypes in the note."
     )
     entities = serializers.SerializerMethodField()
     status_issues = NoteStatusIssueSerializer(
@@ -415,12 +358,15 @@ class NoteRetrieveSerializer(serializers.ModelSerializer):
             "linked_at",
         ]
 
+    PREFETCH = ("author", "editor", Prefetch("entries", queryset=Entry.objects.select_related("entry_class")), "files")
+
     def __init__(self, *args, truncate=-1, **kwargs) -> None:
         self.truncate = truncate
         super().__init__(*args, **kwargs)
 
     def to_representation(self, obj: Any) -> Dict[str, Any]:
         """Serialize note; truncate content if truncate param is set and content exceeds it."""
+        prefetch_related_objects([obj], *self.PREFETCH)
         data = super().to_representation(obj)
         content = data["content"]
 
@@ -505,9 +451,24 @@ class NoteShareUpdateSerializer(serializers.Serializer):
     )
 
 
-class NoteShareCandidateSerializer(serializers.ModelSerializer):
-    """A user a fleeting note can be shared with."""
+class NoteShareLinkSerializer(serializers.ModelSerializer):
+    """A share link of a fleeting note; whoever opens it gets ``access_type`` on the note."""
 
     class Meta:
-        model = CradleUser
-        fields = ["id", "username"]
+        model = NoteShareLink
+        fields = ["id", "token", "access_type", "created_at"]
+        read_only_fields = ["id", "token", "created_at"]
+        extra_kwargs = {
+            "access_type": {"help_text": "Access the link grants: read or read-write"},
+        }
+
+    def validate_access_type(self, value):
+        if value == AccessType.NONE:
+            raise serializers.ValidationError("A share link must grant read or read-write access.")
+        return value
+
+
+class NoteShareJoinSerializer(serializers.Serializer):
+    """Request body for joining a fleeting note through a share link."""
+
+    token = serializers.CharField(max_length=64, help_text="Secret token from the share link")

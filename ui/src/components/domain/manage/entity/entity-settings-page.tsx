@@ -80,7 +80,7 @@ export default function EntitySettingsPage() {
 
     const { data, isLoading, isError } = $api.useQuery(
         'get',
-        '/entries/entities/{entity_id}/',
+        '/entities/{entity_id}/',
         { params: { path: { entity_id: Number(entityId) } } },
         {
             enabled: !!entityId,

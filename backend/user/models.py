@@ -145,7 +145,13 @@ class CradleUser(AbstractUser, LoggableModelMixin):
 
     @property
     def two_factor_enabled(self) -> bool:
-        """True if the user has a confirmed TOTP device."""
+        """True if the user has a confirmed TOTP device.
+
+        List views may prefetch the confirmed devices into ``confirmed_totp_devices`` to avoid a query per user.
+        """
+        prefetched = getattr(self, "confirmed_totp_devices", None)
+        if prefetched is not None:
+            return bool(prefetched)
         return TOTPDevice.objects.filter(user=self, confirmed=True).exists()
 
     @property

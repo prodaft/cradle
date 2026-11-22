@@ -165,7 +165,7 @@ class TeamMembershipNotification(MessageNotification):
 
 
 class NoteSharedNotification(MessageNotification):
-    """Notification when a fleeting note is shared with the recipient or their access to it changes."""
+    """Notification when the recipient's access to a fleeting note changes, or someone joins their note via a link."""
 
     note: models.ForeignKey = models.ForeignKey(
         "notes.Note", on_delete=models.CASCADE, help_text="Fleeting note shared with the recipient."

@@ -83,7 +83,7 @@ export default function NotificationCard({
             accessType: AccessType;
         }) => {
             const { error, response } = await fetchClient.PUT(
-                '/entries/entities/{entity_id}/access/users/{user_id}/',
+                '/entities/{entity_id}/access/users/{user_id}/',
                 {
                     params: { path: { user_id: userId, entity_id: entityId } },
                     body: { access_type: accessType },

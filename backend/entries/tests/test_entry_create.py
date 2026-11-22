@@ -63,7 +63,7 @@ class EntryCreateTest(EntriesTestCase):
         self.assertFalse(Entry.objects.filter(name="not-an-ip").exists())
 
     def test_entities_are_created_at_their_own_endpoint(self):
-        """POST /entries/ only creates artifacts; entities go through POST /entries/entities/."""
+        """POST /entries/ only creates artifacts; entities go through POST /entities/."""
         response = self.post({"type": "entity", "subtype": "case", "name": "Case 1"}, self.headers_admin)
 
         self.assertEqual(response.status_code, 400, response.content)

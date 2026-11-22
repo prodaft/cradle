@@ -1,4 +1,4 @@
-"""URL routing for entries app: entry classes, entities, entries, relations."""
+"""URL routing for the entries app, mounted at the API root: entries, entry classes, entities and relations."""
 
 from django.urls import include, path
 
@@ -7,8 +7,8 @@ from access.views.request_access_view import RequestEntitiesAccess
 from .views import entity_views, entry_class_views, entry_views, relation_views, stream_views
 
 urlpatterns = [
-    path("", entry_views.EntryView.as_view(), name="entry_create"),
-    path("<int:entry_id>/", entry_views.EntryDetailView.as_view(), name="entry_detail"),
+    path("entries/", entry_views.EntryView.as_view(), name="entry_create"),
+    path("entries/<int:entry_id>/", entry_views.EntryDetailView.as_view(), name="entry_detail"),
     path(
         "entry-classes/stream/",
         stream_views.EntryClassListStreamView.as_view(),
@@ -44,9 +44,4 @@ urlpatterns = [
     path("entities/<int:entity_id>/", include("access.entity_urls")),
     path("entities/<int:entity_id>/", include("teams.entity_urls")),
     path("relations/", relation_views.RelationListView.as_view(), name="relation_list"),
-    path(
-        "relations/<uuid:relation_id>/",
-        relation_views.RelationDetailView.as_view(),
-        name="relation_detail",
-    ),
 ]

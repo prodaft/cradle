@@ -1,4 +1,4 @@
-import { StatusIcon, type StatusType } from '@/components/base/status-icon/status-icon';
+import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
 import {
     ActionBar,
     ActionBarClose,
@@ -8,6 +8,7 @@ import {
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
+import { Badge } from '@/components/custom/badge';
 import { Checkbox } from '@/components/custom/checkbox';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
@@ -21,15 +22,16 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
+import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import { TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
-import { useTable, type RowSelectionState } from '@tanstack/react-table';
-import { format } from 'date-fns';
+import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
@@ -46,6 +48,8 @@ interface DigestsTableProps {
     pageSize?: number;
     onPageSizeChange?: (size: number) => void;
     toolbar?: ReactNode;
+    /** The current list query (page, size, search, filters); changing it clears the selection. */
+    selectionKey?: unknown;
 }
 
 export default function DigestsTable({
@@ -59,11 +63,12 @@ export default function DigestsTable({
     pageSize = 10,
     onPageSizeChange = () => {},
     toolbar,
+    selectionKey,
 }: DigestsTableProps) {
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection(selectionKey);
 
     const checkedIds = useMemo(
         () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
@@ -82,59 +87,6 @@ export default function DigestsTable({
         },
         [page, pageSize, onPageChange, onPageSizeChange],
     );
-
-    const statusIcon = useCallback((status?: string, detail?: string) => {
-        if (!status) return null;
-
-        const statusCapitalized = status.charAt(0).toUpperCase() + status.slice(1);
-        const tooltipContent = detail || statusCapitalized;
-        const tooltipColorClass =
-            status === 'error'
-                ? '[--tooltip-bg:var(--destructive)] [--tooltip-fg:var(--destructive-foreground)] whitespace-pre-line'
-                : status === 'waiting'
-                  ? '[--tooltip-bg:var(--chart-4)] dark:[--tooltip-bg:var(--chart-3)] [--tooltip-fg:var(--foreground)] whitespace-pre-line'
-                  : '';
-
-        const iconElement =
-            status === 'waiting' ? (
-                <StatusIcon
-                    status={status as StatusType}
-                    className='text-[var(--chart-4)] dark:text-[var(--chart-3)]'
-                />
-            ) : (
-                <StatusIcon status={status as StatusType} />
-            );
-
-        if ((status === 'error' || status === 'waiting') && detail) {
-            return (
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <span className='inline-flex items-center align-middle flex-shrink-0' />
-                        }
-                    >
-                        {iconElement}
-                    </TooltipTrigger>
-                    <TooltipContent className={tooltipColorClass}>
-                        {tooltipContent}
-                    </TooltipContent>
-                </Tooltip>
-            );
-        }
-
-        return (
-            <Tooltip>
-                <TooltipTrigger
-                    render={
-                        <span className='inline-flex items-center align-middle flex-shrink-0' />
-                    }
-                >
-                    {iconElement}
-                </TooltipTrigger>
-                <TooltipContent>{tooltipContent}</TooltipContent>
-            </Tooltip>
-        );
-    }, []);
 
     const columns = useMemo<DataTableColumnDef<DigestRow>[]>(
         () => [
@@ -178,10 +130,10 @@ export default function DigestsTable({
                         <div className='truncate max-w-xs' title={item.title}>
                             <div className='flex items-center gap-2 min-w-0'>
                                 <span className='inline-flex items-center flex-shrink-0'>
-                                    {statusIcon(
-                                        item.status,
-                                        (item as any).errorMessage,
-                                    )}
+                                    <StatusIconTooltip
+                                        status={item.status}
+                                        detail={(item as any).errorMessage}
+                                    />
                                 </span>
                                 <span className='truncate'>{item.title}</span>
                             </div>
@@ -234,17 +186,13 @@ export default function DigestsTable({
                     return (
                         <div className='w-8'>
                             <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <span className='inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium text-foreground shadow-sm bg-[var(--chart-4)] dark:bg-[var(--chart-3)]' />
-                                    }
-                                >
+                                <TooltipTrigger render={<Badge variant='secondary' />}>
                                     {warnings.length || 0}
                                 </TooltipTrigger>
                                 {warnings.length > 0 && (
                                     <TooltipContent
                                         side='bottom'
-                                        className='[--tooltip-bg:var(--chart-4)] dark:[--tooltip-bg:var(--chart-3)] [--tooltip-fg:var(--foreground)] whitespace-pre-line'
+                                        className='whitespace-pre-line'
                                     >
                                         {warnings.slice(0, 10).join('\n') +
                                             (warnings.length > 10 ? '...' : '')}
@@ -277,7 +225,7 @@ export default function DigestsTable({
                                 {errors.length > 0 && (
                                     <TooltipContent
                                         side='bottom'
-                                        className='[--tooltip-bg:var(--destructive)] [--tooltip-fg:var(--destructive-foreground)] whitespace-pre-line'
+                                        className='whitespace-pre-line'
                                     >
                                         {errors.slice(0, 10).join('\n') +
                                             (errors.length > 10 ? '\n...' : '')}
@@ -299,16 +247,12 @@ export default function DigestsTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>
-                            {item.created_at
-                                ? format(new Date(item.created_at), 'dd/MM/yyyy, HH:mm')
-                                : 'N/A'}
-                        </div>
+                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
                     );
                 },
             },
         ],
-        [statusIcon],
+        [],
     );
     const table = useTable({
         features: dataTableFeatures,
@@ -340,7 +284,7 @@ export default function DigestsTable({
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const confirmDelete = useCallback(() => {
         if (checkedIds.length === 0) return;
@@ -353,7 +297,7 @@ export default function DigestsTable({
             const results = await Promise.allSettled(
                 digestIds.map(async (id) => {
                     const { error, response } = await fetchClient.DELETE(
-                        '/intelio/digests/{digest_id}/',
+                        '/digests/{digest_id}/',
                         { params: { path: { digest_id: id } } },
                     );
                     if (error) throw { response, error };

@@ -1,37 +1,24 @@
 import logging
-from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
 from ..models import PublishedReport
+from ..report_templates import Branding
 from .html import HTMLPublish
 
 logger = logging.getLogger(__name__)
 
 
-class _LocalAssetFetcher(URLFetcher):
-    """Resolve only data: URIs and files inside the branding stylesheet's directory."""
-
-    def __init__(self, roots: list[Path]):
-        super().__init__(allowed_protocols={"data", "file"})
-        self._roots = roots
-
-    def fetch(self, url, headers=None):
-        parts = urlsplit(url)
-        if parts.scheme.lower() == "file":
-            path = Path(unquote(parts.path)).resolve()
-            if not any(path.is_relative_to(root) for root in self._roots):
-                raise ValueError(f"File outside report asset directories: {url}")
-        return super().fetch(url, headers)
+def _data_only_fetcher() -> URLFetcher:
+    """Load only data: URIs: template files are embedded, and notes must not pull in local or remote files."""
+    return URLFetcher(allowed_protocols={"data"})
 
 
 class PDFPublish(HTMLPublish):
     """Publish the report template as a paginated A4 PDF."""
 
     content_type = "application/pdf"
-    for_print = True
 
     def create_report(self, report: PublishedReport) -> bool:
         """Build a PDF report and upload it to S3."""
@@ -40,13 +27,20 @@ class PDFPublish(HTMLPublish):
             return False
         return self._save_report_file(pdf, f"{report.id}.pdf", report)
 
+    def preview_pdf(self, branding: Branding) -> bytes:
+        """A sample report rendered with a template, as the PDF report shows it."""
+        return self._write_pdf(self.preview_html(branding))
+
+    @staticmethod
+    def _write_pdf(html: str) -> bytes:
+        """Render HTML to PDF, loading only data: URIs."""
+        return HTML(string=html, url_fetcher=_data_only_fetcher()).write_pdf()
+
     def _render(self, report: PublishedReport) -> bytes | None:
         """Render report notes to PDF bytes. Returns None on failure."""
         try:
-            branding = self._branding()
-            html = self._build_report_html(report, branding)
-            roots = [branding["stylesheet"].parent] if branding["stylesheet"] else []
-            pdf = HTML(string=html, url_fetcher=_LocalAssetFetcher(roots)).write_pdf()
+            html = self._build_report_html(report, self._branding(report.template))
+            pdf = self._write_pdf(html)
             if not pdf:
                 raise RuntimeError("PDF renderer returned no bytes.")
         except Exception:

@@ -99,7 +99,6 @@ def _fetch_identity(provider: str, code: str, redirect_uri: str) -> tuple[str, s
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_me_oauth_create",
         summary="Connect OAuth provider",
         description="Link an external OAuth account to the current user, or refresh an existing link.",
         request=OAuthConnectSerializer,
@@ -160,7 +159,6 @@ class OAuthConnectView(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_oauth_login",
         summary="Login with OAuth provider",
         description="Exchange an OAuth authorization code for a session; sets the auth cookies.",
         request=OAuthConnectSerializer,
@@ -237,7 +235,6 @@ class OAuthLoginView(APIView):
 
 @extend_schema_view(
     delete=extend_schema(
-        operation_id="users_me_oauth_destroy",
         summary="Disconnect OAuth provider",
         description="Remove the link between the current user and an external OAuth account.",
         responses={

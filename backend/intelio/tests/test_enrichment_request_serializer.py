@@ -1,13 +1,14 @@
 from unittest.mock import patch
 
 from django.test import TestCase
-from rest_framework.test import APIRequestFactory
+from django.urls import reverse
+from rest_framework.test import APIClient, APIRequestFactory
 
 from core.exceptions import PermissionDeniedException
 from entries.enums import EntryType, RelationReason
 from entries.models import Entry, EntryClass, Relation
 from intelio.models.base import EnricherSettings, EnrichmentRequest
-from intelio.serializers import EnrichmentRequestEnricherSerializer, EnrichmentRequestSerializer
+from intelio.serializers import EnrichmentRequestDetailSerializer, EnrichmentRequestSerializer
 from user.models import CradleUser, UserRoles
 
 
@@ -54,12 +55,14 @@ class EnrichmentRequestSerializerTest(TestCase):
 
 
 class EnricherResultsTest(TestCase):
-    """One enricher's results on a request: its artifact, relation count, warnings and errors."""
+    """A request's results: each enricher's warnings and errors, and the relations from all of them."""
 
     def setUp(self):
         self.patcher = patch("file_transfer.s3_utils.ensure_all_buckets_exist")
         self.patcher.start()
-        user = CradleUser.objects.create_user(username="admin", password="pw", email="a@x.y", role=UserRoles.ADMIN)
+        self.user = user = CradleUser.objects.create_user(
+            username="admin", password="pw", email="a@x.y", role=UserRoles.ADMIN
+        )
         ip = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="ip")
         EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="file")
         case = Entry.objects.create(
@@ -95,18 +98,27 @@ class EnricherResultsTest(TestCase):
         self.patcher.stop()
         super().tearDown()
 
-    def results(self, enricher_type):
-        return EnrichmentRequestEnricherSerializer.for_enrichment(self.request, enricher_type).data
+    def relations(self, *enrichers):
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        url = reverse("enrichment_relations", kwargs={"enrichment_id": self.request.id})
+        return client.get(url, {"enricher": list(enrichers)} if enrichers else {})
 
-    def test_counts_only_this_enrichers_relations(self):
-        self.assertEqual([(a["name"], a["count"]) for a in self.results("A")["artifacts"]], [("1.1.1.1", 2)])
-        self.assertEqual([a["count"] for a in self.results("B")["artifacts"]], [1])
+    def test_returns_each_enrichers_warnings_and_errors(self):
+        enrichers = {
+            e["enricher_type"]: (e["warnings"], e["errors"])
+            for e in EnrichmentRequestDetailSerializer(self.request).data["enrichers"]
+        }
+        self.assertEqual(enrichers, {"A": (["slow"], []), "B": ([], ["failed"])})
 
-    def test_returns_this_enrichers_warnings_and_errors(self):
-        self.assertEqual((self.results("A")["warnings"], self.results("A")["errors"]), (["slow"], []))
-        self.assertEqual((self.results("B")["warnings"], self.results("B")["errors"]), ([], ["failed"]))
+    def test_relations_from_all_enrichers_by_default(self):
+        response = self.relations()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(sorted(r["enricher"] for r in response.data["results"]), ["A", "A", "B"])
 
-    def test_artifact_the_enricher_does_not_handle_lists_nothing(self):
-        self.request.artifact = {"entry_class": "file", "name": "sample.bin"}
-        self.request.save()
-        self.assertEqual(self.results("A")["artifacts"], [])
+    def test_relations_filtered_by_enrichers(self):
+        self.assertEqual([r["enricher"] for r in self.relations("B").data["results"]], ["B"])
+        self.assertEqual(self.relations("A", "B").data["count"], 3)
+
+    def test_relations_for_an_enricher_not_on_the_request_are_rejected(self):
+        self.assertEqual(self.relations("C").status_code, 404)

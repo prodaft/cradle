@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping
 
-from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.fields import SerializerMethodField
@@ -262,11 +261,9 @@ class EnrichmentRequestEnricherMinimal(serializers.Serializer):
     status = serializers.CharField(read_only=True, help_text="Status for this enrichment on the request")
 
     @classmethod
-    def for_enrichment(cls, request: EnrichmentRequest, enricher_type: str):
-        enricher_settings = request.enrichers_settings.get(enricher_type=enricher_type)
-        if enricher_settings is None:
-            raise serializers.ValidationError("That enrichment is not available.")
-
+    def for_settings(cls, request: EnrichmentRequest, enricher_settings: EnricherSettings) -> dict:
+        """Return this enricher's data on the request (pass the request's prefetched settings)."""
+        enricher_type = enricher_settings.enricher_type
         return cls(
             {
                 "enricher_type": enricher_type,
@@ -274,82 +271,26 @@ class EnrichmentRequestEnricherMinimal(serializers.Serializer):
                 "enabled": enricher_settings.enabled,
                 "status": request.enricher_status.get(enricher_type, EnrichmentStatus.WAITING),
             }
-        )
+        ).data
 
 
-class EnrichmentRequestEnricherSerializer(serializers.Serializer):
-    """Serializer for enrichment request enricher information including artifacts."""
+class EnrichmentRequestEnricherSerializer(EnrichmentRequestEnricherMinimal):
+    """Serializer for one enricher on a request, with its errors and warnings."""
 
-    enricher_type = serializers.CharField(
-        read_only=True, help_text="Stable identifier for this enrichment implementation"
-    )
-    display_name = serializers.CharField(read_only=True, help_text="Display name for this enrichment")
-    enabled = serializers.BooleanField(read_only=True, help_text="Whether this enrichment is enabled")
-    artifacts = serializers.ListField(read_only=True, help_text="Artifacts produced by this enrichment")
-    status = serializers.CharField(read_only=True, help_text="Status for this enrichment on the request")
     errors = serializers.ListField(read_only=True, help_text="Errors from this enrichment")
     warnings = serializers.ListField(read_only=True, help_text="Warnings from this enrichment")
 
     @classmethod
-    def for_enrichment(cls, request: EnrichmentRequest, enricher_type: str):
-        enricher_settings = request.enrichers_settings.get(enricher_type=enricher_type)
-        errors = list((request.errors or {}).get(enricher_type, []))
-        warnings = list((request.warnings or {}).get(enricher_type, []))
-
-        if enricher_settings is None:
-            raise serializers.ValidationError("That enrichment is not available.")
-
-        enabled_eclasses = set(enricher_settings.for_eclasses.values_list("subtype", flat=True))
-
-        # An artifact this enricher does not handle has nothing to list (the request reports it as ignored).
-        entries = Entry.objects.none()
-        artifacts_full = set()
-        class_colors = {}
-        art = request.artifact if isinstance(request.artifact, dict) else {}
-        subtype, name = art.get("entry_class"), art.get("name")
-        if subtype and name is not None and name != "" and subtype in enabled_eclasses:
-            artifacts_full.add((subtype, name))
-            entries = Entry.objects.filter(name=name, entry_class__subtype=subtype)
-            if subtype not in class_colors:
-                class_colors[subtype] = EntryClass.objects.get(subtype=subtype).color
-
-        artifacts = []
-        for entry in entries:
-            artifacts.append(
-                {
-                    "subtype": entry.entry_class.subtype,
-                    "name": entry.name,
-                    "id": entry.id,
-                    "color": class_colors.get(entry.entry_class.subtype, "#e66100"),
-                    "count": request.relations.filter(Q(e1=entry) | Q(e2=entry), reason_context=enricher_type)
-                    .values("id")[:101]
-                    .count(),
-                }
-            )
-            artifacts_full.remove((entry.entry_class.subtype, entry.name))
-
-        for entry_class, name in artifacts_full:
-            artifacts.append(
-                {
-                    "subtype": entry_class,
-                    "name": name,
-                    "id": 0,
-                    "count": 0,
-                    "color": class_colors.get(entry_class, "#e66100"),
-                }
-            )
-
+    def for_settings(cls, request: EnrichmentRequest, enricher_settings: EnricherSettings) -> dict:
+        """Return this enricher's data on the request, with its errors and warnings."""
+        enricher_type = enricher_settings.enricher_type
         return cls(
             {
-                "enricher_type": enricher_type,
-                "display_name": BaseEnricher.display_label_for_type(enricher_type),
-                "enabled": enricher_settings.enabled,
-                "artifacts": artifacts,
-                "status": request.enricher_status.get(enricher_type, EnrichmentStatus.WAITING),
-                "errors": errors,
-                "warnings": warnings,
+                **EnrichmentRequestEnricherMinimal.for_settings(request, enricher_settings),
+                "errors": list((request.errors or {}).get(enricher_type, [])),
+                "warnings": list((request.warnings or {}).get(enricher_type, [])),
             }
-        )
+        ).data
 
 
 class EnrichmentRequestListSerializer(serializers.ModelSerializer):
@@ -377,10 +318,7 @@ class EnrichmentRequestListSerializer(serializers.ModelSerializer):
     @extend_schema_field(EnrichmentRequestEnricherMinimal(many=True))
     def get_enrichers(self, obj: EnrichmentRequest):
         """Return detailed information about each enricher."""
-        return [
-            EnrichmentRequestEnricherMinimal.for_enrichment(obj, e.enricher_type).data
-            for e in obj.enrichers_settings.all()
-        ]
+        return [EnrichmentRequestEnricherMinimal.for_settings(obj, e) for e in obj.enrichers_settings.all()]
 
     @extend_schema_field(serializers.IntegerField())
     def get_ignored_count(self, obj: EnrichmentRequest):
@@ -409,13 +347,10 @@ class EnrichmentRequestDetailSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    @extend_schema_field(EnrichmentRequestEnricherMinimal(many=True))
+    @extend_schema_field(EnrichmentRequestEnricherSerializer(many=True))
     def get_enrichers(self, obj: EnrichmentRequest):
-        """Return detailed information about each enricher."""
-        return [
-            EnrichmentRequestEnricherMinimal.for_enrichment(obj, e.enricher_type).data
-            for e in obj.enrichers_settings.all()
-        ]
+        """Return each enricher with its status, errors and warnings."""
+        return [EnrichmentRequestEnricherSerializer.for_settings(obj, e) for e in obj.enrichers_settings.all()]
 
 
 class EnrichmentRequestSerializer(serializers.ModelSerializer):
@@ -631,6 +566,9 @@ class EnrichmentRelationSerializer(serializers.ModelSerializer):
 
     src = EntrySerializerMinimal(source="e1", read_only=True, help_text="Source entry")
     dst = EntrySerializerMinimal(source="e2", read_only=True, help_text="Destination entry")
+    enricher = serializers.CharField(
+        source="reason_context", read_only=True, help_text="Type of the enricher that created this relation"
+    )
 
     class Meta:
         model = Relation
@@ -638,6 +576,7 @@ class EnrichmentRelationSerializer(serializers.ModelSerializer):
             "id",
             "src",
             "dst",
+            "enricher",
             "reason",
             "details",
             "created_at",
@@ -650,4 +589,5 @@ class DigestRelationSerializer(EnrichmentRelationSerializer):
     """Serializer for relations created by a digest; same fields, its own schema name."""
 
     class Meta(EnrichmentRelationSerializer.Meta):
+        fields = [f for f in EnrichmentRelationSerializer.Meta.fields if f != "enricher"]
         ref_name = "DigestRelation"

@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import {
@@ -49,7 +50,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { type RowSelectionState, useTable } from '@tanstack/react-table';
+import { useTable } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -69,7 +70,11 @@ export default function EntitiesList() {
     const pageSize = Number(search?.entities_pagesize ?? 20) || 20;
     const applied = (search?.entities_search ?? '') as string;
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        page,
+        pageSize,
+        applied,
+    ]);
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -84,7 +89,7 @@ export default function EntitiesList() {
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const trimmed = applied.trim();
     const listQuery = useMemo(
@@ -127,7 +132,7 @@ export default function EntitiesList() {
             await Promise.all(
                 entityIds.map(async (entityId) => {
                     const { error, response } = await fetchClient.DELETE(
-                        '/entries/entities/{entity_id}/',
+                        '/entities/{entity_id}/',
                         { params: { path: { entity_id: Number(entityId) } } },
                     );
                     if (error) throw { response, error };

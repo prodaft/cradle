@@ -63,7 +63,6 @@ from ..models import Note
 from ..processor.task_scheduler import TaskScheduler
 from ..serializers import (
     FileDetailSerializer,
-    FileReferenceListSerializer,
     FileReferenceWithNoteSerializer,
     FleetingNoteSerializer,
     NoteEditSerializer,
@@ -282,7 +281,6 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
         },
     ),
     post=extend_schema(
-        operation_id="notes_create",
         summary="Create note",
         description="Creates a new note for the authenticated user.",
         request=FleetingNoteSerializer,
@@ -405,17 +403,14 @@ class NoteList(APIView):
 
             entries_prefetch = Prefetch("entries", queryset=Entry.objects.select_related("entry_class"))
 
-            files_prefetch = Prefetch("files", queryset=FileReference.objects.select_related("note"))
-
             notes = (
                 notes.select_related("author", "editor")
-                .prefetch_related(
-                    entries_prefetch,
-                    files_prefetch,
-                )
+                .prefetch_related(entries_prefetch, "files")
                 .only(
                     "id",
                     "content",
+                    "content_offset",
+                    "fleeting",
                     "status",
                     "status_message",
                     "status_changed_at",
@@ -469,7 +464,6 @@ class NoteList(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="notes_retrieve",
         summary="Get note details",
         description=(
             "Returns the full details of a specific note. User must have access to view the note. "
@@ -485,7 +479,6 @@ class NoteList(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="notes_update",
         summary="Update note",
         description="Updates an existing note. User must have note write permission (admin, read-write access to all referenced entities, or a read-write share of a fleeting note).",  # noqa: E501
         request=NoteEditSerializer,
@@ -501,7 +494,6 @@ class NoteList(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="notes_delete",
         summary="Delete note",
         description="Deletes an existing note. User must have note write permission (admin, or read-write access to all referenced entities); a fleeting note can only be deleted by its author.",  # noqa: E501
         responses={
@@ -572,7 +564,7 @@ class NoteDetail(APIView):
 @extend_schema_view(
     post=extend_schema(
         summary="Publish a fleeting note",
-        description="Publishes a fleeting (draft) note as a regular note and runs the processing pipeline. Only the owner can publish it; its shares are removed.",  # noqa: E501
+        description="Publishes a fleeting (draft) note as a regular note and runs the processing pipeline. Only the owner can publish it; its shares and share links are removed.",  # noqa: E501
         request=None,
         responses={
             200: NoteRetrieveSerializer,
@@ -601,6 +593,7 @@ class NotePublish(APIView):
                 raise NoteIsEmptyException()
 
             note.shares.all().delete()
+            note.share_links.all().delete()
             note.fleeting = False
             published_note = TaskScheduler(request.user).run_pipeline(note)
         return Response(
@@ -656,7 +649,6 @@ class NoteUnpublish(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="notes_relink",
         summary="Relink a single note",
         description=(
             "Queues a re-run of the note processing pipeline (entry creation, linking, metadata) for this note, "
@@ -853,22 +845,14 @@ class NoteFiles(APIView):
                 aliasset = entry.aliasqs(user)
                 queryset = queryset.filter(entries__in=aliasset).distinct()
 
-        # Apply date filters using NoteFilter
         filterset = NoteFilter(request.query_params, queryset=queryset)
         if filterset.is_valid():
             queryset = filterset.qs
         else:
             raise DRFValidationError(filterset.errors)
 
-        notes_prefetch = Prefetch(
-            "files",
-            queryset=FileReference.objects.select_related("note").prefetch_related("note__entries__entry_class"),
-        )
-
-        notes = queryset.prefetch_related(notes_prefetch)
-
         files = (
-            FileReference.objects.filter(note__in=notes)
+            FileReference.objects.filter(note__in=queryset)
             .select_related("note")
             .prefetch_related("note__entries__entry_class")
             .distinct()
@@ -911,13 +895,12 @@ class NoteFiles(APIView):
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(files, request)
-        serializer = FileReferenceListSerializer(page, many=True)
+        serializer = FileReferenceWithNoteSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="files_retrieve",
         summary="Get file dashboard data",
         description=(
             "Returns a file's metadata. List the accessible notes holding it or a copy of it (same SHA-256) with "
@@ -1025,7 +1008,6 @@ class NoteGraph(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="notes_history_list",
         summary="List note history",
         description=(
             "Returns the paginated event log (create and edit events) of a single note. "

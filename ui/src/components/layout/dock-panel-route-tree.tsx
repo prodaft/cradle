@@ -64,6 +64,12 @@ const EntryTypeSettingsPage = lazy(
 const ManageSettingsPage = lazy(
     () => import('@/components/domain/manage/settings/manage-settings-page'),
 );
+const ReportTemplatesList = lazy(
+    () => import('@/components/domain/manage/report-template/report-templates-list'),
+);
+const ReportTemplatePage = lazy(
+    () => import('@/components/domain/manage/report-template/report-template-page'),
+);
 const TypeMappingsList = lazy(
     () => import('@/components/domain/manage/type-mappings/type-mappings-list'),
 );
@@ -84,6 +90,7 @@ const noteSearch = z.object({
     heading: z.string().optional(),
     view: z.enum(['content', 'graph', 'history']).optional().catch(undefined),
     source: z.boolean().optional(),
+    share: z.string().optional(),
 });
 
 const accountSettingsSearch = z.object({
@@ -394,6 +401,25 @@ const manageSettingsRoute = createRoute({
     component: ManageSettingsPage,
 });
 
+const reportTemplatesRoute = createRoute({
+    getParentRoute: () => manageAuthRoute,
+    path: 'report-templates',
+    component: Outlet,
+});
+
+const reportTemplatesIndexRoute = createRoute({
+    getParentRoute: () => reportTemplatesRoute,
+    path: '/',
+    component: ReportTemplatesList,
+});
+
+const reportTemplateRoute = createRoute({
+    getParentRoute: () => reportTemplatesRoute,
+    path: '$id',
+    validateSearch: tabSearch,
+    component: ReportTemplatePage,
+});
+
 const adminEnrichmentRoute = createRoute({
     getParentRoute: () => manageAuthRoute,
     path: 'enrichment',
@@ -427,6 +453,10 @@ export const panelRouteTree = rootRoute.addChildren([
                 entryTypesRoute.addChildren([entryTypesIndexRoute, entryTypeRoute]),
                 typeMappingsRoute,
                 manageSettingsRoute,
+                reportTemplatesRoute.addChildren([
+                    reportTemplatesIndexRoute,
+                    reportTemplateRoute,
+                ]),
                 adminEnrichmentRoute,
             ]),
         ]),

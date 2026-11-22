@@ -6,9 +6,7 @@ import type {
 } from '@/lib/search-query/search-schema';
 import type { operations } from '@services/openapi/schema';
 
-type EventLogsListQuery = NonNullable<
-    operations['event_logs_list']['parameters']['query']
->;
+type EventLogsListQuery = NonNullable<operations['logs_list']['parameters']['query']>;
 type EventType = NonNullable<EventLogsListQuery['type']>;
 
 const EVENT_TYPE_LABELS = {

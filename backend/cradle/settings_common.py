@@ -305,7 +305,8 @@ STATICFILES_DIRS = []
 MINIO_BACKEND_URL = None
 
 # HTML and PDF report branding. Asset values are local file paths; empty means the built-in default.
-# "stylesheet" is appended after the default styles (use it for @font-face and --report-* overrides).
+# "stylesheet" is appended after the default styles: set typography, layout, colors and the
+# watermark's size, rotation and opacity there by overriding the --report-* CSS variables.
 REPORT_BRANDING = {
     "organization": "CRADLE",
     "tagline": "",
@@ -315,20 +316,14 @@ REPORT_BRANDING = {
     "watermark": "",
     "disclaimer": "",
     "stylesheet": "",
-    # Typography, layout and colors as CSS values; empty uses the built-in default
-    # (25mm, 11pt, 11pt header, 6mm, 400, 700, accent color). Colors are hex, e.g. "#3d536e".
-    "page_margin": "",
-    "font_size": "",
-    "header_font_size": "",
-    "paragraph_indent": "",
-    "font_weight": "",
-    "bold_weight": "",
-    "page_number_color": "",
-    "toc_color": "",
     # A directory of <Family>-<Style>.otf/.ttf/.woff/.woff2 files, embedded into reports.
     "font_dir": "",
     "font_family": "",
 }
+
+# Directories holding read-only report template packs, one sub-directory (named after the
+# template id) per template, each with a manifest.json. See docs: developer-guide/backend/reporting.
+REPORT_TEMPLATES_DIRS: list[str] = []
 
 # Application-specific config
 # UUID segment for Django admin URL: /admin/<ADMIN_PATH_UUID>/

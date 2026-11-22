@@ -23,7 +23,6 @@ from ..serializers import RequestAccessSerializer, RequestEntitiesAccessSerializ
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="entities_access_requests_create",
         summary="Request access to entity",
         description="Allows a user to request access for an entity. The leads of the entity's owning team are notified (admins if it has none); for an entity without an owning team, all admins and managers are. If the user making the request already has read-write access, no notifications are sent but the request is deemed successful.",  # noqa: E501
         parameters=[

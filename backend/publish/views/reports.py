@@ -33,6 +33,7 @@ from ..exceptions import (
     ReportNotFoundException,
 )
 from ..models import DownloadStrategies, PublishedReport, ReportStatus, TrafficLightProtocol
+from ..report_templates import default_template_id
 from ..serializers import (
     PublishReportSerializer,
     ReportDetailSerializer,
@@ -44,7 +45,6 @@ from ..tasks import generate_report
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="reports_list",
         summary="Get published reports",
         description="Returns a paginated list of published reports for the authenticated user, ordered by creation date descending. Can be filtered by a search query over the report title, or by exact report ID.",  # noqa: E501
         parameters=[
@@ -101,7 +101,6 @@ from ..tasks import generate_report
         },
     ),
     post=extend_schema(
-        operation_id="reports_create",
         summary="Create published report",
         description="Creates a new published report from selected notes using specified strategy.",  # noqa: E501
         request=PublishReportSerializer,
@@ -197,6 +196,7 @@ class ReportListAPIView(generics.ListAPIView):
                 strategy=strategy_key,
                 anonymized=anonymized,
                 tlp=data["tlp"] if is_document else TrafficLightProtocol.CLEAR,
+                template=(data.get("template") or default_template_id()) if is_document else "",
                 extra_data=(
                     {"include_toc": data["include_toc"], "include_entries": data["include_entries"]}
                     if is_document
@@ -218,7 +218,6 @@ class ReportListAPIView(generics.ListAPIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="reports_retry_create",
         summary="Retry failed report generation",
         description="Resets the report status, re-queues the generation task, and returns the updated report. Only works for failed reports - cannot retry reports that are currently processing or already completed.",  # noqa: E501
         request=None,
@@ -264,7 +263,6 @@ class ReportRetryAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="reports_retrieve",
         summary="Get report details",
         description="Returns the details of a specific report belonging to the authenticated user.",
         parameters=[
@@ -283,7 +281,6 @@ class ReportRetryAPIView(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="reports_destroy",
         summary="Delete report",
         description="Deletes a specific report belonging to the authenticated user.",
         responses={

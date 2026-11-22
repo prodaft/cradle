@@ -158,17 +158,10 @@ REPORT_BRANDING = {
     "watermark": env.str("REPORT_BRANDING_WATERMARK", ""),
     "disclaimer": env.str("REPORT_BRANDING_DISCLAIMER", ""),
     "stylesheet": env.str("REPORT_BRANDING_STYLESHEET", ""),
-    "page_margin": env.str("REPORT_BRANDING_PAGE_MARGIN", ""),
-    "font_size": env.str("REPORT_BRANDING_FONT_SIZE", ""),
-    "header_font_size": env.str("REPORT_BRANDING_HEADER_FONT_SIZE", ""),
-    "paragraph_indent": env.str("REPORT_BRANDING_PARAGRAPH_INDENT", ""),
-    "font_weight": env.str("REPORT_BRANDING_FONT_WEIGHT", ""),
-    "bold_weight": env.str("REPORT_BRANDING_BOLD_WEIGHT", ""),
-    "page_number_color": env.str("REPORT_BRANDING_PAGE_NUMBER_COLOR", ""),
-    "toc_color": env.str("REPORT_BRANDING_TOC_COLOR", ""),
     "font_dir": env.str("REPORT_BRANDING_FONT_DIR", ""),
     "font_family": env.str("REPORT_BRANDING_FONT_FAMILY", ""),
 }
+REPORT_TEMPLATES_DIRS = env.list("REPORT_TEMPLATES_DIRS", [])
 
 # Silk request profiling (mutates MIDDLEWARE when enabled)
 USE_SILK = env.bool("USE_SILK", False)

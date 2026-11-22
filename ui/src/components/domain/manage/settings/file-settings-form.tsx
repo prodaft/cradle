@@ -133,7 +133,7 @@ export default function FileSettingsForm() {
     });
 
     const { data: entryClasses } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         refetchOnWindowFocus: false,
         meta: { showErrorToast: false, suppressNotification: true },
     });

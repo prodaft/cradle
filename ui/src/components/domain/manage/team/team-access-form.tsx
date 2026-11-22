@@ -132,7 +132,7 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
             accessType: AccessLevel;
         }) => {
             const { error, response } = await fetchClient.PUT(
-                '/entries/entities/{entity_id}/access/teams/{team_id}/',
+                '/entities/{entity_id}/access/teams/{team_id}/',
                 {
                     params: { path: { team_id: team.id, entity_id: entityId } },
                     body: { access_type: accessType },
@@ -188,7 +188,6 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                 enableHiding: false,
                 cell: ({ row }) => {
                     const { entity, access_type, is_owner } = row.original;
-                    // The owning team always keeps read-write access.
                     if (!canManage || is_owner) {
                         return (
                             <span>
@@ -391,7 +390,6 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                         : 'This team has no entity access yet'
                 }
                 showPagination={(accessPage?.count ?? 0) > 0 || isFetching}
-                // Entity settings open to managers, and to leads for the entities their team owns.
                 onRowClick={(row) =>
                     (isManager || (canManage && row.is_owner)) &&
                     router.navigate({ to: `/manage/entities/${row.entity.id}` as any })

@@ -51,13 +51,11 @@ class _SnippetCollectionView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="notes_snippets_system_list",
         summary="List system snippets",
         description="Returns the snippets available to every user.",
         responses={200: SnippetSerializer(many=True), **get_common_error_responses()},
     ),
     post=extend_schema(
-        operation_id="notes_snippets_system_create",
         summary="Create system snippet",
         description="Creates a snippet available to every user. Admin only.",
         request=SnippetSerializer,
@@ -122,7 +120,6 @@ class AllAccessibleSnippetsListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        operation_id="notes_snippets_list",
         summary="List all accessible snippets",
         description="Returns all snippets accessible to the current user (user's own snippets and system snippets).",
         responses={
@@ -172,7 +169,6 @@ class SnippetDetailView(APIView):
             raise SnippetNotFoundException(detail="That snippet could not be found.")
 
     @extend_schema(
-        operation_id="notes_snippets_retrieve",
         summary="Retrieve a snippet",
         description="Get details of a specific snippet by ID.",
         responses={
@@ -188,7 +184,6 @@ class SnippetDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        operation_id="notes_snippets_update",
         summary="Update a snippet",
         description="Update a specific snippet by ID.",
         request=SnippetSerializer,
@@ -213,7 +208,6 @@ class SnippetDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        operation_id="notes_snippets_partial_update",
         summary="Partially update a snippet",
         description="Partially update a specific snippet by ID.",
         request=SnippetSerializer,
@@ -238,7 +232,6 @@ class SnippetDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        operation_id="notes_snippets_destroy",
         summary="Delete a snippet",
         description="Delete a specific snippet by ID.",
         responses={

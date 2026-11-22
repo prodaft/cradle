@@ -25,6 +25,7 @@ import {
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
@@ -32,14 +33,14 @@ import {
     type SearchSchema,
     type SearchState,
 } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { RowSelectionState, useTable } from '@tanstack/react-table';
-import { format } from 'date-fns';
+import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -57,6 +58,11 @@ const SEARCH_SCHEMA: SearchSchema = {
     ],
 };
 
+const formatDeviceInfo = (deviceInfo: string | null): string => {
+    if (!deviceInfo) return 'Unknown device';
+    return deviceInfo.length > 50 ? deviceInfo.substring(0, 50) + '...' : deviceInfo;
+};
+
 /**
  * ActiveSessions component - Displays and manages active user sessions
  */
@@ -69,15 +75,10 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
     const page = Number(search?.sessions_page ?? 1) || 1;
     const pageSize = Number(search?.sessions_pagesize ?? 10) || 10;
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH_STATE);
     const [isRevokeOpen, setIsRevokeOpen] = useState(false);
     const [pendingRevokeIds, setPendingRevokeIds] = useState<string[]>([]);
     const { logOut } = useAuthActions();
-
-    const clearSelection = useCallback(() => {
-        setRowSelection({});
-    }, []);
 
     const listQuery = useMemo(() => {
         const { q, sort } = searchState;
@@ -89,6 +90,11 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
             ...(orderBy ? { order_by: orderBy } : {}),
         };
     }, [searchState, page, pageSize]);
+    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
+
+    const clearSelection = useCallback(() => {
+        setRowSelection({});
+    }, [setRowSelection]);
 
     const { data: sessions, isPending } = $api.useQuery(
         'get',
@@ -184,26 +190,13 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                 toast.error(getDisplayMessage(parsed));
             }
         },
-        [rows, logOut, revokeSession],
+        [rows, logOut, revokeSession, setRowSelection],
     );
 
     const confirmRevoke = useCallback((target: string | string[]) => {
         const list = Array.isArray(target) ? target : [target];
         setPendingRevokeIds(list);
         setIsRevokeOpen(true);
-    }, []);
-
-    const formatDate = useCallback((date: Date | string | undefined): string => {
-        if (!date) return '';
-        const dateObj = date instanceof Date ? date : new Date(date);
-        return format(dateObj, 'dd/MM/yyyy, HH:mm');
-    }, []);
-
-    const formatDeviceInfo = useCallback((deviceInfo: string | null): string => {
-        if (!deviceInfo) return 'Unknown device';
-        return deviceInfo.length > 50
-            ? deviceInfo.substring(0, 50) + '...'
-            : deviceInfo;
     }, []);
 
     const totalPages = Math.max(1, sessions?.total_pages ?? 1);
@@ -334,7 +327,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDate(item.created_at)}
+                            {formatDateTime(item.created_at, '')}
                         </span>
                     );
                 },
@@ -349,7 +342,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDate(item.last_activity_at)}
+                            {formatDateTime(item.last_activity_at, '')}
                         </span>
                     );
                 },
@@ -364,7 +357,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDate(item.expires_at)}
+                            {formatDateTime(item.expires_at, '')}
                         </span>
                     );
                 },
@@ -399,7 +392,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                 enableSorting: false,
             },
         ],
-        [confirmRevoke, formatDate, formatDeviceInfo],
+        [confirmRevoke],
     );
 
     const table = useTable({

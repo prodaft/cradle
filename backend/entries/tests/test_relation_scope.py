@@ -14,7 +14,7 @@ from intelio.models.mappings.falcon import FalconMapping
 from user.models import CradleUser, UserRoles
 
 from ..enums import EntryType, RelationReason
-from ..models import Attachment, Entry, EntryClass, Relation
+from ..models import Entry, EntryClass, Relation
 
 
 class RelationScopeTestCase(TestCase):
@@ -146,12 +146,3 @@ class DeleteDuplicateRelationsTest(RelationScopeTestCase):
             self.run_command("--batch-size", "0")
 
         self.assertEqual(Relation.objects.count(), 4)
-
-    def test_copies_with_attachments_are_kept(self, refresh):
-        for relation in Relation.objects.filter(details__tags=["c2"])[:2]:
-            Attachment.objects.create(relation=relation, name="a.txt", file="a.txt", type="text/plain")
-
-        self.run_command()
-
-        self.assertEqual(Relation.objects.filter(details__tags=["c2"]).count(), 2)
-        self.assertEqual(Attachment.objects.count(), 2)

@@ -39,6 +39,7 @@ import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import {
     type DataTableColumnDef,
     dataTableFeatures,
@@ -46,6 +47,7 @@ import {
 } from '@/lib/data-table';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import { parseMarkdownInline } from '@/utils/parser';
@@ -63,13 +65,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import {
-    type CellContext,
-    flexRender,
-    type RowSelectionState,
-    useTable,
-} from '@tanstack/react-table';
-import { format } from 'date-fns';
+import { type CellContext, flexRender, useTable } from '@tanstack/react-table';
 import startCase from 'lodash/startCase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -227,7 +223,6 @@ export default function NotesTable({
             suppressNotification: true,
         },
     });
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const pageSize = Number(search?.notes_pagesize ?? 20) || 20;
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -269,6 +264,7 @@ export default function NotesTable({
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
     }, [page, pageSize, scope, hideFleetingNotes, orderBy]);
+    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
 
     const {
         data: notesData,
@@ -600,11 +596,7 @@ export default function NotesTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>
-                            {item.created_at
-                                ? format(new Date(item.created_at), 'dd/MM/yyyy, HH:mm')
-                                : 'N/A'}
-                        </div>
+                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
                     );
                 },
             },
@@ -619,9 +611,7 @@ export default function NotesTable({
                     const item = row.original;
                     return (
                         <div className='w-36'>
-                            {item.updated_at
-                                ? format(new Date(item.updated_at), 'dd/MM/yyyy, HH:mm')
-                                : '-'}
+                            {formatDateTime(item.updated_at, '-')}
                         </div>
                     );
                 },

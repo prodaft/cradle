@@ -71,7 +71,6 @@ PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LA
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="teams_list",
         summary="List teams",
         description=(
             "Returns teams visible to the requester: all teams for admins and managers, otherwise the "
@@ -101,7 +100,6 @@ PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LA
         },
     ),
     post=extend_schema(
-        operation_id="teams_create",
         summary="Create team",
         description="Creates a team. Only available to admins.",
         request=TeamSerializer,
@@ -151,7 +149,6 @@ class TeamList(ListCreateAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="teams_retrieve",
         summary="Get team",
         description="Returns a team visible to the requester.",
         responses={
@@ -161,7 +158,6 @@ class TeamList(ListCreateAPIView):
         },
     ),
     patch=extend_schema(
-        operation_id="teams_update",
         summary="Update team",
         description="Updates a team's name or description. Available to admins and the team's leads.",
         request=TeamSerializer,
@@ -177,7 +173,6 @@ class TeamList(ListCreateAPIView):
         },
     ),
     delete=extend_schema(
-        operation_id="teams_destroy",
         summary="Delete team",
         description=(
             "Deletes a team, its memberships and its entity access. Entities it owned become unowned. "
@@ -239,7 +234,6 @@ class TeamDetail(APIView):
             member_ids = list(team.memberships.exclude(user=user).values_list("user_id", flat=True))
             team.log_delete(user, details=team.name)
             team.delete()
-            # Plain messages: a team notification would be deleted with the team.
             for member_id in member_ids:
                 MessageNotification.objects.create(user_id=member_id, message=f'The team "{team.name}" was deleted.')
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -247,7 +241,6 @@ class TeamDetail(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="teams_members_list",
         summary="List team members",
         description="Returns the members of a team visible to the requester, leads first.",
         parameters=[
@@ -267,7 +260,6 @@ class TeamDetail(APIView):
         },
     ),
     post=extend_schema(
-        operation_id="teams_members_create",
         summary="Add team member",
         description=(
             "Adds a user to a team and notifies them. Admins and the team's leads can add members; only admins "
@@ -337,7 +329,6 @@ class TeamMemberList(ListCreateAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="teams_member_candidates_list",
         summary="List users who can be added to a team",
         description=(
             "Returns non-admin users who are not yet members of the team. Available to admins and the team's leads."
@@ -381,7 +372,6 @@ class TeamMemberCandidates(ListAPIView):
 
 @extend_schema_view(
     patch=extend_schema(
-        operation_id="teams_members_update",
         summary="Change team member role",
         description="Changes a member's role. Only available to admins.",
         request=TeamMemberUpdateSerializer,
@@ -397,7 +387,6 @@ class TeamMemberCandidates(ListAPIView):
         },
     ),
     delete=extend_schema(
-        operation_id="teams_members_destroy",
         summary="Remove team member",
         description=(
             "Removes a user from a team. Admins can remove anyone, leads can remove members, and any member "
@@ -472,7 +461,6 @@ class TeamMemberDetail(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_teams_list",
         summary="List a user's teams",
         description="Returns every team a user belongs to, with their role in it. Only available to admins.",
         responses={
@@ -497,7 +485,6 @@ class UserTeamList(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_me_teams_list",
         summary="List my teams",
         description="Returns every team the authenticated user belongs to, with their role in it.",
         responses={
@@ -519,7 +506,6 @@ class UserMeTeamList(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="teams_access_list",
         summary="List team entity access",
         description="Returns the entities a team visible to the requester can access.",
         parameters=[
@@ -560,7 +546,6 @@ class TeamAccessList(ListAPIView):
 
 @extend_schema_view(
     put=extend_schema(
-        operation_id="entities_access_teams_update",
         summary="Set team access to entity",
         description=(
             "Sets a team's access to an entity; none removes it. The owning team's read-write access cannot be "
@@ -607,7 +592,6 @@ class TeamAccessUpdate(APIView):
             )
 
         with transaction.atomic():
-            # Members whose access comes from elsewhere too may not notice a change, so compare per member.
             members = [m.user for m in team.memberships.exclude(user=user).select_related("user")]
             before = {member.pk: Access.objects.effective_access_type(member, entity) for member in members}
             if access_type == AccessType.NONE:
@@ -629,7 +613,6 @@ class TeamAccessUpdate(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entities_access_teams_list",
         summary="List teams with access to entity",
         description=(
             "Returns every team that can access an entity. Available to managers and the leads of the "
@@ -656,7 +639,6 @@ class EntityTeamAccessList(APIView):
 
 @extend_schema_view(
     put=extend_schema(
-        operation_id="entities_owner_update",
         summary="Set entity owning team",
         description=(
             "Sets or clears the team that owns an entity. The owning team is given read-write access. "

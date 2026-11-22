@@ -1,10 +1,7 @@
-"""Views for relations: list by entry IDs, retrieve or delete by UUID."""
-
-from uuid import UUID
+"""Views for relations: list by entry IDs."""
 
 from django.db.models import Q
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import status
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -15,18 +12,15 @@ from core.openapi import get_common_error_responses, get_error_responses
 from core.pagination import TotalPagesPagination
 from core.validators import validate_int_list_param
 from user.authentication import CookieJWTAuthentication
-from user.permissions import HasAdminRole
 
 from ..enums import RelationReason
 from ..exceptions import (
     EntriesErrorCodes,
     InvalidRelatedEntriesException,
     RelatedEntriesRequiredException,
-    RelationNotFoundException,
 )
 from ..models import Relation
-from ..serializers import RelationDetailSerializer, RelationSerializer
-from ..tasks import refresh_edges_materialized_view
+from ..serializers import RelationSerializer
 
 
 class RelationListView(APIView):
@@ -40,7 +34,7 @@ class RelationListView(APIView):
         summary="List relations between entries",
         description="Returns a paginated list of relations between specified entries. "
         "Requires 'relates' query parameter with entry IDs.",
-        operation_id="entries_relations_list",
+        operation_id="relations_list",
         parameters=[
             OpenApiParameter(
                 name="relates",
@@ -101,56 +95,3 @@ class RelationListView(APIView):
         page = paginator.paginate_queryset(relations, request)
         serializer = RelationSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
-
-
-@extend_schema_view(
-    get=extend_schema(
-        operation_id="entries_relations_retrieve",
-        summary="Get relation details",
-        description="Retrieves detailed information about a relation including its attachments with presigned URLs.",
-        responses={
-            200: RelationDetailSerializer,
-            **get_error_responses(EntriesErrorCodes.RELATION_NOT_FOUND),
-            **get_common_error_responses(),
-        },
-    ),
-    delete=extend_schema(
-        operation_id="entries_relations_destroy",
-        summary="Delete a relation",
-        description="Deletes a specific relation by ID. Only admin users can perform this action.",
-        responses={
-            204: {"description": "Relation deleted successfully"},
-            **get_error_responses(EntriesErrorCodes.RELATION_NOT_FOUND),
-            **get_common_error_responses(),
-        },
-    ),
-)
-class RelationDetailView(APIView):
-    """Retrieve or delete a relation by ID."""
-
-    authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def get_permissions(self):
-        if self.request.method == "DELETE":
-            return [IsAuthenticated(), HasAdminRole()]
-        return super().get_permissions()
-
-    def get(self, request: Request, relation_id: UUID) -> Response:
-        """Get detailed relation information including attachments."""
-        try:
-            relation = Relation.objects.accessible(request.user).prefetch_related("attachments").get(id=relation_id)
-        except Relation.DoesNotExist:
-            raise RelationNotFoundException(detail="That relation could not be found.")
-        serializer = RelationDetailSerializer(relation)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-    def delete(self, request: Request, relation_id: UUID) -> Response:
-        """Delete a relation (admin only)."""
-        try:
-            relation = Relation.objects.accessible(request.user).get(id=relation_id)
-        except Relation.DoesNotExist:
-            raise RelationNotFoundException(detail="That relation could not be found.")
-        relation.delete()
-        refresh_edges_materialized_view.apply_async()
-        return Response(status=status.HTTP_204_NO_CONTENT)

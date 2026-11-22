@@ -79,7 +79,7 @@ export default function EntityPermissionsForm({
         refetch,
     } = $api.useQuery(
         'get',
-        '/entries/entities/{entity_id}/access/users/',
+        '/entities/{entity_id}/access/users/',
         {
             params: {
                 path: { entity_id: entityId },
@@ -214,7 +214,7 @@ export default function EntityPermissionsForm({
             await Promise.all(
                 updates.map(async (update) => {
                     const { error, response } = await fetchClient.PUT(
-                        '/entries/entities/{entity_id}/access/users/{user_id}/',
+                        '/entities/{entity_id}/access/users/{user_id}/',
                         {
                             params: {
                                 path: {

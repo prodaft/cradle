@@ -41,7 +41,6 @@ type OptimizedEntryResponse = components['schemas']['OptimizedEntryResponse'];
 interface EnrichmentFormData {
     title: string;
     enricherNames: string[];
-    entities: number[];
     /** One line per request: `subtype:value` (only the first line is used). */
     artifactInput: string;
 }
@@ -131,13 +130,12 @@ export default function EnrichmentRequestDialog({
     const [form, setForm] = useState<EnrichmentFormData>({
         title: '',
         enricherNames: [],
-        entities: [],
         artifactInput: '',
     });
 
     const { data: enrichers, isLoading } = $api.useQuery(
         'get',
-        '/intelio/enrichers/',
+        '/enrichers/',
         undefined,
         {
             enabled: open,
@@ -187,14 +185,10 @@ export default function EnrichmentRequestDialog({
                 label: entity.name,
             })),
         );
-        setForm((prev) => ({
-            ...prev,
-            entities: entityArr.map((entity) => entity.id as number),
-        }));
     }, [checkedIds, notes]);
 
     const { data: allEntities } = useNdjsonQuery({
-        path: '/entries/entities/stream/',
+        path: '/entities/stream/',
         enabled: open,
         meta: {
             showErrorToast: true,
@@ -261,11 +255,10 @@ export default function EnrichmentRequestDialog({
 
                 setForm((prev) => ({
                     ...prev,
-                    entities: resolvedEntities || prev.entities,
                     artifactInput: resolvedArtifacts || prev.artifactInput,
                 }));
 
-                if (entityOptions.length > 0) {
+                if (resolvedEntities) {
                     setSelectedEntities(entityOptions);
                 }
             } catch (error) {
@@ -302,16 +295,12 @@ export default function EnrichmentRequestDialog({
     };
 
     const updateEntities = (options?: Option[]) => {
-        const selected = (options ?? []).map((o) => ({
-            value: Number(o.value),
-            label: o.label,
-        }));
-        const entities = selected.map((opt) => opt.value);
-        setSelectedEntities(selected);
-        setForm((prev) => ({
-            ...prev,
-            entities,
-        }));
+        setSelectedEntities(
+            (options ?? []).map((o) => ({
+                value: Number(o.value),
+                label: o.label,
+            })),
+        );
     };
 
     const parseRequestText = (text: string): RequestArtifact[] => {
@@ -343,18 +332,15 @@ export default function EnrichmentRequestDialog({
             entities: number[];
             notes: string[];
         }) => {
-            const { data, error, response } = await fetchClient.POST(
-                '/intelio/enrichments/',
-                {
-                    body: {
-                        title: payload.title,
-                        enricher_names: payload.enricherNames,
-                        ...(payload.artifact ? { artifact: payload.artifact } : {}),
-                        entity_ids: payload.entities,
-                        note_ids: payload.notes,
-                    },
+            const { data, error, response } = await fetchClient.POST('/enrichments/', {
+                body: {
+                    title: payload.title,
+                    enricher_names: payload.enricherNames,
+                    ...(payload.artifact ? { artifact: payload.artifact } : {}),
+                    entity_ids: payload.entities,
+                    note_ids: payload.notes,
                 },
-            );
+            });
             if (error) throw { response, error };
             return data;
         },
@@ -401,7 +387,7 @@ export default function EnrichmentRequestDialog({
                 title: form.title,
                 enricherNames: form.enricherNames,
                 artifact,
-                entities: form.entities,
+                entities: selectedEntities.map((e) => e.value),
                 notes: Array.from(checkedIds),
             },
             {
@@ -577,7 +563,7 @@ export default function EnrichmentRequestDialog({
                                     />
                                 </TooltipTrigger>
                                 {checkedIds.size > 0 && (
-                                    <TooltipContent className='[--tooltip-bg:var(--primary)] [--tooltip-fg:var(--primary-foreground)]'>
+                                    <TooltipContent>
                                         Entities are filled from the selected notes
                                     </TooltipContent>
                                 )}

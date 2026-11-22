@@ -48,7 +48,7 @@ class AccessGrantedNotificationSerializer(MessageNotificationSerializer):
     """Serializer for access granted notifications."""
 
     type_value = "access_granted_notification"
-    entity_id = serializers.IntegerField(source="entity.id", help_text="ID of the entity access was granted for.")
+    entity_id = serializers.IntegerField(help_text="ID of the entity access was granted for.")
 
     class Meta:
         model = AccessGrantedNotification
@@ -70,10 +70,8 @@ class AccessRequestNotificationSerializer(MessageNotificationSerializer):
     """Serializer for access request notifications."""
 
     type_value = "request_access_notification"
-    entity_id = serializers.IntegerField(source="entity.id", help_text="ID of the entity access was requested for.")
-    requesting_user_id = serializers.UUIDField(
-        source="requesting_user.id", help_text="ID of the user who requested access."
-    )
+    entity_id = serializers.IntegerField(help_text="ID of the entity access was requested for.")
+    requesting_user_id = serializers.UUIDField(help_text="ID of the user who requested access.")
 
     class Meta:
         model = AccessRequestNotification
@@ -106,7 +104,7 @@ class ReportRenderNotificationSerializer(MessageNotificationSerializer):
     """Serializer for report ready notifications."""
 
     type_value = "report_render_notification"
-    report_id = serializers.UUIDField(source="published_report.id", help_text="ID of the published report.")
+    report_id = serializers.UUIDField(source="published_report_id", help_text="ID of the published report.")
 
     class Meta:
         model = ReportRenderNotification
@@ -117,7 +115,7 @@ class ReportProcessingErrorNotificationSerializer(MessageNotificationSerializer)
     """Serializer for report processing error notifications."""
 
     type_value = "report_processing_error_notification"
-    report_id = serializers.UUIDField(source="published_report.id", help_text="ID of the report that failed.")
+    report_id = serializers.UUIDField(source="published_report_id", help_text="ID of the report that failed.")
 
     class Meta:
         model = ReportProcessingErrorNotification
@@ -128,9 +126,7 @@ class EnrichmentCompleteNotificationSerializer(MessageNotificationSerializer):
     """Serializer for enrichment complete notifications."""
 
     type_value = "enrichment_complete_notification"
-    enrichment_request_id = serializers.UUIDField(
-        source="enrichment_request.id", help_text="ID of the completed enrichment request."
-    )
+    enrichment_request_id = serializers.UUIDField(help_text="ID of the completed enrichment request.")
 
     class Meta:
         model = EnrichmentCompleteNotification
@@ -141,9 +137,7 @@ class EnrichmentErrorNotificationSerializer(MessageNotificationSerializer):
     """Serializer for enrichment error notifications."""
 
     type_value = "enrichment_error_notification"
-    enrichment_request_id = serializers.UUIDField(
-        source="enrichment_request.id", help_text="ID of the failed enrichment request."
-    )
+    enrichment_request_id = serializers.UUIDField(help_text="ID of the failed enrichment request.")
 
     class Meta:
         model = EnrichmentErrorNotification

@@ -23,9 +23,7 @@ import { SEARCH_SCHEMA } from './enrichment-list-search-schema';
 import { parseParam } from './enrichment-list-status';
 import EnrichmentTable from './enrichment-table';
 
-type ListQuery = NonNullable<
-    operations['enrichment_request_list']['parameters']['query']
->;
+type ListQuery = NonNullable<operations['enrichments_list']['parameters']['query']>;
 
 const DEFAULT_ORDER_BY = '-created_at';
 
@@ -130,7 +128,7 @@ export default function EnrichmentList({
         isPaused,
     } = $api.useQuery(
         'get',
-        '/intelio/enrichments/',
+        '/enrichments/',
         { params: { query: listQuery } },
         {
             meta: {
@@ -184,7 +182,7 @@ export default function EnrichmentList({
     const deleteRequest = useMutation({
         mutationFn: async (id: string) => {
             const { error, response } = await fetchClient.DELETE(
-                '/intelio/enrichments/{enrichment_id}/',
+                '/enrichments/{enrichment_id}/',
                 { params: { path: { enrichment_id: id } } },
             );
             if (error) throw { response, error };
@@ -197,7 +195,7 @@ export default function EnrichmentList({
     const rerunRequest = useMutation({
         mutationFn: async (id: string) => {
             const { data, error, response } = await fetchClient.POST(
-                '/intelio/enrichments/{enrichment_id}/restart/',
+                '/enrichments/{enrichment_id}/restart/',
                 { params: { path: { enrichment_id: id } } },
             );
             if (error) throw { response, error };

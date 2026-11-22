@@ -24,7 +24,6 @@ from ..utils.step_up import require_step_up, validate_step_up
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_me_2fa_enable_create",
         summary="Enable 2FA",
         description="Initiates 2FA setup for the user and returns a QR code URL",
         request=StepUpSerializer,
@@ -59,7 +58,6 @@ class Enable2FAView(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_me_2fa_verify_create",
         summary="Verify 2FA Setup",
         description="Verifies the 2FA OTP and completes the setup",
         request=Verify2FASerializer,
@@ -101,7 +99,6 @@ class Verify2FASetupView(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_me_2fa_disable_create",
         summary="Disable 2FA",
         description="Disables 2FA for the user",
         request=Disable2FASerializer,

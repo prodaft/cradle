@@ -1,4 +1,4 @@
-"""Per-entity user access routes, mounted under /entries/entities/<entity_id>/."""
+"""Per-entity user access routes, mounted under /entities/<entity_id>/."""
 
 from django.urls import path
 

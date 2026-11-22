@@ -87,6 +87,12 @@ class PublishedReport(models.Model, LoggableModelMixin):
         default=TrafficLightProtocol.CLEAR,
         help_text="TLP sharing label shown on the report.",
     )
+    template = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        help_text="ID of the report template (HTML and PDF); empty for other formats.",
+    )
     extra_data = models.JSONField(
         null=True,
         blank=True,
@@ -155,3 +161,132 @@ class PublishedReport(models.Model, LoggableModelMixin):
     def propagate_from(self, log: EventLog) -> None:
         """Propagate log context; no-op for PublishedReport (reports do not create event logs)."""
         pass
+
+
+class ReportTemplateAssetKind(models.TextChoices):
+    """What a report template asset is used for."""
+
+    LOGO = "logo", "Logo"
+    COVER_IMAGE = "cover_image", "Cover image"
+    WATERMARK = "watermark", "Watermark"
+    FONT = "font", "Font"
+    STYLESHEET_FILE = "image", "Stylesheet file"
+
+
+class ReportTemplate(models.Model):
+    """Report branding managed by admins in the app (see ``publish.report_templates``)."""
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+        help_text="Unique identifier for the template.",
+    )
+    name = models.CharField(
+        max_length=255,
+        unique=True,
+        help_text="Name shown when choosing a template.",
+    )
+    description = models.TextField(
+        blank=True,
+        default="",
+        help_text="What the template is for.",
+    )
+    organization = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Name on the cover and in the footer; empty shows CRADLE.",
+    )
+    tagline = models.CharField(
+        max_length=512,
+        blank=True,
+        default="",
+        help_text="Line under the organization name on the cover.",
+    )
+    contact = models.CharField(
+        max_length=512,
+        blank=True,
+        default="",
+        help_text="Contact line at the bottom of the cover.",
+    )
+    disclaimer = models.TextField(
+        blank=True,
+        default="",
+        help_text="Text printed at the bottom of every page.",
+    )
+    font_family = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        help_text="Which uploaded font family to use; empty uses the first one.",
+    )
+    stylesheet = models.TextField(
+        blank=True,
+        default="",
+        help_text="CSS added after the default report styles; overrides their CSS variables.",
+    )
+    created_by = models.ForeignKey(
+        CradleUser,
+        on_delete=models.SET_NULL,
+        related_name="report_templates",
+        null=True,
+        blank=True,
+        help_text="User who created the template.",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        help_text="When the template was created.",
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        help_text="When the template was last changed.",
+    )
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "report template"
+        verbose_name_plural = "report templates"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ReportTemplateAsset(models.Model):
+    """An image or font of a report template, stored with it in the database."""
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+        help_text="Unique identifier for the asset.",
+    )
+    filename = models.CharField(
+        max_length=255,
+        help_text="Original file name; fonts are named <Family>-<Style>.<ext>.",
+    )
+    data = models.BinaryField(help_text="File contents.")
+    size = models.PositiveIntegerField(help_text="File size in bytes.")
+    kind = models.CharField(
+        max_length=16,
+        choices=ReportTemplateAssetKind.choices,
+        help_text="What the asset is used for.",
+    )
+    template = models.ForeignKey(
+        ReportTemplate,
+        on_delete=models.CASCADE,
+        related_name="assets",
+        help_text="Template the asset belongs to.",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        help_text="When the asset was uploaded.",
+    )
+
+    class Meta:
+        ordering = ["kind", "filename"]
+        verbose_name = "report template asset"
+        verbose_name_plural = "report template assets"
+
+    def __str__(self) -> str:
+        return f"{self.template} / {self.filename}"

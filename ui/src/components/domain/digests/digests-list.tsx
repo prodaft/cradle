@@ -23,7 +23,7 @@ import { parseParam } from './digest-list-status';
 import { SEARCH_SCHEMA } from './digests-list-search-schema';
 import DigestsTable from './digests-table';
 
-type ListQuery = NonNullable<operations['intelio_digest_list']['parameters']['query']>;
+type ListQuery = NonNullable<operations['digests_list']['parameters']['query']>;
 
 const DEFAULT_ORDER_BY = '-created_at';
 
@@ -122,7 +122,7 @@ export default function DigestsList() {
 
     const { data: digests, isLoading } = $api.useQuery(
         'get',
-        '/intelio/digests/',
+        '/digests/',
         { params: { query: listQuery } },
         {
             meta: {
@@ -208,6 +208,7 @@ export default function DigestsList() {
                     onRefresh={invalidate}
                     pageSize={pageSize}
                     onPageSizeChange={changePageSize}
+                    selectionKey={listQuery}
                     toolbar={
                         <SearchInput
                             schema={SEARCH_SCHEMA}

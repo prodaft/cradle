@@ -114,6 +114,11 @@ class NotesErrorCodes(ErrorCode):
         "Note Not Fleeting",
         "note-not-fleeting",
     )
+    SHARE_LINK_NOT_FOUND = (
+        status.HTTP_404_NOT_FOUND,
+        "Share Link Not Found",
+        "share-link-not-found",
+    )
     SNIPPET_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
         "Snippet Not Found",
@@ -247,6 +252,17 @@ class NoteNotFleetingException(CradleAPIException):
     def __init__(self, detail=None, error_code=None):
         if detail is None:
             detail = "Only fleeting notes can be shared. Published notes follow the access of their entities."
+        super().__init__(detail=detail, error_code=error_code)
+
+
+class ShareLinkNotFoundException(CradleAPIException):
+    """Exception raised when a note share link does not exist, was revoked, or its note was published."""
+
+    error_code = NotesErrorCodes.SHARE_LINK_NOT_FOUND
+
+    def __init__(self, detail=None, error_code=None):
+        if detail is None:
+            detail = "This share link is invalid or no longer active."
         super().__init__(detail=detail, error_code=error_code)
 
 

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import secrets
 import uuid
 
 from django.contrib.contenttypes.fields import GenericRelation
@@ -14,6 +15,7 @@ from django_lifecycle.mixins import LifecycleModelMixin, transaction
 from access.enums import AccessType
 from access.models import Access
 from core.fields import BitStringField
+from entries.constants import INTERNAL_SUBTYPES
 from entries.models import Entry, Relation
 from intelio.models.base import BaseDigest
 from logs.models import LoggableModelMixin
@@ -181,6 +183,12 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
         return self._reference_tree
 
     @property
+    def entry_classes(self) -> list[str]:
+        """Distinct non-internal subtypes among the note's entries, in entry order."""
+        subtypes = (entry.entry_class.subtype for entry in self.entries.all())
+        return list(dict.fromkeys(subtype for subtype in subtypes if subtype not in INTERNAL_SUBTYPES))
+
+    @property
     def content_hash(self) -> str:
         """SHA-256 of the content; clients send it back on edit to detect concurrent changes."""
         return hashlib.sha256(self.content.encode()).hexdigest()
@@ -277,6 +285,31 @@ class NoteShare(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["note", "user"], name="unique_note_share_note_user")]
+
+
+def _share_link_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class NoteShareLink(models.Model):
+    """A secret link that shares a fleeting note with whoever opens it. Dropped when the note is published."""
+
+    id: models.UUIDField = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, help_text="Unique identifier."
+    )
+    token: models.CharField = models.CharField(
+        max_length=64, unique=True, default=_share_link_token, editable=False, help_text="Secret part of the link."
+    )
+    access_type: models.CharField = models.CharField(
+        max_length=20,
+        choices=AccessType.choices,
+        default=AccessType.READ,
+        help_text="Permission the link grants: read or read-write",
+    )
+    note = models.ForeignKey(
+        Note, on_delete=models.CASCADE, related_name="share_links", help_text="Fleeting note the link shares."
+    )
+    created_at: models.DateTimeField = models.DateTimeField(auto_now_add=True, help_text="When the link was created.")
 
 
 class ArchivedNote(models.Model):

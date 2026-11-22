@@ -65,7 +65,10 @@ interface Option {
 }
 
 type MappingKeyField =
-    operations['mappings_keys_schema']['responses'][200]['content']['application/json'][string];
+    operations['mappings_keys_retrieve']['responses'][200]['content']['application/json'][string];
+
+type MappingResponse =
+    operations['mappings_schema_list']['responses'][200]['content']['application/json'][number];
 
 interface ColumnDefinition {
     type: MappingKeyField['type'] | 'text';
@@ -173,6 +176,59 @@ const InternalClassCombobox = ({
     );
 };
 
+const buildEmptyRow = (definitions: ColumnDefinitions): MappingRow => {
+    const emptyRow: MappingRow = { id: null, edited: false };
+    const columns = [
+        'internal_class',
+        ...Object.keys(definitions).filter((col) => col !== 'internal_class'),
+    ];
+
+    columns.forEach((col) => {
+        const colDef = definitions[col];
+        const colType = colDef?.type;
+        if (colDef?.default !== undefined) {
+            emptyRow[col] = colDef.default;
+        } else {
+            emptyRow[col] = colType === 'options' ? null : '';
+        }
+    });
+    return emptyRow;
+};
+
+const buildRowsFromMappings = (
+    serverMappings: MappingResponse[],
+    definitions: ColumnDefinitions,
+): MappingRow[] => {
+    const mappedRows = serverMappings.map((mapping) => {
+        const transformedMapping: MappingRow = {
+            id: mapping.id,
+            edited: false,
+        };
+
+        for (const [key, value] of Object.entries(mapping)) {
+            if (key === 'id') continue;
+
+            const colDef = definitions[key];
+            if (colDef?.type === 'options' && value !== null && value !== undefined) {
+                if (typeof value === 'string') {
+                    transformedMapping[key] = {
+                        value: value,
+                        label: value,
+                    };
+                } else {
+                    transformedMapping[key] = value;
+                }
+            } else {
+                transformedMapping[key] = value;
+            }
+        }
+
+        return transformedMapping;
+    });
+
+    return [...mappedRows, buildEmptyRow(definitions)];
+};
+
 const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
     const [rows, setRows] = useState<MappingRow[]>([]);
     const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
@@ -180,19 +236,23 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
 
     const { data: mappingKeys, isLoading: isKeysLoading } = $api.useQuery(
         'get',
-        '/intelio/mappings/{class_name}/keys/',
+        '/mappings/{class_name}/keys/',
         { params: { path: { class_name: id } } },
         { meta: { showErrorToast: true } },
     );
 
     const { data: entryClasses, isLoading: isClassesLoading } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         meta: { showErrorToast: true },
     });
 
-    const { data: mappings, isLoading: isMappingsLoading } = $api.useQuery(
+    const {
+        data: mappings,
+        isLoading: isMappingsLoading,
+        refetch: refetchMappings,
+    } = $api.useQuery(
         'get',
-        '/intelio/mappings/{class_name}/',
+        '/mappings/{class_name}/',
         { params: { path: { class_name: id } } },
         { meta: { showErrorToast: true } },
     );
@@ -227,7 +287,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
     const deleteMapping = useMutation({
         mutationFn: async (mappingId: string) => {
             const { error, response } = await fetchClient.DELETE(
-                '/intelio/mappings/{class_name}/{mapping_id}/',
+                '/mappings/{class_name}/{mapping_id}/',
                 { params: { path: { class_name: id, mapping_id: mappingId } } },
             );
             if (error) throw { response, error };
@@ -239,11 +299,11 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
 
     const sendMapping = async ({ id: mappingId, ...body }: MappingRequestBody) => {
         const { data, error, response } = mappingId
-            ? await fetchClient.PATCH('/intelio/mappings/{class_name}/{mapping_id}/', {
+            ? await fetchClient.PATCH('/mappings/{class_name}/{mapping_id}/', {
                   params: { path: { class_name: id, mapping_id: mappingId } },
                   body,
               })
-            : await fetchClient.POST('/intelio/mappings/{class_name}/', {
+            : await fetchClient.POST('/mappings/{class_name}/', {
                   params: { path: { class_name: id } },
                   body,
               });
@@ -277,34 +337,11 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
           ]
         : [];
 
-    const buildEmptyRow = (definitions: ColumnDefinitions): MappingRow => {
-        const emptyRow: MappingRow = { id: null, edited: false };
-        const columns = [
-            'internal_class',
-            ...Object.keys(definitions).filter((col) => col !== 'internal_class'),
-        ];
-
-        columns.forEach((col) => {
-            const colDef = definitions[col];
-            const colType = colDef?.type;
-            if (colDef?.default !== undefined) {
-                emptyRow[col] = colDef.default;
-            } else {
-                emptyRow[col] = colType === 'options' ? null : '';
-            }
-        });
-        return emptyRow;
-    };
-
-    const buildRequestBody = (
-        row: MappingRow,
-        opts: { omitId?: boolean } = {},
-    ): MappingRequestBody => {
+    const buildRequestBody = (row: MappingRow): MappingRequestBody => {
         if (!columnDefinitions) return {};
         const body: MappingRequestBody = {};
         for (const [key, value] of Object.entries(row)) {
             if (key === 'edited') continue;
-            if (opts.omitId && key === 'id') continue;
             if (columnDefinitions[key]?.type === 'options') {
                 body[key] = value?.value;
             } else {
@@ -319,40 +356,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         if (initializedRef.current === id) return;
 
         initializedRef.current = id;
-        const mappedRows = mappings.map((mapping) => {
-            const transformedMapping: MappingRow = {
-                id: mapping.id,
-                edited: false,
-            };
-
-            for (const [key, value] of Object.entries(mapping)) {
-                if (key === 'id') continue;
-
-                const colDef = columnDefinitions[key];
-                if (
-                    colDef?.type === 'options' &&
-                    value !== null &&
-                    value !== undefined
-                ) {
-                    if (typeof value === 'string') {
-                        transformedMapping[key] = {
-                            value: value,
-                            label: value,
-                        };
-                    } else {
-                        transformedMapping[key] = value;
-                    }
-                } else {
-                    transformedMapping[key] = value;
-                }
-            }
-
-            return transformedMapping;
-        });
-
-        let initialRows = mappedRows.length > 0 ? mappedRows : [];
-        initialRows = [...initialRows, buildEmptyRow(columnDefinitions)];
-        setRows(initialRows);
+        setRows(buildRowsFromMappings(mappings, columnDefinitions));
     }, [id, columnDefinitions, mappings]);
 
     const validateCell = (column: string, value: any, rowIndex: number) => {
@@ -482,12 +486,11 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         }
     };
 
-    const discard = () => {
-        setRows((prevRows) =>
-            prevRows
-                .filter((row) => row.id !== null || !row.edited)
-                .map((row) => ({ ...row, edited: false })),
-        );
+    const discard = async () => {
+        if (!columnDefinitions) return;
+        const { data: serverMappings } = await refetchMappings();
+        if (!serverMappings) return;
+        setRows(buildRowsFromMappings(serverMappings, columnDefinitions));
         setValidationErrors({});
         toast.info('Changes discarded');
     };
@@ -527,10 +530,12 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         const body = buildRequestBody(row);
 
         saveMapping.mutate(body, {
-            onSuccess: () => {
+            onSuccess: (saved) => {
                 setRows((prevRows) =>
                     prevRows.map((r, idx) =>
-                        idx === rowIndex ? { ...r, edited: false } : r,
+                        idx === rowIndex
+                            ? { ...r, id: saved?.id ?? r.id, edited: false }
+                            : r,
                     ),
                 );
                 onSave?.();
@@ -559,9 +564,8 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
             return;
         }
 
-        const dataToSave = rows
-            .filter((row) => row.edited)
-            .map((row) => buildRequestBody(row, { omitId: true }));
+        const editedIndices = rows.flatMap((row, idx) => (row.edited ? [idx] : []));
+        const dataToSave = editedIndices.map((idx) => buildRequestBody(rows[idx]!));
 
         if (dataToSave.length === 0) {
             toast.info('No changes to save');
@@ -569,9 +573,16 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         }
 
         saveAllMappings.mutate(dataToSave, {
-            onSuccess: () => {
+            onSuccess: (saved) => {
+                const savedIds = new Map(
+                    editedIndices.map((rowIdx, i) => [rowIdx, saved[i]?.id]),
+                );
                 setRows((prevRows) =>
-                    prevRows.map((r) => (r.edited ? { ...r, edited: false } : r)),
+                    prevRows.map((r, idx) =>
+                        savedIds.has(idx)
+                            ? { ...r, id: savedIds.get(idx) ?? r.id, edited: false }
+                            : r,
+                    ),
                 );
                 onSave?.();
             },

@@ -22,7 +22,6 @@ from ..serializers import AccessEntitySerializer, AccessUserSerializer
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_access_list",
         summary="Get user access privileges",
         description="Returns a list of all entities with their access types for a specific user. Only available to admin users.",  # noqa: E501
         parameters=[
@@ -89,7 +88,6 @@ class UserAccessList(ListAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entities_access_users_list",
         summary="Get entity access privileges",
         description="Returns a list of all users with their access types for a specific entity. Available to managers and the leads of the entity's owning team.",  # noqa: E501
         parameters=[

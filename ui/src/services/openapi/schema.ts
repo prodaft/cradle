@@ -15,7 +15,7 @@ export interface paths {
          * Get auth config
          * @description Returns OAuth configuration metadata and signup status.
          */
-        get: operations["auth_config"];
+        get: operations["auth_config_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -97,7 +97,7 @@ export interface paths {
          * Login with OAuth provider
          * @description Exchange an OAuth authorization code for a session; sets the auth cookies.
          */
-        post: operations["auth_oauth_login"];
+        post: operations["auth_oauth_login_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -184,7 +184,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/": {
+    "/digest-types/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get digest subclasses
+         * @description Returns a list of all subclasses of BaseDigest with their names.
+         */
+        get: operations["digest_types_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List digests
+         * @description Create and retrieve digests for the current user.
+         */
+        get: operations["digests_list"];
+        put?: never;
+        /**
+         * Create digest
+         * @description Create a new digest for the current user with file upload.
+         */
+        post: operations["digests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests/{digest_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve digest
+         * @description Retrieve a specific digest by ID. Admins can access any digest; users can only access their own.
+         */
+        get: operations["digests_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete digest
+         * @description Delete a specific digest by ID.
+         */
+        delete: operations["digests_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests/{digest_id}/notes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List digest notes
+         * @description Notes imported by a digest that the current user can access, newest first.
+         */
+        get: operations["digests_notes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests/{digest_id}/relations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List digest relations
+         * @description Relations created by a digest that the current user can access, oldest first.
+         */
+        get: operations["digests_relations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/digests/uploads/": {
         parameters: {
             query?: never;
             header?: never;
@@ -194,17 +302,37 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an artifact
-         * @description Creates an artifact. `type` may be omitted or set to `artifact`; entities are created at `POST /entries/entities/`.
+         * Initiate digest file upload
+         * @description Generates a presigned URL for uploading a digest file. Checks user's upload quota before generating URL. Returns upload_id, presigned_url, object_key, and expires_at. The upload must be finalized within the expiration time.
          */
-        post: operations["entries_entries_create"];
+        post: operations["digests_uploads_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/entries/{entry_id}/": {
+    "/digests/uploads/{upload_id}/finalize/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalize digest file upload
+         * @description Verifies the digest file was uploaded to storage and creates the digest record, then triggers processing.
+         */
+        post: operations["digests_uploads_finalize_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enrichers/": {
         parameters: {
             query?: never;
             header?: never;
@@ -212,10 +340,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retrieve entry details
-         * @description Returns detailed information about a specific entry by ID. Access control applies for entities.
+         * Get enrichment subclasses
+         * @description Returns a list of all subclasses of BaseEnricher with their names.
          */
-        get: operations["entries_entries_retrieve"];
+        get: operations["enrichers_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -224,7 +352,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/": {
+    "/enrichers/{enricher_type}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get enrichment settings
+         * @description Get enrichment settings for a specific enricher type.
+         */
+        get: operations["enrichers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update enrichment settings
+         * @description Create or update enrichment settings for a specific enricher type.
+         */
+        patch: operations["enrichers_partial_update"];
+        trace?: never;
+    };
+    "/enrichments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List enrichment requests
+         * @description Returns a paginated list of enrichment requests for the current user. Can filter by user and title. Results are ordered by created_at descending.
+         */
+        get: operations["enrichments_list"];
+        put?: never;
+        /**
+         * Create enrichment request
+         * @description Create a new enrichment request. Required: enricher_names, title, and exactly one artifact (the `artifact` object and/or notes that resolve to a single enrichable entry). `entities` is optional and scopes which other users can see the request.
+         */
+        post: operations["enrichments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enrichments/{enrichment_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve enrichment request details
+         * @description Retrieve detailed information about a specific enrichment request including enricher types, entries requested, warnings, and errors.
+         */
+        get: operations["enrichments_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete enrichment request
+         * @description Delete a specific enrichment request. Only the owner or admin can delete an enrichment request.
+         */
+        delete: operations["enrichments_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enrichments/{enrichment_id}/relations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve relations created by enrichment
+         * @description Retrieve the relations created by an enrichment request, from all of its enrichers or only the ones given in `enricher`.
+         */
+        get: operations["enrichments_relations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enrichments/{enrichment_id}/restart/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart enrichment request
+         * @description Restart a specific enrichment request by resetting its status and rerunning the enrichment process. Only the owner or admin can restart an enrichment request. A request that is still running cannot be restarted until it ends, or until it has run long enough to be considered stuck.
+         */
+        post: operations["enrichments_restart_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/": {
         parameters: {
             query?: never;
             header?: never;
@@ -248,7 +488,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/": {
+    "/entities/{entity_id}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -276,7 +516,7 @@ export interface paths {
         patch: operations["entities_partial_update"];
         trace?: never;
     };
-    "/entries/entities/{entity_id}/access/requests/": {
+    "/entities/{entity_id}/access/requests/": {
         parameters: {
             query?: never;
             header?: never;
@@ -296,7 +536,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/access/teams/": {
+    "/entities/{entity_id}/access/teams/": {
         parameters: {
             query?: never;
             header?: never;
@@ -316,7 +556,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/access/teams/{team_id}/": {
+    "/entities/{entity_id}/access/teams/{team_id}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -336,7 +576,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/access/users/": {
+    "/entities/{entity_id}/access/users/": {
         parameters: {
             query?: never;
             header?: never;
@@ -356,7 +596,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/access/users/{user_id}/": {
+    "/entities/{entity_id}/access/users/{user_id}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -376,7 +616,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/{entity_id}/owner/": {
+    "/entities/{entity_id}/owner/": {
         parameters: {
             query?: never;
             header?: never;
@@ -396,7 +636,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/access/requests/": {
+    "/entities/access/requests/": {
         parameters: {
             query?: never;
             header?: never;
@@ -416,7 +656,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entities/stream/": {
+    "/entities/stream/": {
         parameters: {
             query?: never;
             header?: never;
@@ -427,7 +667,7 @@ export interface paths {
          * Stream entities (NDJSON)
          * @description Returns all entities the caller may list as newline-delimited JSON (one object per line). Same permission rules as the paginated list; uses a single chunked HTTP response.
          */
-        get: operations["entities_list_stream"];
+        get: operations["entities_stream_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -436,7 +676,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entry-classes/": {
+    "/entries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an artifact
+         * @description Creates an artifact. `type` may be omitted or set to `artifact`; entities are created at `POST /entities/`.
+         */
+        post: operations["entries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/{entry_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve entry details
+         * @description Returns detailed information about a specific entry by ID. Access control applies for entities.
+         */
+        get: operations["entries_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entry-classes/": {
         parameters: {
             query?: never;
             header?: never;
@@ -460,7 +740,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entry-classes/{class_subtype}/": {
+    "/entry-classes/{class_subtype}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -488,7 +768,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entry-classes/{class_subtype}/next-name/": {
+    "/entry-classes/{class_subtype}/next-name/": {
         parameters: {
             query?: never;
             header?: never;
@@ -499,7 +779,7 @@ export interface paths {
          * Get next available name
          * @description Returns the next available name for entries of this class based on the class prefix and existing entries.
          */
-        get: operations["entries_entry_classes_next_name_retrieve"];
+        get: operations["entry_classes_next_name_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -508,7 +788,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entries/entry-classes/stream/": {
+    "/entry-classes/stream/": {
         parameters: {
             query?: never;
             header?: never;
@@ -519,54 +799,10 @@ export interface paths {
          * Stream entry classes (NDJSON)
          * @description Returns all entry classes as NDJSON (one object per line). Supports the same ``search`` and ``show_count`` query parameters as the paginated list.
          */
-        get: operations["entry_classes_list_stream"];
+        get: operations["entry_classes_stream_list"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entries/relations/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List relations between entries
-         * @description Returns a paginated list of relations between specified entries. Requires 'relates' query parameter with entry IDs.
-         */
-        get: operations["entries_relations_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entries/relations/{relation_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get relation details
-         * @description Retrieves detailed information about a relation including its attachments with presigned URLs.
-         */
-        get: operations["entries_relations_retrieve"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete a relation
-         * @description Deletes a specific relation by ID. Only admin users can perform this action.
-         */
-        delete: operations["entries_relations_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -716,398 +952,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/intelio/digest-types/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get digest subclasses
-         * @description Returns a list of all subclasses of BaseDigest with their names.
-         */
-        get: operations["intelio_digest_types_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List digests
-         * @description Create and retrieve digests for the current user.
-         */
-        get: operations["intelio_digest_list"];
-        put?: never;
-        /**
-         * Create digest
-         * @description Create a new digest for the current user with file upload.
-         */
-        post: operations["intelio_digest_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/{digest_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve digest
-         * @description Retrieve a specific digest by ID. Admins can access any digest; users can only access their own.
-         */
-        get: operations["intelio_digest_retrieve"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete digest
-         * @description Delete a specific digest by ID.
-         */
-        delete: operations["intelio_digests_destroy"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/{digest_id}/notes/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List digest notes
-         * @description Notes imported by a digest that the current user can access, newest first.
-         */
-        get: operations["intelio_digest_notes_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/{digest_id}/relations/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List digest relations
-         * @description Relations created by a digest that the current user can access, oldest first.
-         */
-        get: operations["intelio_digest_relations_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/uploads/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Initiate digest file upload
-         * @description Generates a presigned URL for uploading a digest file. Checks user's upload quota before generating URL. Returns upload_id, presigned_url, object_key, and expires_at. The upload must be finalized within the expiration time.
-         */
-        post: operations["intelio_digests_uploads_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/digests/uploads/{upload_id}/finalize/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finalize digest file upload
-         * @description Verifies the digest file was uploaded to storage and creates the digest record, then triggers processing.
-         */
-        post: operations["intelio_digests_uploads_finalize_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichers/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get enrichment subclasses
-         * @description Returns a list of all subclasses of BaseEnricher with their names.
-         */
-        get: operations["enrichment_subclasses_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichers/{enricher_type}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get enrichment settings
-         * @description Get enrichment settings for a specific enricher type.
-         */
-        get: operations["enrichment_settings_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update enrichment settings
-         * @description Create or update enrichment settings for a specific enricher type.
-         */
-        patch: operations["enrichment_settings_update"];
-        trace?: never;
-    };
-    "/intelio/enrichments/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List enrichment requests
-         * @description Returns a paginated list of enrichment requests for the current user. Can filter by user and title. Results are ordered by created_at descending.
-         */
-        get: operations["enrichment_request_list"];
-        put?: never;
-        /**
-         * Create enrichment request
-         * @description Create a new enrichment request. Required: enricher_names, title, and exactly one artifact (the `artifact` object and/or notes that resolve to a single enrichable entry). `entities` is optional and scopes which other users can see the request.
-         */
-        post: operations["enrichment_request_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichments/{enrichment_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve enrichment request details
-         * @description Retrieve detailed information about a specific enrichment request including enricher types, entries requested, warnings, and errors.
-         */
-        get: operations["enrichment_detail_retrieve"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete enrichment request
-         * @description Delete a specific enrichment request. Only the owner or admin can delete an enrichment request.
-         */
-        delete: operations["enrichment_detail_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichments/{enrichment_id}/enrichers/{enricher_type}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve enrichment request enricher information
-         * @description Retrieve detailed information about a specific enrichment request enricher.
-         */
-        get: operations["enrichment_request_enricher_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichments/{enrichment_id}/enrichers/{enricher_type}/relations/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve relations created by enrichment
-         * @description Retrieve the relations created by a specific enrichment request, filtered by enricher type.
-         */
-        get: operations["enrichment_relations_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/enrichments/{enrichment_id}/restart/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restart enrichment request
-         * @description Restart a specific enrichment request by resetting its status and rerunning the enrichment process. Only the owner or admin can restart an enrichment request. A request that is still running cannot be restarted until it ends, or until it has run long enough to be considered stuck.
-         */
-        post: operations["enrichment_restart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/mappings/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get class mapping subclasses
-         * @description Returns a list of all subclasses of ClassMapping with their names.
-         */
-        get: operations["mappings_subclasses_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/mappings/{class_name}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get mapping instances
-         * @description Get all mapping instances for a given class.
-         */
-        get: operations["mappings_schema_list"];
-        put?: never;
-        /**
-         * Create mapping
-         * @description Create a new mapping for a given class.
-         */
-        post: operations["mappings_schema_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/intelio/mappings/{class_name}/{mapping_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get mapping
-         * @description Return one mapping of a given class.
-         */
-        get: operations["mappings_retrieve"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete mapping
-         * @description Delete a mapping instance for a given class.
-         */
-        delete: operations["mappings_destroy"];
-        options?: never;
-        head?: never;
-        /**
-         * Update mapping
-         * @description Update an existing mapping of a given class.
-         */
-        patch: operations["mappings_partial_update"];
-        trace?: never;
-    };
-    "/intelio/mappings/{class_name}/keys/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get mapping keys schema
-         * @description Given a class name, return the possible field mappings.
-         */
-        get: operations["mappings_keys_schema"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/knowledge-graph/": {
         parameters: {
             query?: never;
@@ -1199,7 +1043,7 @@ export interface paths {
          * List event logs
          * @description Returns a paginated and filtered list of event logs. Only available to admin users. Omits log rows that are the ``src_log`` of another row (propagation source only); the propagated copy is listed instead.
          */
-        get: operations["event_logs_list"];
+        get: operations["logs_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1289,7 +1133,99 @@ export interface paths {
          * Update one or more settings
          * @description Accepts a nested JSON object to create or update multiple settings at once. Each key becomes a namespaced setting key like `notes.min_entries`. Every key must be a known setting and every value must have that setting's type, or be null to reset it to its default; otherwise nothing is saved and the response lists the invalid fields.
          */
-        patch: operations["management_settings_update"];
+        patch: operations["management_settings_partial_update"];
+        trace?: never;
+    };
+    "/mappings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get class mapping subclasses
+         * @description Returns a list of all subclasses of ClassMapping with their names.
+         */
+        get: operations["mappings_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mappings/{class_name}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get mapping instances
+         * @description Get all mapping instances for a given class.
+         */
+        get: operations["mappings_schema_list"];
+        put?: never;
+        /**
+         * Create mapping
+         * @description Create a new mapping for a given class.
+         */
+        post: operations["mappings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mappings/{class_name}/{mapping_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get mapping
+         * @description Return one mapping of a given class.
+         */
+        get: operations["mappings_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete mapping
+         * @description Delete a mapping instance for a given class.
+         */
+        delete: operations["mappings_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Update mapping
+         * @description Update an existing mapping of a given class.
+         */
+        patch: operations["mappings_partial_update"];
+        trace?: never;
+    };
+    "/mappings/{class_name}/keys/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get mapping keys schema
+         * @description Given a class name, return the possible field mappings.
+         */
+        get: operations["mappings_keys_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/notes/": {
@@ -1334,14 +1270,14 @@ export interface paths {
          * Delete note
          * @description Deletes an existing note. User must have note write permission (admin, or read-write access to all referenced entities); a fleeting note can only be deleted by its author.
          */
-        delete: operations["notes_delete"];
+        delete: operations["notes_destroy"];
         options?: never;
         head?: never;
         /**
          * Update note
          * @description Updates an existing note. User must have note write permission (admin, read-write access to all referenced entities, or a read-write share of a fleeting note).
          */
-        patch: operations["notes_update"];
+        patch: operations["notes_partial_update"];
         trace?: never;
     };
     "/notes/{note_id}/access/requests/": {
@@ -1415,7 +1351,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a fleeting note
-         * @description Publishes a fleeting (draft) note as a regular note and runs the processing pipeline. Only the owner can publish it; its shares are removed.
+         * @description Publishes a fleeting (draft) note as a regular note and runs the processing pipeline. Only the owner can publish it; its shares and share links are removed.
          */
         post: operations["notes_publish_create"];
         delete?: never;
@@ -1437,8 +1373,52 @@ export interface paths {
          * Relink a single note
          * @description Queues a re-run of the note processing pipeline (entry creation, linking, metadata) for this note, rebuilding its relations in the background. Admin only.
          */
-        post: operations["notes_relink"];
+        post: operations["notes_relink_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/share-links/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the share links of a fleeting note
+         * @description Returns the note's active share links. Only available to the note's author.
+         */
+        get: operations["notes_share_links_list"];
+        put?: never;
+        /**
+         * Create a share link for a fleeting note
+         * @description Creates a secret link that gives whoever opens it read or read-write access to the note. Sharing works through links so authors never browse the user list. Only available to the note's author.
+         */
+        post: operations["notes_share_links_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/share-links/{link_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a share link of a fleeting note
+         * @description Deletes the link so it can no longer be used. Users who already joined through it keep their access; remove them from the note's shares to revoke it. Only available to the note's author.
+         */
+        delete: operations["notes_share_links_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1473,8 +1453,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Share a fleeting note with a user
-         * @description Shares the note with a user at read or read-write access, or stops sharing it with `none`. Read-write lets them edit the note and upload files to it; deleting, publishing and sharing stay with the author. Publishing the note removes its shares. Only available to the note's author.
+         * Change or remove a user's share of a fleeting note
+         * @description Changes the access of a user the note is already shared with (they joined through a share link), or stops sharing it with them with `none`. Read-write lets them edit the note and upload files to it; deleting, publishing and sharing stay with the author. Publishing the note removes its shares. Only available to the note's author.
          */
         put: operations["notes_shares_update"];
         post?: never;
@@ -1484,20 +1464,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/notes/{note_id}/shares/candidates/": {
+    "/notes/{note_id}/shares/join/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List users a fleeting note can be shared with
-         * @description Returns active users the note is not yet shared with, other than its author. Only available to the note's author.
-         */
-        get: operations["notes_shares_candidates_list"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Join a fleeting note through a share link
+         * @description Gives the caller the access the link grants. Access is only ever raised: joining through a read link keeps an existing read-write share. The author is notified. An unknown, revoked or published note's link all return the same not-found error.
+         */
+        post: operations["notes_shares_join_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1740,6 +1720,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/relations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List relations between entries
+         * @description Returns a paginated list of relations between specified entries. Requires 'relates' query parameter with entry IDs.
+         */
+        get: operations["relations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/": {
         parameters: {
             query?: never;
@@ -1828,6 +1828,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List report templates
+         * @description Returns every report template: the built-in one, read-only system packs installed on the server, then templates managed in the app.
+         */
+        get: operations["reports_templates_list"];
+        put?: never;
+        /**
+         * Create report template
+         * @description Creates a custom report template (admin only). With copy_from, the new template starts from that template's values and assets, then the given values are applied. Without a stylesheet (given or copied), it starts with every CSS variable it can override listed, commented out.
+         */
+        post: operations["reports_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{template_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get report template
+         * @description Returns a report template with all its values and assets (admin only).
+         */
+        get: operations["reports_templates_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete report template
+         * @description Deletes a custom report template (admin only). Reports made with it keep their files; regenerating one uses the default template.
+         */
+        delete: operations["reports_templates_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Update report template
+         * @description Changes a custom report template (admin only). Omitted fields stay unchanged.
+         */
+        patch: operations["reports_templates_partial_update"];
+        trace?: never;
+    };
+    "/reports/templates/{template_id}/assets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload report template asset
+         * @description Adds an image or font to a custom report template (admin only). A logo, cover image or watermark replaces the current one; a font or stylesheet file replaces one with the same file name.
+         */
+        post: operations["reports_templates_assets_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{template_id}/assets/{asset_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete report template asset
+         * @description Removes an image or font from a custom report template (admin only).
+         */
+        delete: operations["reports_templates_assets_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{template_id}/default/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make report template the default
+         * @description Reports that do not name a template use this one (admin only).
+         */
+        post: operations["reports_templates_default_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{template_id}/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview report template
+         * @description Renders a sample PDF report with the template (admin only), with real pages as reports print.
+         */
+        get: operations["reports_templates_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/teams/": {
         parameters: {
             query?: never;
@@ -1877,7 +2009,7 @@ export interface paths {
          * Update team
          * @description Updates a team's name or description. Available to admins and the team's leads.
          */
-        patch: operations["teams_update"];
+        patch: operations["teams_partial_update"];
         trace?: never;
     };
     "/teams/{team_id}/access/": {
@@ -1911,7 +2043,7 @@ export interface paths {
          * List users who can be added to a team
          * @description Returns non-admin users who are not yet members of the team. Available to admins and the team's leads.
          */
-        get: operations["teams_member_candidates_list"];
+        get: operations["teams_candidates_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1965,7 +2097,7 @@ export interface paths {
          * Change team member role
          * @description Changes a member's role. Only available to admins.
          */
-        patch: operations["teams_members_update"];
+        patch: operations["teams_members_partial_update"];
         trace?: never;
     };
     "/users/": {
@@ -2017,7 +2149,7 @@ export interface paths {
          * Update user details
          * @description Updates details of a specific user. Regular users can only update their own details. Admin users can update details of non-admin users.
          */
-        patch: operations["users_update"];
+        patch: operations["users_partial_update"];
         trace?: never;
     };
     "/users/{user_id}/access/": {
@@ -2277,7 +2409,7 @@ export interface paths {
          * Update current user details
          * @description Updates the authenticated user's own details.
          */
-        patch: operations["users_me_update"];
+        patch: operations["users_me_partial_update"];
         trace?: never;
     };
     "/users/me/2fa/disable/": {
@@ -2685,18 +2817,6 @@ export interface components {
             /** @description Entry class subtype (e.g. ip, domain, hash) */
             subtype: string;
         };
-        /** @description Serializer for Attachment model with presigned download URL. */
-        Attachment: {
-            /** Format: uuid */
-            readonly id?: string;
-            /** @description Attachment display name */
-            name: string;
-            /** @description Attachment type (e.g. screenshot, document) */
-            type: string;
-            /** @description Context where the attachment was added */
-            context?: unknown;
-            readonly presigned_url?: string | null;
-        };
         /** @description Serializer for digest list/detail. Includes entity and user details. */
         BaseDigest: {
             /** Format: uuid */
@@ -2983,6 +3103,8 @@ export interface components {
             readonly src?: components["schemas"]["EntrySerializerMinimal"];
             /** @description Destination entry */
             readonly dst?: components["schemas"]["EntrySerializerMinimal"];
+            /** @description Type of the enricher that created this relation */
+            readonly enricher?: string;
             /**
              * @description Why this relation exists (digest, enrichment, contains, etc.)
              *
@@ -3055,7 +3177,7 @@ export interface components {
              *     * `error` - Error
              */
             readonly status?: components["schemas"]["EnrichmentStatusEnum"];
-            readonly enrichers?: components["schemas"]["EnrichmentRequestEnricherMinimal"][];
+            readonly enrichers?: components["schemas"]["EnrichmentRequestEnricher"][];
             /** @description Single artifact: {"entry_class": subtype string, "name": artifact value} */
             readonly artifact?: unknown;
             /** @description Ignored artifact (no matching enricher), at most one object matching `artifact` shape */
@@ -3070,7 +3192,7 @@ export interface components {
              */
             readonly completed_at?: string | null;
         };
-        /** @description Serializer for enrichment request enricher information including artifacts. */
+        /** @description Serializer for one enricher on a request, with its errors and warnings. */
         EnrichmentRequestEnricher: {
             /** @description Stable identifier for this enrichment implementation */
             readonly enricher_type?: string;
@@ -3078,8 +3200,6 @@ export interface components {
             readonly display_name?: string;
             /** @description Whether this enrichment is enabled */
             readonly enabled?: boolean;
-            /** @description Artifacts produced by this enrichment */
-            readonly artifacts?: unknown[];
             /** @description Status for this enrichment on the request */
             readonly status?: string;
             /** @description Errors from this enrichment */
@@ -3363,7 +3483,7 @@ export interface components {
             /** @description Teams this entity type is reserved for; only admins and their leads may create such entities */
             team_ids?: string[];
         };
-        /** @description Entry class with entry count (admin only, capped at 100). */
+        /** @description Entry class with its exact entry count (admin only). */
         EntryClassSerializerCount: {
             /**
              * @description Entity or artifact
@@ -3398,6 +3518,7 @@ export interface components {
             readonly teams?: components["schemas"]["TeamSummary"][];
             /** @description Whether this entity type is reserved for teams; if not, any team may use it */
             readonly is_team?: boolean;
+            /** @description Exact entry count; callers must annotate the queryset with ``entry_count``. */
             readonly count?: number;
         };
         /** @description Minimal entry class: type, subtype, color. */
@@ -3634,7 +3755,6 @@ export interface components {
             /** @description Hex color for UI display */
             color?: string;
         };
-        EntryTypesCompressedTree: string[];
         /** @description Entry with graph traversal depth. Output is flattened (type, subtype, color at top level). */
         EntryWithDepth: {
             readonly id?: number;
@@ -3751,38 +3871,6 @@ export interface components {
              */
             expires_at: string;
         };
-        /** @description Schema for file reference in note list responses. */
-        FileReferenceInNoteList: {
-            /**
-             * Format: uuid
-             * @description File reference UUID
-             */
-            id: string;
-            /** @description Original filename */
-            name: string;
-            /** @description MIME type of the file */
-            mime_type: string;
-            /** @description File size in bytes */
-            size: number | null;
-            /** @description MD5 hash of file contents */
-            md5: string | null;
-            /** @description SHA-1 hash of file contents */
-            sha1: string | null;
-            /** @description SHA-256 hash of file contents */
-            sha256: string | null;
-            /**
-             * Format: uuid
-             * @description Note UUID the file is attached to
-             */
-            note_id: string | null;
-            /** @description Entities linked to this file */
-            entities: components["schemas"]["OptimizedEntryResponse"][];
-            /**
-             * Format: date-time
-             * @description When the file was uploaded
-             */
-            created_at: string;
-        };
         /** @description File reference with note_id and entities for list views. */
         FileReferenceWithNote: {
             /**
@@ -3802,8 +3890,12 @@ export interface components {
             readonly sha1?: string | null;
             /** @description SHA-256 hash of file contents */
             readonly sha256?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Note UUID the file is attached to
+             */
             readonly note_id?: string | null;
+            /** @description Entities linked to the file's note */
             readonly entities?: components["schemas"]["OptimizedEntryResponse"][];
             /**
              * Format: date-time
@@ -4058,7 +4150,7 @@ export interface components {
             /** @description Entry class subtypes in the note */
             readonly entry_classes?: string[];
             /** @description Files attached to the note */
-            readonly files?: components["schemas"]["FileReferenceInNoteList"][];
+            readonly files?: components["schemas"]["FileReferenceWithNote"][];
             /** @description Who created the note */
             readonly created_by?: components["schemas"]["EssentialUserRetrieve"] | null;
             /**
@@ -4138,7 +4230,7 @@ export interface components {
             metadata?: unknown;
             readonly entities?: components["schemas"]["OptimizedEntryResponse"][];
             /** @description Entry class subtypes in the note. */
-            entry_classes: components["schemas"]["EntryTypesCompressedTree"];
+            readonly entry_classes?: string[];
             files: components["schemas"]["FileReferenceWithNote"][];
             /** @description none: no access; read: view only; read-write: edit, save, upload files to, and delete. */
             readonly permission?: components["schemas"]["AccessTypeEnum"];
@@ -4180,12 +4272,44 @@ export interface components {
              */
             readonly created_at?: string;
         };
-        /** @description A user a fleeting note can be shared with. */
-        NoteShareCandidate: {
-            /** Format: uuid */
+        /** @description Request body for joining a fleeting note through a share link. */
+        NoteShareJoinRequest: {
+            /** @description Secret token from the share link */
+            token: string;
+        };
+        /** @description A share link of a fleeting note; whoever opens it gets ``access_type`` on the note. */
+        NoteShareLink: {
+            /**
+             * Format: uuid
+             * @description Unique identifier.
+             */
             readonly id?: string;
-            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
-            username: string;
+            /** @description Secret part of the link. */
+            readonly token?: string;
+            /**
+             * @description Access the link grants: read or read-write
+             *
+             *     * `none` - No access
+             *     * `read` - Read access
+             *     * `read-write` - Read-write access
+             */
+            access_type?: components["schemas"]["AccessTypeEnum"];
+            /**
+             * Format: date-time
+             * @description When the link was created.
+             */
+            readonly created_at?: string;
+        };
+        /** @description A share link of a fleeting note; whoever opens it gets ``access_type`` on the note. */
+        NoteShareLinkRequest: {
+            /**
+             * @description Access the link grants: read or read-write
+             *
+             *     * `none` - No access
+             *     * `read` - Read access
+             *     * `read-write` - Read-write access
+             */
+            access_type?: components["schemas"]["AccessTypeEnum"];
         };
         /** @description Request body for sharing a fleeting note with a user; ``none`` stops sharing it. */
         NoteShareUpdate: {
@@ -4449,15 +4573,6 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["NoteListResponse"][];
         };
-        PaginatedNoteShareCandidateSerializerResponse: {
-            /** @description Current page number */
-            page: number;
-            /** @description Total number of items */
-            count: number;
-            /** @description Total number of pages */
-            total_pages: number;
-            results: components["schemas"]["NoteShareCandidate"][];
-        };
         PaginatedNotificationResponse: {
             /** @description Current page number */
             page: number;
@@ -4565,24 +4680,6 @@ export interface components {
              */
             total_pages: number;
             results: components["schemas"]["PaginatedEventLogSerializerResponse"][];
-        };
-        PaginatedPaginatedNoteShareCandidateSerializerResponseList: {
-            /**
-             * @description Current page number
-             * @example 1
-             */
-            page: number;
-            /**
-             * @description Total number of items
-             * @example 100
-             */
-            count: number;
-            /**
-             * @description Total number of pages
-             * @example 10
-             */
-            total_pages: number;
-            results: components["schemas"]["PaginatedNoteShareCandidateSerializerResponse"][];
         };
         PaginatedPaginatedTeamAccessSerializerResponseList: {
             /**
@@ -4813,6 +4910,25 @@ export interface components {
             /** @description content_hash of the note this edit is based on. If the note has changed since, the update is rejected with 409. */
             base_content_hash?: string;
         };
+        /** @description Branding values of a custom report template; omitted fields stay unchanged. */
+        PatchedReportTemplateWriteRequest: {
+            /** @description Name shown when choosing a template. */
+            name?: string;
+            /** @description What the template is for. */
+            description?: string;
+            /** @description Name on the cover and in the footer. */
+            organization?: string;
+            /** @description Line under the organization name on the cover. */
+            tagline?: string;
+            /** @description Contact line at the bottom of the cover. */
+            contact?: string;
+            /** @description Text printed at the bottom of every page. */
+            disclaimer?: string;
+            /** @description Which uploaded font family to use; empty uses the first one. */
+            font_family?: string;
+            /** @description CSS added after the default report styles; overrides their CSS variables. */
+            stylesheet?: string;
+        };
         /** @description Serializer for snippet create, read, update. */
         PatchedSnippetRequest: {
             /** @description Snippet name identifier */
@@ -4824,6 +4940,7 @@ export interface components {
         PatchedSystemSettingsPatchRequest: {
             files?: components["schemas"]["FilesSettingsSectionPatchRequest"];
             notes?: components["schemas"]["NotesSettingsSectionPatchRequest"];
+            reports?: components["schemas"]["ReportsSettingsSectionPatchRequest"];
             search?: components["schemas"]["SearchSettingsSectionPatchRequest"];
             users?: components["schemas"]["UsersSettingsSectionPatchRequest"];
         };
@@ -4901,6 +5018,8 @@ export interface components {
              * @enum {string}
              */
             tlp: "clear" | "green" | "amber" | "amber+strict" | "red";
+            /** @description HTML and PDF: ID of the report template; omitted or empty uses the default template. */
+            template?: string;
             /**
              * @description HTML and PDF: add a table of contents after the cover page.
              * @default true
@@ -4950,37 +5069,6 @@ export interface components {
              */
             readonly created_at?: string;
         };
-        /** @description Detailed serializer for Relation with attachments. */
-        RelationDetail: {
-            /** Format: uuid */
-            readonly id?: string;
-            /** @description Source entry */
-            readonly src?: components["schemas"]["EntrySerializerMinimal"];
-            /** @description Destination entry */
-            readonly dst?: components["schemas"]["EntrySerializerMinimal"];
-            /**
-             * @description Why this relation exists (digest, enrichment, contains, etc.)
-             *
-             *     * `digest` - Digest
-             *     * `enrichment` - Enrichment
-             *     * `contains` - Contains
-             *     * `alias` - Alias
-             *     * `note` - Note
-             */
-            reason: components["schemas"]["RelationReasonEnum"];
-            /** @description Additional context for reason */
-            reason_context?: string | null;
-            /** @description Extra relation metadata */
-            details?: unknown;
-            /** @description Whether this relation is virtual (e.g. alias) */
-            virtual?: boolean;
-            readonly attachments?: components["schemas"]["Attachment"][];
-            /**
-             * Format: date-time
-             * @description Creation timestamp
-             */
-            readonly created_at?: string;
-        };
         /** @description Serializer for full report details including presigned download URL and note IDs. */
         ReportDetail: {
             /**
@@ -5012,6 +5100,8 @@ export interface components {
              * @enum {string}
              */
             tlp?: "clear" | "green" | "amber" | "amber+strict" | "red";
+            /** @description ID of the report template (HTML and PDF); empty for other formats. */
+            template?: string;
             /** @description Whether the report content has been anonymized. */
             anonymized?: boolean;
             /** @description IDs of notes included in the report. */
@@ -5067,6 +5157,8 @@ export interface components {
              * @enum {string}
              */
             tlp?: "clear" | "green" | "amber" | "amber+strict" | "red";
+            /** @description ID of the report template (HTML and PDF); empty for other formats. */
+            template?: string;
             /** @description Whether the report content has been anonymized. */
             anonymized?: boolean;
             /**
@@ -5145,6 +5237,154 @@ export interface components {
              * @description When the notification was created.
              */
             readonly created_at?: string;
+        };
+        /** @description An image or font of a report template. */
+        ReportTemplateAsset: {
+            /**
+             * Format: uuid
+             * @description Asset ID; null for assets of built-in and system templates, which are files on the server.
+             */
+            id: string | null;
+            /** @description File name; fonts are named <Family>-<Style>.<ext>. */
+            filename: string;
+            /** @description File size in bytes. */
+            size: number;
+            /**
+             * @description What the asset is used for.
+             *
+             *     * `logo` - Logo
+             *     * `cover_image` - Cover image
+             *     * `watermark` - Watermark
+             *     * `font` - Font
+             *     * `image` - Stylesheet file
+             * @enum {string}
+             */
+            kind: "logo" | "cover_image" | "watermark" | "font" | "image";
+            /** @description Media type guessed from the file name. */
+            content_type: string;
+        };
+        /** @description An image or font to add to a custom report template. */
+        ReportTemplateAssetUploadRequest: {
+            /**
+             * @description logo, cover_image and watermark replace the current one; a font or stylesheet file (image, used by the stylesheet as url("<file name>")) replaces one with the same file name.
+             *
+             *     * `logo` - Logo
+             *     * `cover_image` - Cover image
+             *     * `watermark` - Watermark
+             *     * `font` - Font
+             *     * `image` - Stylesheet file
+             * @enum {string}
+             */
+            kind: "logo" | "cover_image" | "watermark" | "font" | "image";
+            /**
+             * Format: binary
+             * @description Image (png, jpg, gif, webp, svg) or font (otf, ttf, woff, woff2); a stylesheet file may be either.
+             */
+            file: string;
+        };
+        /** @description A new custom report template, optionally copied from another one. */
+        ReportTemplateCreateRequest: {
+            /** @description Name shown when choosing a template. */
+            name: string;
+            /** @description What the template is for. */
+            description?: string;
+            /** @description Name on the cover and in the footer. */
+            organization?: string;
+            /** @description Line under the organization name on the cover. */
+            tagline?: string;
+            /** @description Contact line at the bottom of the cover. */
+            contact?: string;
+            /** @description Text printed at the bottom of every page. */
+            disclaimer?: string;
+            /** @description Which uploaded font family to use; empty uses the first one. */
+            font_family?: string;
+            /** @description CSS added after the default report styles; overrides their CSS variables. */
+            stylesheet?: string;
+            /** @description ID of a template (of any source) whose values and assets the new one starts from. */
+            copy_from?: string;
+        };
+        /** @description A report template with all its branding values. */
+        ReportTemplateDetail: {
+            /** @description Template ID: 'cradle', a system pack name, or a UUID. */
+            id: string;
+            /** @description Name shown when choosing a template. */
+            name: string;
+            /** @description What the template is for. */
+            description: string;
+            /**
+             * @description Where the template is defined.
+             *
+             *     * `builtin` - Built-in
+             *     * `system` - System
+             *     * `custom` - Custom
+             * @enum {string}
+             */
+            source: "builtin" | "system" | "custom";
+            /** @description Name on the cover and in the footer. */
+            organization: string;
+            /** @description Line under the organization name on the cover. */
+            tagline: string;
+            /** @description Contact line at the bottom of the cover. */
+            contact: string;
+            /** @description Text printed at the bottom of every page. */
+            disclaimer: string;
+            /** @description Font family used; empty uses the first one. */
+            font_family: string;
+            /** @description CSS added after the default report styles; overrides their CSS variables. */
+            stylesheet: string;
+            /** @description Images and fonts. */
+            assets: components["schemas"]["ReportTemplateAsset"][];
+            /**
+             * Format: date-time
+             * @description When the template was created (custom only).
+             */
+            created_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was last changed (custom only).
+             */
+            updated_at: string | null;
+            /** @description Whether reports use this template unless they name another. */
+            is_default: boolean;
+            /** @description Whether the template can be changed in the app (custom only). */
+            editable: boolean;
+        };
+        /** @description A report template as offered when publishing. */
+        ReportTemplateSummary: {
+            /** @description Template ID: 'cradle', a system pack name, or a UUID. */
+            id: string;
+            /** @description Name shown when choosing a template. */
+            name: string;
+            /** @description What the template is for. */
+            description: string;
+            /**
+             * @description builtin: the default template; system: a read-only pack on the server; custom: managed in the app.
+             *
+             *     * `builtin` - Built-in
+             *     * `system` - System
+             *     * `custom` - Custom
+             * @enum {string}
+             */
+            source: "builtin" | "system" | "custom";
+            /** @description Whether reports use this template unless they name another. */
+            is_default: boolean;
+            /** @description Whether the template can be changed in the app (custom only). */
+            editable: boolean;
+        };
+        /** @description Report generation settings. */
+        ReportsSettingsSection: {
+            /** @description ID of the report template used when a report does not name one; empty uses the built-in template. */
+            default_template: string;
+        };
+        /** @description Report generation settings. */
+        ReportsSettingsSectionPatch: {
+            /** @description ID of the report template used when a report does not name one; empty uses the built-in template. */
+            default_template?: string | null;
+        };
+        /** @description Report generation settings. */
+        ReportsSettingsSectionPatchRequest: {
+            /** @description ID of the report template used when a report does not name one; empty uses the built-in template. */
+            default_template?: string | null;
         };
         /** @description Serializer for access request validation. */
         RequestAccessRequest: {
@@ -5226,6 +5466,7 @@ export interface components {
         SystemSettings: {
             files: components["schemas"]["FilesSettingsSection"];
             notes: components["schemas"]["NotesSettingsSection"];
+            reports: components["schemas"]["ReportsSettingsSection"];
             search: components["schemas"]["SearchSettingsSection"];
             users: components["schemas"]["UsersSettingsSection"];
         };
@@ -5233,6 +5474,7 @@ export interface components {
         SystemSettingsPatch: {
             files?: components["schemas"]["FilesSettingsSectionPatch"];
             notes?: components["schemas"]["NotesSettingsSectionPatch"];
+            reports?: components["schemas"]["ReportsSettingsSectionPatch"];
             search?: components["schemas"]["SearchSettingsSectionPatch"];
             users?: components["schemas"]["UsersSettingsSectionPatch"];
         };
@@ -5652,7 +5894,7 @@ export interface components {
          * @description Machine-readable error code
          * @enum {string}
          */
-        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_ENTRY_TYPE_DELETE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_NOT_FOUND" | "ENTRY_TYPES_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "ENTRY_TYPE_NOT_FOUND" | "ENTRY_TYPE_REQUIRED" | "ENTRY_TYPE_TEAM_RESTRICTED" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_ENTRY_TYPE_SETTINGS" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "RELATION_NOT_FOUND" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TARGET_TYPE_REQUIRED" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_TYPES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
+        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_ENTRY_TYPE_DELETE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_NOT_FOUND" | "ENTRY_TYPES_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "ENTRY_TYPE_NOT_FOUND" | "ENTRY_TYPE_REQUIRED" | "ENTRY_TYPE_TEAM_RESTRICTED" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_ENTRY_TYPE_SETTINGS" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TARGET_TYPE_REQUIRED" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_TYPES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
         ErrorResponse: {
             /**
              * @description URI reference identifying the problem type
@@ -5710,7 +5952,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_config: {
+    auth_config_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -5920,7 +6162,7 @@ export interface operations {
             };
         };
     };
-    auth_oauth_login: {
+    auth_oauth_login_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -6202,28 +6444,87 @@ export interface operations {
             };
         };
     };
-    entries_entries_create: {
+    digest_types_list: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ArtifactRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Entry"];
+                    "application/json": components["schemas"]["DigestSubclass"][];
                 };
             };
-            /** @description INVALID_ENTRY_TYPE; ENTRY_TYPE_MISMATCH; INVALID_ENTRY; VALIDATION_ERROR */
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_list: {
+        parameters: {
+            query?: {
+                /** @description Filter by creation date greater than or equal to (ISO datetime format) */
+                created_at_gte?: string;
+                /** @description Filter by creation date less than or equal to (ISO datetime format) */
+                created_at_lte?: string;
+                /** @description Order digests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status, digest_type. Default: -created_at */
+                order_by?: string;
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of digests to return per page. Max 200. */
+                page_size?: number;
+                /** @description Filter by status */
+                status?: components["schemas"]["DigestStatusEnum"];
+                /** @description Search query over the title. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                title?: string;
+                /** @description Filter by username (case-insensitive partial match) */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBaseDigestSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6250,24 +6551,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description DUPLICATE_ENTRY */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6279,24 +6562,34 @@ export interface operations {
             };
         };
     };
-    entries_entries_retrieve: {
+    digests_create: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description Entry ID. */
-                entry_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BaseDigestCreateRequest"];
+            };
+        };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Entry"];
+                    "application/json": components["schemas"]["BaseDigest"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -6317,8 +6610,993 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_NOT_FOUND */
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Digest ID. */
+                digest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseDigest"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Digest ID. */
+                digest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_notes_list: {
+        parameters: {
+            query?: {
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of results to return per page. Max 100. */
+                page_size?: number;
+                /** @description Search the note title or description (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Digest ID. */
+                digest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDigestNoteSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_relations_list: {
+        parameters: {
+            query?: {
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of results to return per page. Max 100. */
+                page_size?: number;
+                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Digest ID. */
+                digest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDigestRelationSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_uploads_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUploadInitiateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUploadResponse"];
+                };
+            };
+            /** @description INVALID_FILE_NAME; INVALID_FILE_SIZE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_UPLOADING; QUOTA_EXCEEDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_uploads_finalize_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Upload ID. */
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DigestUploadFinalizeCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseDigest"];
+                };
+            };
+            /** @description DIGEST_UPLOAD_INCOMPLETE; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_UPLOAD_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_UPLOAD_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichers_list: {
+        parameters: {
+            query?: {
+                /** @description Search enrichment types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentSubclass"][];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enricher class name. */
+                enricher_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentSettings"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNKNOWN_ENRICHMENT_OPTION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichers_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enricher class name. */
+                enricher_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedEnrichmentSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentSettings"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNKNOWN_ENRICHMENT_OPTION */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_list: {
+        parameters: {
+            query?: {
+                /** @description Filter by entries that have results for this entry */
+                entry_id?: string;
+                /** @description Order enrichment requests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status. Default: -created_at */
+                order_by?: string;
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of enrichment requests to return per page. Max 100. */
+                page_size?: number;
+                /** @description Search titles and usernames, with the same syntax as `title` */
+                search?: string;
+                /** @description Filter by status */
+                status?: components["schemas"]["EnrichmentStatusEnum"];
+                /** @description Search titles (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                title?: string;
+                /** @description Filter by user username (case-insensitive partial match) */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedEnrichmentRequestListSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrichmentRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentRequest"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enrichment request ID. */
+                enrichment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentRequestDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENRICHMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enrichment request ID. */
+                enrichment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENRICHMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_relations_list: {
+        parameters: {
+            query?: {
+                /** @description Filter by details, matched with a simple contains search (ignored if `search` is set) */
+                details?: string;
+                /** @description Only relations created by these enricher types (repeat to give several) */
+                enricher?: string[];
+                /** @description Filter by entry ID */
+                entry_id?: number;
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of relations to return per page. Max 100. */
+                page_size?: number;
+                /** @description Advanced entry filter (parse_query syntax; ignored if `search` is set) */
+                query?: string;
+                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. When set, `query` and `details` are ignored. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Enrichment request ID. */
+                enrichment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedEnrichmentRelationSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENRICHMENT_NOT_FOUND; ENRICHMENT_OPTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enrichments_restart_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enrichment request ID. */
+                enrichment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentRequestDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENRICHMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENRICHMENT_RUNNING */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7152,7 +8430,7 @@ export interface operations {
             };
         };
     };
-    entities_list_stream: {
+    entities_stream_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -7181,6 +8459,141 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entries_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description INVALID_ENTRY_TYPE; ENTRY_TYPE_MISMATCH; INVALID_ENTRY; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTRY_TYPE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DUPLICATE_ENTRY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entries_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry ID. */
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTRY_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7509,7 +8922,7 @@ export interface operations {
             };
         };
     };
-    entries_entry_classes_next_name_retrieve: {
+    entry_classes_next_name_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -7567,7 +8980,7 @@ export interface operations {
             };
         };
     };
-    entry_classes_list_stream: {
+    entry_classes_stream_list: {
         parameters: {
             query?: {
                 /** @description Filter by subtype or description (substring). */
@@ -7601,184 +9014,6 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    entries_relations_list: {
-        parameters: {
-            query: {
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of relations to return per page */
-                page_size?: number;
-                /** @description List of entry IDs to find relations between */
-                relates: number[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedRelationSerializerResponse"];
-                };
-            };
-            /** @description RELATED_ENTRIES_REQUIRED; INVALID_RELATED_ENTRIES; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    entries_relations_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Relation ID. */
-                relation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RelationDetail"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description RELATION_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    entries_relations_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Relation ID. */
-                relation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description RELATION_NOT_FOUND */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8343,7 +9578,7 @@ export interface operations {
             };
         };
     };
-    intelio_digest_types_list: {
+    knowledge_graph_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -8357,7 +9592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DigestSubclass"][];
+                    "application/json": components["schemas"]["SubGraph"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -8389,25 +9624,13 @@ export interface operations {
             };
         };
     };
-    intelio_digest_list: {
+    knowledge_graph_inaccessible_retrieve: {
         parameters: {
-            query?: {
-                /** @description Filter by creation date greater than or equal to (ISO datetime format) */
-                created_at_gte?: string;
-                /** @description Filter by creation date less than or equal to (ISO datetime format) */
-                created_at_lte?: string;
-                /** @description Order digests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status, digest_type. Default: -created_at */
-                order_by?: string;
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of digests to return per page. Max 200. */
-                page_size?: number;
-                /** @description Filter by status */
-                status?: components["schemas"]["DigestStatusEnum"];
-                /** @description Search query over the title. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
-                title?: string;
-                /** @description Filter by username (case-insensitive partial match) */
-                user?: string;
+            query: {
+                /** @description Search depth (0-5) */
+                depth?: number;
+                /** @description Source entry ID */
+                src: number;
             };
             header?: never;
             path?: never;
@@ -8420,10 +9643,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedBaseDigestSerializerResponse"];
+                    "application/json": components["schemas"]["GraphInaccessibleResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_REQUEST; DEPTH_OUT_OF_RANGE */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8450,115 +9673,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    intelio_digest_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["BaseDigestCreateRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaseDigest"];
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    intelio_digest_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Digest ID. */
-                digest_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaseDigest"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description DIGEST_NOT_FOUND */
+            /** @description ENTRY_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8578,19 +9693,259 @@ export interface operations {
             };
         };
     };
-    intelio_digests_destroy: {
+    knowledge_graph_neighbors_retrieve: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Digest ID. */
-                digest_id: string;
+            query: {
+                /** @description Search depth (0-5) */
+                depth?: number;
+                /** @description Filter by entry name (case-insensitive contains). Supports repeated params. */
+                name?: string[];
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page */
+                page_size?: number;
+                /** @description Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith) */
+                query?: string;
+                /** @description Free-text search across entry name, subtype and description (ignored when `query` is set). Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                search?: string;
+                /** @description Source entry ID */
+                src: number;
+                /** @description Filter by entry subtype(s). Supports repeated params: ?subtype=a&subtype=b */
+                subtype?: string[];
+                /** @description Use wildcard matching for query */
+                wildcard?: boolean;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LazyPaginatedEntryWithDepthSerializerResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST; INVALID_PAGE; INVALID_SEARCH_SYNTAX; DEPTH_OUT_OF_RANGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTRY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    knowledge_graph_paths_retrieve: {
+        parameters: {
+            query: {
+                /** @description Only use relations created at or before this time (ISO datetime format) */
+                created_at_lte?: string;
+                /** @description Destination entry IDs */
+                dsts: number[];
+                /** @description Only use edges whose newest relation was created at or after this time (ISO datetime format) */
+                last_seen_at_gte?: string;
+                /** @description Source entry ID */
+                src: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubGraph"];
+                };
+            };
+            /** @description BAD_REQUEST; INVALID_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTRY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    logs_list: {
+        parameters: {
+            query?: {
+                /** @description Content type model name (e.g. note, entry). */
+                content_type?: string;
+                /** @description Events on or after this datetime. */
+                created_at_gte?: string;
+                /** @description Events on or before this datetime. */
+                created_at_lte?: string;
+                /** @description ID of the content object. */
+                object_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Search object id, content type, event type and details. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
+                search?: string;
+                /**
+                 * @description Event type (create, edit, delete, fetch, login).
+                 *
+                 *     * `create` - Create
+                 *     * `delete` - Delete
+                 *     * `edit` - Edit
+                 *     * `fetch` - Fetch
+                 *     * `login` - Login
+                 */
+                type?: components["schemas"]["EventTypeEnum"];
+                /** @description Filter by username. */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedEventLogSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    lsp_trie_retrieve: {
+        parameters: {
+            query?: {
+                /** @description prefix text to filter completions (must be at least 3 characters if provided) */
+                prefix?: string;
+                /** @description Entry class subtype to filter by */
+                type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8598,72 +9953,7 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description DIGEST_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    intelio_digest_notes_list: {
-        parameters: {
-            query?: {
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of results to return per page. Max 100. */
-                page_size?: number;
-                /** @description Search the note title or description (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
-                search?: string;
-            };
-            header?: never;
-            path: {
-                /** @description Digest ID. */
-                digest_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedDigestNoteSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
+            /** @description BAD_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8690,15 +9980,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description DIGEST_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -8710,108 +9991,21 @@ export interface operations {
             };
         };
     };
-    intelio_digest_relations_list: {
-        parameters: {
-            query?: {
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of results to return per page. Max 100. */
-                page_size?: number;
-                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
-                search?: string;
-            };
-            header?: never;
-            path: {
-                /** @description Digest ID. */
-                digest_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedDigestRelationSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description DIGEST_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    intelio_digests_uploads_create: {
+    lsp_types_retrieve: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FileUploadInitiateRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FileUploadResponse"];
-                };
-            };
-            /** @description INVALID_FILE_NAME; INVALID_FILE_SIZE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["LspTypesResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -8825,15 +10019,6 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ALREADY_UPLOADING; QUOTA_EXCEEDED */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8852,37 +10037,32 @@ export interface operations {
             };
         };
     };
-    intelio_digests_uploads_finalize_create: {
+    management_actions_create: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Upload ID. */
-                upload_id: string;
+                /** @description Name of the action to execute */
+                action_name: "delete-hanging-artifacts" | "propagate-access-vectors" | "refresh-materialized-graph" | "reprocess-all-files";
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DigestUploadFinalizeCreateRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BaseDigest"];
+                    "application/json": components["schemas"]["ManagementActionResponse"];
                 };
             };
-            /** @description DIGEST_UPLOAD_INCOMPLETE; VALIDATION_ERROR */
-            400: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ManagementActionResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -8903,7 +10083,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description DIGEST_UPLOAD_NOT_FOUND */
+            /** @description NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8912,15 +10092,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description DIGEST_UPLOAD_EXPIRED */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -8932,33 +10103,22 @@ export interface operations {
             };
         };
     };
-    enrichment_subclasses_list: {
+    management_settings_retrieve: {
         parameters: {
-            query?: {
-                /** @description Search enrichment types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
-                search?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Nested settings dictionary with defaults applied. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnrichmentSubclass"][];
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["SystemSettings"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -8990,226 +10150,26 @@ export interface operations {
             };
         };
     };
-    enrichment_settings_retrieve: {
+    management_settings_partial_update: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description Enricher class name. */
-                enricher_type: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrichmentSettings"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNKNOWN_ENRICHMENT_OPTION */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_settings_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Enricher class name. */
-                enricher_type: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedEnrichmentSettingsRequest"];
+                "application/json": components["schemas"]["PatchedSystemSettingsPatchRequest"];
             };
         };
         responses: {
+            /** @description Successfully updated all settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnrichmentSettings"];
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNKNOWN_ENRICHMENT_OPTION */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_request_list: {
-        parameters: {
-            query?: {
-                /** @description Filter by entries that have results for this entry */
-                entry_id?: string;
-                /** @description Order enrichment requests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status. Default: -created_at */
-                order_by?: string;
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of enrichment requests to return per page. Max 100. */
-                page_size?: number;
-                /** @description Search titles and usernames, with the same syntax as `title` */
-                search?: string;
-                /** @description Filter by status */
-                status?: components["schemas"]["EnrichmentStatusEnum"];
-                /** @description Search titles (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
-                title?: string;
-                /** @description Filter by user username (case-insensitive partial match) */
-                user?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedEnrichmentRequestListSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_request_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnrichmentRequestRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrichmentRequest"];
+                    "application/json": components["schemas"]["SettingsUpdateResponse"];
                 };
             };
             /** @description VALIDATION_ERROR */
@@ -9250,331 +10210,7 @@ export interface operations {
             };
         };
     };
-    enrichment_detail_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Enrichment request ID. */
-                enrichment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrichmentRequestDetail"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_detail_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Enrichment request ID. */
-                enrichment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_request_enricher_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Enricher class name. */
-                enricher_type: string;
-                /** @description Enrichment request ID. */
-                enrichment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrichmentRequestEnricher"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_NOT_FOUND; ENRICHMENT_OPTION_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_relations_retrieve: {
-        parameters: {
-            query?: {
-                /** @description Filter by details, matched with a simple contains search (ignored if `search` is set) */
-                details?: string;
-                /** @description Filter by entry ID */
-                entry_id?: number;
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of relations to return per page. Max 100. */
-                page_size?: number;
-                /** @description Advanced entry filter (parse_query syntax; ignored if `search` is set) */
-                query?: string;
-                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. When set, `query` and `details` are ignored. */
-                search?: string;
-            };
-            header?: never;
-            path: {
-                /** @description Enricher class name. */
-                enricher_type: string;
-                /** @description Enrichment request ID. */
-                enrichment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedEnrichmentRelationSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX; VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_NOT_FOUND; ENRICHMENT_OPTION_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    enrichment_restart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Enrichment request ID. */
-                enrichment_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrichmentRequestDetail"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENRICHMENT_RUNNING */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    mappings_subclasses_list: {
+    mappings_list: {
         parameters: {
             query?: {
                 /** @description Search mapping types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
@@ -9697,7 +10333,7 @@ export interface operations {
             };
         };
     };
-    mappings_schema_create: {
+    mappings_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -10010,7 +10646,7 @@ export interface operations {
             };
         };
     };
-    mappings_keys_schema: {
+    mappings_keys_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -10060,638 +10696,6 @@ export interface operations {
             };
             /** @description UNKNOWN_MAPPING; INVALID_MAPPING_SELECTION */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    knowledge_graph_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubGraph"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    knowledge_graph_inaccessible_retrieve: {
-        parameters: {
-            query: {
-                /** @description Search depth (0-5) */
-                depth?: number;
-                /** @description Source entry ID */
-                src: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GraphInaccessibleResponse"];
-                };
-            };
-            /** @description INVALID_REQUEST; DEPTH_OUT_OF_RANGE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENTRY_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    knowledge_graph_neighbors_retrieve: {
-        parameters: {
-            query: {
-                /** @description Search depth (0-5) */
-                depth?: number;
-                /** @description Filter by entry name (case-insensitive contains). Supports repeated params. */
-                name?: string[];
-                /** @description Page number */
-                page?: number;
-                /** @description Number of results per page */
-                page_size?: number;
-                /** @description Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith) */
-                query?: string;
-                /** @description Free-text search across entry name, subtype and description (ignored when `query` is set). Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
-                search?: string;
-                /** @description Source entry ID */
-                src: number;
-                /** @description Filter by entry subtype(s). Supports repeated params: ?subtype=a&subtype=b */
-                subtype?: string[];
-                /** @description Use wildcard matching for query */
-                wildcard?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LazyPaginatedEntryWithDepthSerializerResponse"];
-                };
-            };
-            /** @description INVALID_REQUEST; INVALID_PAGE; INVALID_SEARCH_SYNTAX; DEPTH_OUT_OF_RANGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENTRY_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    knowledge_graph_paths_retrieve: {
-        parameters: {
-            query: {
-                /** @description Only use relations created at or before this time (ISO datetime format) */
-                created_at_lte?: string;
-                /** @description Destination entry IDs */
-                dsts: number[];
-                /** @description Only use edges whose newest relation was created at or after this time (ISO datetime format) */
-                last_seen_at_gte?: string;
-                /** @description Source entry ID */
-                src: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubGraph"];
-                };
-            };
-            /** @description BAD_REQUEST; INVALID_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description ENTRY_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    event_logs_list: {
-        parameters: {
-            query?: {
-                /** @description Content type model name (e.g. note, entry). */
-                content_type?: string;
-                /** @description Events on or after this datetime. */
-                created_at_gte?: string;
-                /** @description Events on or before this datetime. */
-                created_at_lte?: string;
-                /** @description ID of the content object. */
-                object_id?: string;
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-                /** @description Search object id, content type, event type and details. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
-                search?: string;
-                /**
-                 * @description Event type (create, edit, delete, fetch, login).
-                 *
-                 *     * `create` - Create
-                 *     * `delete` - Delete
-                 *     * `edit` - Edit
-                 *     * `fetch` - Fetch
-                 *     * `login` - Login
-                 */
-                type?: components["schemas"]["EventTypeEnum"];
-                /** @description Filter by username. */
-                user?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedEventLogSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    lsp_trie_retrieve: {
-        parameters: {
-            query?: {
-                /** @description prefix text to filter completions (must be at least 3 characters if provided) */
-                prefix?: string;
-                /** @description Entry class subtype to filter by */
-                type?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    lsp_types_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LspTypesResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    management_actions_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Name of the action to execute */
-                action_name: "delete-hanging-artifacts" | "propagate-access-vectors" | "refresh-materialized-graph" | "reprocess-all-files";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ManagementActionResponse"];
-                };
-            };
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ManagementActionResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    management_settings_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Nested settings dictionary with defaults applied. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemSettings"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    management_settings_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PatchedSystemSettingsPatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successfully updated all settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsUpdateResponse"];
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10926,7 +10930,7 @@ export interface operations {
             };
         };
     };
-    notes_delete: {
+    notes_destroy: {
         parameters: {
             query?: never;
             header?: never;
@@ -10984,7 +10988,7 @@ export interface operations {
             };
         };
     };
-    notes_update: {
+    notes_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -11337,7 +11341,7 @@ export interface operations {
             };
         };
     };
-    notes_relink: {
+    notes_relink_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -11377,6 +11381,220 @@ export interface operations {
             };
             /** @description NOTE_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_share_links_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteShareLink"][];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FLEETING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_share_links_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NoteShareLinkRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteShareLink"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FLEETING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_share_links_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+                /** @description Note ID. */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND; SHARE_LINK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FLEETING */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11488,7 +11706,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoteShareUpdate"];
                 };
             };
-            /** @description INVALID_REQUEST; VALIDATION_ERROR */
+            /** @description VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11544,16 +11762,9 @@ export interface operations {
             };
         };
     };
-    notes_shares_candidates_list: {
+    notes_shares_join_create: {
         parameters: {
-            query?: {
-                /** @description Page number */
-                page?: number;
-                /** @description Page size */
-                page_size?: number;
-                /** @description Search users by username */
-                search?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 /** @description Note ID. */
@@ -11561,17 +11772,21 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteShareJoinRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedNoteShareCandidateSerializerResponse"];
+                    "application/json": components["schemas"]["NoteShareUpdate"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11598,17 +11813,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOTE_NOT_FOUND */
+            /** @description SHARE_LINK_NOT_FOUND */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description NOTE_NOT_FLEETING */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12514,6 +12720,68 @@ export interface operations {
             };
         };
     };
+    relations_list: {
+        parameters: {
+            query: {
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Number of relations to return per page */
+                page_size?: number;
+                /** @description List of entry IDs to find relations between */
+                relates: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedRelationSerializerResponse"];
+                };
+            };
+            /** @description RELATED_ENTRIES_REQUIRED; INVALID_RELATED_ENTRIES; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reports_list: {
         parameters: {
             query?: {
@@ -12880,6 +13148,572 @@ export interface operations {
             };
         };
     };
+    reports_templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateSummary"][];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateDetail"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_READ_ONLY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReportTemplateWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateDetail"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_READ_ONLY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_assets_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReportTemplateAssetUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateAsset"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_READ_ONLY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_assets_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND; REPORT_TEMPLATE_ASSET_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_READ_ONLY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_default_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateSummary"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_templates_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sample report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     teams_list: {
         parameters: {
             query?: {
@@ -13137,7 +13971,7 @@ export interface operations {
             };
         };
     };
-    teams_update: {
+    teams_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -13291,7 +14125,7 @@ export interface operations {
             };
         };
     };
-    teams_member_candidates_list: {
+    teams_candidates_list: {
         parameters: {
             query?: {
                 /** @description Page number */
@@ -13579,7 +14413,7 @@ export interface operations {
             };
         };
     };
-    teams_members_update: {
+    teams_members_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -13915,7 +14749,7 @@ export interface operations {
             };
         };
     };
-    users_update: {
+    users_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -15032,7 +15866,7 @@ export interface operations {
             };
         };
     };
-    users_me_update: {
+    users_me_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -15920,6 +16754,10 @@ export const reportDetailTlpValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const reportListTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportList"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
 export const reportProcessingErrorNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportProcessingErrorNotification"]["type"]> = ["report_processing_error_notification"];
 export const reportRenderNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportRenderNotification"]["type"]> = ["report_render_notification"];
+export const reportTemplateAssetKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportTemplateAsset"]["kind"]> = ["logo", "cover_image", "watermark", "font", "image"];
+export const reportTemplateAssetUploadRequestKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportTemplateAssetUploadRequest"]["kind"]> = ["logo", "cover_image", "watermark", "font", "image"];
+export const reportTemplateDetailSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportTemplateDetail"]["source"]> = ["builtin", "system", "custom"];
+export const reportTemplateSummarySourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportTemplateSummary"]["source"]> = ["builtin", "system", "custom"];
 export const teamAccessAccess_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamAccess"]["access_type"]> = ["read", "read-write"];
 export const teamMembershipNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamMembershipNotification"]["type"]> = ["team_membership_notification"];
 export const accessTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessTypeEnum"]> = ["none", "read", "read-write"];
@@ -15936,4 +16774,4 @@ export const relationReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const reportStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportStatusEnum"]> = ["working", "done", "error"];
 export const teamRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamRoleEnum"]> = ["lead", "member"];
 export const userRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRoleEnum"]> = ["admin", "manager", "author"];
-export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_ENTRY_TYPE_DELETE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_NOT_FOUND", "ENTRY_TYPES_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "ENTRY_TYPE_NOT_FOUND", "ENTRY_TYPE_REQUIRED", "ENTRY_TYPE_TEAM_RESTRICTED", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_ENTRY_TYPE_SETTINGS", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "RELATION_NOT_FOUND", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TARGET_TYPE_REQUIRED", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_TYPES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];
+export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_ENTRY_TYPE_DELETE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_NOT_FOUND", "ENTRY_TYPES_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "ENTRY_TYPE_NOT_FOUND", "ENTRY_TYPE_REQUIRED", "ENTRY_TYPE_TEAM_RESTRICTED", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_ENTRY_TYPE_SETTINGS", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TARGET_TYPE_REQUIRED", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_TYPES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];

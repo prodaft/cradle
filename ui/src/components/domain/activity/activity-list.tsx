@@ -26,9 +26,7 @@ import {
     activitySearchParams,
 } from './activity-search-schema';
 
-type EventLogsListQuery = NonNullable<
-    operations['event_logs_list']['parameters']['query']
->;
+type EventLogsListQuery = NonNullable<operations['logs_list']['parameters']['query']>;
 
 interface ActivityListProps {
     noteId?: string;

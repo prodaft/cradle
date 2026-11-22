@@ -16,7 +16,6 @@ from ..serializers import (
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="reports_formats_retrieve",
         summary="Get report formats",
         description="Returns available upload and download strategies for publishing reports.",  # noqa: E501
         responses={

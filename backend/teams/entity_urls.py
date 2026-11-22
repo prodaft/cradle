@@ -1,4 +1,4 @@
-"""Per-entity team access and ownership routes, mounted under /entries/entities/<entity_id>/."""
+"""Per-entity team access and ownership routes, mounted under /entities/<entity_id>/."""
 
 from django.urls import path
 

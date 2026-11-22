@@ -82,7 +82,7 @@ export default function SearchDialog({
     const router = useRouter();
 
     const { data: entryClasses = [] } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         enabled: isOpen,
         staleTime: 5 * 60_000,
     });

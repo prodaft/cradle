@@ -104,7 +104,7 @@ export default function EnrichmentSettingsForm({
     const fetchClasses = useMutation({
         mutationFn: async (q: string) => {
             const results = await fetchNdjson({
-                path: '/entries/entry-classes/stream/',
+                path: '/entry-classes/stream/',
                 params: {
                     query: {
                         search: q || undefined,
@@ -124,7 +124,7 @@ export default function EnrichmentSettingsForm({
     const saveSettings = useMutation({
         mutationFn: async (formatted_data: PatchedEnrichmentSettingsRequest) => {
             const { error, response } = await fetchClient.PATCH(
-                '/intelio/enrichers/{enricher_type}/',
+                '/enrichers/{enricher_type}/',
                 {
                     params: { path: { enricher_type: enrichment_class } },
                     body: formatted_data,
@@ -167,7 +167,7 @@ export default function EnrichmentSettingsForm({
 
     const { data: enrichmentSettings, isLoading } = $api.useQuery(
         'get',
-        '/intelio/enrichers/{enricher_type}/',
+        '/enrichers/{enricher_type}/',
         {
             params: { path: { enricher_type: enrichment_class } },
         },

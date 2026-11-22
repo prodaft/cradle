@@ -1,7 +1,7 @@
 """Entry and relation models for the knowledge graph.
 
 Defines EntryClass (entry type definitions), Entry (entities and artifacts),
-Relation (links between entries), Edge (materialized graph edges), and Attachment.
+Relation (links between entries) and Edge (materialized graph edges).
 """
 
 import re
@@ -22,7 +22,6 @@ from django_lifecycle.conditions import WhenFieldHasChanged
 from django_lifecycle.mixins import LifecycleModelMixin
 
 from core.fields import BitStringField
-from file_transfer.storage import RelationStorage
 from logs.models import LoggableModelMixin
 
 from .enums import EntryType, EntryTypeFormat, RelationReason
@@ -51,8 +50,8 @@ def calculate_acvec(entities: Iterable["Entry"]) -> int:
     return acvec
 
 
-def attachment_upload_path(instance: "Attachment", filename: str) -> str:
-    """Generate upload path for attachments: {uuid}-{filename}."""
+def attachment_upload_path(instance, filename: str) -> str:
+    """Upload path of the removed relation attachments; kept because historical migrations reference it."""
     return f"{instance.id}-{filename}"
 
 
@@ -473,7 +472,7 @@ class Entry(LifecycleModel, LoggableModelMixin):
 
 
 class Relation(LifecycleModel):
-    """Generic link between two entries with reason, access control, and optional attachments."""
+    """Generic link between two entries with reason and access control."""
 
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4)
 
@@ -544,20 +543,3 @@ class Relation(LifecycleModel):
 
     def __str__(self):
         return f"Relation [{self.reason}]({self.e1}-{self.e2}) "
-
-
-class Attachment(LifecycleModel):
-    """File attached to a relation (e.g. enrichment evidence)."""
-
-    id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4)
-    relation: models.ForeignKey = models.ForeignKey(
-        Relation, on_delete=models.CASCADE, related_name="attachments", help_text="Relation this attachment belongs to"
-    )
-    name: models.CharField = models.CharField(max_length=255, help_text="Original filename for download")
-    file: models.FileField = models.FileField(
-        upload_to=attachment_upload_path,
-        storage=RelationStorage,
-        help_text="Stored file path",
-    )
-    type: models.CharField = models.CharField(max_length=255, help_text="MIME type or file category")
-    context: models.JSONField = models.JSONField(default=dict, help_text="Extra metadata (e.g. enrichment source)")

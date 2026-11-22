@@ -1,6 +1,6 @@
 import PageHeader from '@/components/base/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { StatusIcon, type StatusType } from '@/components/base/status-icon/status-icon';
+import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
 import {
     ActionBar,
     ActionBarClose,
@@ -31,8 +31,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { dataTableFeatures, type DataTableColumnDef } from '@/lib/data-table';
 import {
     sortFromUrl,
@@ -40,6 +40,7 @@ import {
     sortToUrl,
     type SearchState,
 } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import {
@@ -52,8 +53,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable, type RowSelectionState } from '@tanstack/react-table';
-import { format } from 'date-fns';
+import { useTable } from '@tanstack/react-table';
 import startCase from 'lodash/startCase';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -65,44 +65,6 @@ type ReportRow = components['schemas']['ReportList'];
 type ListQuery = NonNullable<operations['reports_list']['parameters']['query']>;
 
 const DEFAULT_ORDER_BY = '-created_at';
-
-const renderStatusIcon = (status?: StatusType, errorMessage?: string) => {
-    if (!status) return null;
-
-    const tooltipContent = errorMessage || startCase(status);
-    const tooltipColorClass =
-        status === 'error'
-            ? '[--tooltip-bg:var(--destructive)] [--tooltip-fg:var(--destructive-foreground)] whitespace-pre-line'
-            : status === 'warning'
-              ? '[--tooltip-bg:var(--chart-4)] [--tooltip-fg:var(--foreground)] whitespace-pre-line'
-              : '';
-
-    if ((status === 'error' || status === 'warning') && errorMessage) {
-        return (
-            <Tooltip>
-                <TooltipTrigger
-                    render={<span className='inline-flex items-center flex-shrink-0' />}
-                >
-                    <StatusIcon status={status} />
-                </TooltipTrigger>
-                <TooltipContent side='right' className={tooltipColorClass}>
-                    {tooltipContent}
-                </TooltipContent>
-            </Tooltip>
-        );
-    }
-
-    return (
-        <Tooltip>
-            <TooltipTrigger
-                render={<span className='inline-flex items-center flex-shrink-0' />}
-            >
-                <StatusIcon status={status} />
-            </TooltipTrigger>
-            <TooltipContent side='right'>{tooltipContent}</TooltipContent>
-        </Tooltip>
-    );
-};
 
 /**
  * `/reports` route: reports index with URL-backed filters (combined shell + table).
@@ -121,7 +83,12 @@ export default function ReportsList() {
 
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        page,
+        pageSize,
+        appliedSearch,
+        statusFilter,
+    ]);
     const queryClient = useQueryClient();
 
     const searchState = useMemo<SearchState>(() => {
@@ -356,7 +323,7 @@ export default function ReportsList() {
                 toast.error(getDisplayMessage(parsed));
             }
         },
-        [retryReport],
+        [retryReport, setRowSelection],
     );
 
     const download = useCallback(
@@ -427,10 +394,11 @@ export default function ReportsList() {
                     return (
                         <div className='flex items-center gap-2 min-w-0'>
                             <span className='inline-flex items-center flex-shrink-0'>
-                                {renderStatusIcon(
-                                    item.status,
-                                    item.error_message || undefined,
-                                )}
+                                <StatusIconTooltip
+                                    status={item.status}
+                                    detail={item.error_message}
+                                    side='right'
+                                />
                             </span>
                             <span className='truncate'>
                                 {truncateText(item.title, 50)}
@@ -481,11 +449,7 @@ export default function ReportsList() {
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>
-                            {item.created_at
-                                ? format(new Date(item.created_at), 'dd/MM/yyyy, HH:mm')
-                                : 'N/A'}
-                        </div>
+                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
                     );
                 },
             },

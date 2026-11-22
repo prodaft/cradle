@@ -26,8 +26,86 @@ text; in anonymized reports they show the same fake values as the note bodies,
 and the download file name says `[redacted]` in their place. An image that sits alone in a paragraph becomes a
 numbered figure, captioned with its alt text.
 
-Branding comes from the `REPORT_BRANDING` setting, which the Docker settings read
-from environment variables:
+## Report templates
+A report template is the branding of HTML and PDF reports: cover and footer
+texts, images, fonts and a stylesheet. The layout is always
+`templates/report/report.html`; typography, layout, colors and the watermark's
+look are CSS variables of it, which the stylesheet overrides (see
+[Styling with CSS variables](#styling-with-css-variables)). Each HTML or PDF report stores the ID of its
+template in `PublishedReport.template`; a publish request names one with
+`template`, or gets the default template. Templates come from three sources:
+
+| Source | ID | Where it is defined | Editable in the app |
+|---|---|---|---|
+| `builtin` | `cradle` | The `REPORT_BRANDING` setting (below). | No |
+| `system` | Its directory name | A pack directory under `REPORT_TEMPLATES_DIRS`. | No |
+| `custom` | A UUID | The database, managed by admins under **Manage > Report Templates**. | Yes |
+
+Admins can duplicate any template into an editable custom one, make any
+template the default (stored as the `reports.default_template` setting), and
+preview a sample report rendered with it. Custom templates store their images
+and fonts in the database; uploads are limited to 5 MB per file. Every file is
+embedded into each report, so keep them small. Rendering a report whose
+template was deleted, or whose system pack was removed, uses the default
+template instead. `publish/report_templates.py` resolves templates; the API is
+under `/reports/templates/`.
+
+### System template packs
+System packs keep templates out of the database and the repository, for example
+proprietary branding kept in a private repository and mounted into the
+deployment. Set `REPORT_TEMPLATES_DIRS` to a comma-separated list of
+directories. Each sub-directory holding a `manifest.json` is one template, and
+its name (lowercase letters, digits, `-` and `_`) is the template ID:
+
+```
+/srv/report-templates/
+  acme-intel/
+    manifest.json
+    style.css
+    logo.svg
+    fonts/Brand-Regular.otf
+```
+
+```json
+{
+  "contract_version": 1,
+  "name": "ACME Intel",
+  "description": "Client deliverables",
+  "organization": "ACME",
+  "logo": "logo.svg",
+  "stylesheet": "style.css",
+  "font_dir": "fonts",
+  "font_family": "Brand"
+}
+```
+
+A manifest takes the same keys as `REPORT_BRANDING` (without the
+`REPORT_BRANDING_` prefix, in lowercase), with paths relative to the pack
+directory; paths outside it are ignored. Mount the directories on both the
+backend and the Celery worker, which renders reports. Packs whose
+`contract_version` differs from the one the backend supports (currently `1`; a
+manifest without one counts as `1`) are skipped with a warning, so a pack never
+renders against values it was not written for.
+
+### Files in stylesheets
+A template's stylesheet can use images or fonts with relative `url()`s, for
+example a second logo in the page footer. They are embedded into the report as
+`data:` URIs, so they work in HTML and PDF reports alike. In a system pack or
+the built-in template, the path is relative to the stylesheet and must stay
+inside the pack (or the stylesheet's directory). In a custom template, upload the
+file as a stylesheet file and reference it by its file name, for example
+`url("partner.png")`. Duplicating a template copies these files with it, renamed
+to their file names, and rewrites the stylesheet to match.
+
+Reports load nothing from outside themselves. HTML reports carry a
+Content-Security-Policy that allows only embedded (`data:`) images and fonts, so
+a reader's browser fetches nothing when opening one: no remote `url()` or
+`@import` in a stylesheet, and no remote image in a note. The PDF renderer
+likewise loads only `data:` URIs, so both formats look the same.
+
+### The built-in template
+The built-in template's branding comes from the `REPORT_BRANDING` setting,
+which the Docker settings read from environment variables:
 
 | Variable | Purpose |
 |---|---|
@@ -38,33 +116,71 @@ from environment variables:
 | `REPORT_BRANDING_COVER_IMAGE` | Path to the cover's hero image. Without it the cover uses a gradient in the accent color. |
 | `REPORT_BRANDING_WATERMARK` | Path to an image drawn faintly in the middle of every page. |
 | `REPORT_BRANDING_DISCLAIMER` | Text printed at the bottom of every page. |
-| `REPORT_BRANDING_STYLESHEET` | Path to a CSS file loaded after the default styles. |
-| `REPORT_BRANDING_PAGE_MARGIN` | Left and right page margin. Defaults to `25mm`. |
-| `REPORT_BRANDING_FONT_SIZE` | Body text size. Defaults to `11pt`. |
-| `REPORT_BRANDING_HEADER_FONT_SIZE` | Size of the page header (TLP label and title). Defaults to `11pt`. |
-| `REPORT_BRANDING_PAGE_NUMBER_COLOR` | Hex color of the page number in the footer. Defaults to the accent color. |
-| `REPORT_BRANDING_TOC_COLOR` | Hex color of the contents page (title, entries and page numbers). Defaults to the accent color. |
-| `REPORT_BRANDING_PARAGRAPH_INDENT` | Indent of the first paragraph under each heading. Defaults to `6mm`; `0` turns it off. |
+| `REPORT_BRANDING_STYLESHEET` | Path to a CSS file loaded after the default styles; set the `--report-*` variables here. |
 | `REPORT_BRANDING_FONT_DIR` | Directory of font files named `<Family>-<Style>.otf` (or `.ttf`, `.woff`, `.woff2`), for example `Brand-SemiBoldItalic.otf`. The fonts are embedded in both HTML and PDF reports. |
 | `REPORT_BRANDING_FONT_FAMILY` | Which family in the font directory to use. Defaults to the first one found. |
-| `REPORT_BRANDING_FONT_WEIGHT` | Weight of body text. Defaults to `400`. |
-| `REPORT_BRANDING_BOLD_WEIGHT` | Weight of bold text, headings and labels. Defaults to `700`. |
 
 Asset paths must be readable by the backend container. Images and fonts are
 embedded in the report, so neither format depends on server paths. The PDF
-renderer loads no other local files except those in the stylesheet's directory,
-so notes cannot pull in remote URLs or other local files. Lengths must be a
-number with a lowercase `mm`, `cm`, `in`, `pt`, `px`, `em` or `rem` unit (or `0`),
-weights a multiple of 100 from 100 to 900, and colors a hex value such as
-`#3d536e`; other values are ignored with a warning and the default is used.
+renderer loads only `data:` URIs, so notes cannot pull in remote URLs or local
+files. Embedded fonts can be extracted from HTML reports, so check that a font's
+license allows embedding before using it. Load fonts through
+`REPORT_BRANDING_FONT_DIR` (or a template's font uploads) rather than the
+stylesheet, so the report gets the right `@font-face` weights and styles.
 
-If your font's regular and bold styles use other weights, set
-`REPORT_BRANDING_FONT_WEIGHT` and `REPORT_BRANDING_BOLD_WEIGHT` to match (for
-example `300` and `600` for a Light/SemiBold pair). Use the stylesheet to
-override the `--report-*` CSS variables, for example `--report-accent` for
-heading and table colors. Load fonts through `REPORT_BRANDING_FONT_DIR` rather
-than the stylesheet: fonts a stylesheet loads with `url()` work in PDF reports
-only, because the HTML report carries the stylesheet inline.
+### Styling with CSS variables
+`report.html` declares its typography, layout and colors as CSS variables on
+`:root`. A template's stylesheet comes after the default styles, so it overrides
+any of them:
+
+```css
+:root {
+  --report-accent: #7a1f1f;
+  --report-page-margin: 20mm;
+  --report-watermark-angle: -45deg;
+}
+```
+
+A new custom template without a stylesheet of its own (given, or copied from
+the template it duplicates) starts with every variable listed, commented out
+(`STYLESHEET_STARTER` in `publish/report_templates.py`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `--report-accent` | `#3d536e` | Headings, links, table headers, cover gradient. |
+| `--report-accent-dark` | `#1b2a3a` | Cover organization name, tagline, gradient end and diagonal cut. |
+| `--report-text` | `#1f2328` | Body text. |
+| `--report-muted` | `#6b7280` | Cover date and empty-table text. |
+| `--report-rule` | `#000000` | Header and footer rules. |
+| `--report-tint` | `#f3f5f8` | Quote background and striped table rows. |
+| `--report-band` | `#dde3ea` | Title band on the cover. |
+| `--report-callout` | `#f0903c` | Quote border. |
+| `--report-code-bg` | `#ebebeb` | Code background. |
+| `--report-page-number` | `var(--report-accent)` | Page number in the footer. |
+| `--report-toc` | `var(--report-accent)` | Contents page (title, entries and page numbers). |
+| `--report-font` | The uploaded font, then Roboto, Liberation Sans, DejaVu Sans | Body font stack. |
+| `--report-mono` | Liberation Mono, DejaVu Sans Mono | Code font stack. |
+| `--report-font-size` | `11pt` | Body text size. |
+| `--report-header-size` | `11pt` | Page header (TLP label and title). |
+| `--report-weight` | `400` | Body text weight. |
+| `--report-weight-bold` | `700` | Bold text, headings and labels. |
+| `--report-indent` | `6mm` | First paragraph under each heading; `0` turns it off. |
+| `--report-page-margin` | `25mm` | Left and right page margin. |
+| `--report-watermark-width` | `120mm` | Watermark size: the image is fitted into a square of this width, so a tall one gets it as its height. |
+| `--report-watermark-angle` | `0deg` | Watermark rotation, for example `-45deg` for a diagonal. |
+| `--report-watermark-opacity` | `0.06` | Watermark opacity from `0` to `1`. |
+
+If your font's regular and bold styles use other weights, set `--report-weight`
+and `--report-weight-bold` to match (for example `300` and `600` for a
+Light/SemiBold pair). An invalid value is not replaced by the default above: the
+property falls back to the CSS initial value (for example 12pt text), so check
+the template preview after changing one.
+
+In PDF reports the watermark is centred on every page, cover included. The
+content of an HTML report is one long sheet without page breaks, so it shows one
+watermark centred on the cover and one centred on that sheet; it scrolls with
+them instead of floating over them. The admin preview of a template is a PDF, so
+it shows the real pages.
 
 ## Status lifecycle
 Report generation moves through `Working`, `Done`, and `Error` states. `Working`

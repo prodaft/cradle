@@ -60,7 +60,7 @@ export default function EntryTypeSettingsPage() {
         isError,
     } = $api.useQuery(
         'get',
-        '/entries/entry-classes/{class_subtype}/',
+        '/entry-classes/{class_subtype}/',
         { params: { path: { class_subtype: subtype } } },
         {
             enabled: !!subtype,

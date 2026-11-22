@@ -1,4 +1,4 @@
-"""URL routing for intelio API: digests, enrichment, and mappings."""
+"""URL routing for intelio, mounted at the API root: mappings, enrichers, digests and enrichments."""
 
 from django.urls import path
 
@@ -15,7 +15,6 @@ from .views.enrichment import (
     EnrichmentAPIView,
     EnrichmentDetailAPIView,
     EnrichmentRelationsAPIView,
-    EnrichmentRequestEnricherAPIView,
     EnrichmentRestartAPIView,
     EnrichmentSettingsAPIView,
     EnrichmentSubclassesAPIView,
@@ -48,17 +47,12 @@ urlpatterns = [
     path("digests/<uuid:digest_id>/", DigestDetailAPIView.as_view(), name="digest_detail"),
     path("digests/<uuid:digest_id>/relations/", DigestRelationsAPIView.as_view(), name="digest_relations"),
     path("digests/<uuid:digest_id>/notes/", DigestNotesAPIView.as_view(), name="digest_notes"),
-    # Enrichments: requests to run enrichers on an artifact, and each enricher's results.
+    # Enrichments: requests to run enrichers on an artifact, and the relations they created.
     path("enrichments/", EnrichmentAPIView.as_view(), name="enrichment_requests"),
     path("enrichments/<uuid:enrichment_id>/", EnrichmentDetailAPIView.as_view(), name="enrichment_detail"),
     path("enrichments/<uuid:enrichment_id>/restart/", EnrichmentRestartAPIView.as_view(), name="enrichment_restart"),
     path(
-        "enrichments/<uuid:enrichment_id>/enrichers/<str:enricher_type>/",
-        EnrichmentRequestEnricherAPIView.as_view(),
-        name="enrichment_enricher",
-    ),
-    path(
-        "enrichments/<uuid:enrichment_id>/enrichers/<str:enricher_type>/relations/",
+        "enrichments/<uuid:enrichment_id>/relations/",
         EnrichmentRelationsAPIView.as_view(),
         name="enrichment_relations",
     ),

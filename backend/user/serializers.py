@@ -189,11 +189,9 @@ class UserRetrieveSerializer(serializers.ModelSerializer):
 
     def get_oauth_connections(self, obj) -> dict:
         """Return dict of provider -> connected for each configured OAuth provider."""
-        from .models import ExternalIdentity
-
         available = [method["id"] for method in settings.OAUTH_METHODS]
 
-        connected = set(ExternalIdentity.objects.filter(user=obj).values_list("provider", flat=True))
+        connected = {identity.provider for identity in obj.external_identities.all()}
 
         connections: dict[str, bool] = {}
         for provider in available:

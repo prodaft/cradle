@@ -260,7 +260,7 @@ class DigestSubclassesAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="intelio_digest_list",
+        operation_id="digests_list",
         summary="List digests",
         description="Create and retrieve digests for the current user.",
         parameters=[
@@ -331,7 +331,6 @@ class DigestSubclassesAPIView(APIView):
         },
     ),
     post=extend_schema(
-        operation_id="intelio_digest_create",
         summary="Create digest",
         description="Create a new digest for the current user with file upload.",
         request=BaseDigestCreateSerializer,
@@ -404,7 +403,6 @@ class DigestAPIView(GenericAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="intelio_digest_retrieve",
         summary="Retrieve digest",
         description="Retrieve a specific digest by ID. Admins can access any digest; users can only access their own.",
         responses={
@@ -449,7 +447,7 @@ class DigestDetailAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="intelio_digest_relations_list",
+        operation_id="digests_relations_list",
         summary="List digest relations",
         description="Relations created by a digest that the current user can access, oldest first.",
         parameters=[
@@ -493,7 +491,7 @@ class DigestRelationsAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="intelio_digest_notes_list",
+        operation_id="digests_notes_list",
         summary="List digest notes",
         description="Notes imported by a digest that the current user can access, newest first.",
         parameters=[

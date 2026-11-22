@@ -1,5 +1,6 @@
 """Event log API views."""
 
+from django.contrib.contenttypes.prefetch import GenericPrefetch
 from django.db.models import Exists, OuterRef
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -9,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from core.exceptions import CoreErrorCodes
 from core.openapi import get_common_error_responses, get_error_responses
 from core.pagination import TotalPagesPagination
+from entries.models import Entry
 from user.authentication import CookieJWTAuthentication
 from user.permissions import HasAdminRole
 
@@ -19,7 +21,6 @@ from .serializers import EVENT_LOG_PAGE_RESPONSE, EventLogSerializer
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="event_logs_list",
         summary="List event logs",
         description=(
             "Returns a paginated and filtered list of event logs. Only available to admin users. "
@@ -48,7 +49,13 @@ class EventLogListView(ListAPIView):
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def get_queryset(self):
-        qs = EventLog.objects.select_related("user", "content_type", "src_log").all()
+        entries = Entry._base_manager.select_related("entry_class")
+        qs = EventLog.objects.select_related(
+            "user", "content_type", "src_log", "src_log__user", "src_log__content_type"
+        ).prefetch_related(
+            GenericPrefetch("content_object", [entries]),
+            GenericPrefetch("src_log__content_object", [entries]),
+        )
         if getattr(self, "swagger_fake_view", False):
             return qs
         has_propagated_copy = EventLog.objects.filter(src_log_id=OuterRef("pk"))

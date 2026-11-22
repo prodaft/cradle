@@ -58,7 +58,6 @@ class SettingsView(APIView):
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     @extend_schema(
-        operation_id="management_settings_retrieve",
         summary="Get all settings with defaults",
         description="Returns all known settings in a nested JSON format, including defaults for any missing values.",
         responses={
@@ -91,7 +90,6 @@ class SettingsView(APIView):
         return Response(result, status=status.HTTP_200_OK)
 
     @extend_schema(
-        operation_id="management_settings_update",
         summary="Update one or more settings",
         description=(
             "Accepts a nested JSON object to create or update multiple settings at once. "

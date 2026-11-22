@@ -102,7 +102,7 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
     });
 
     const { data: entryClasses } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         refetchOnWindowFocus: false,
         meta: { showErrorToast: false, suppressNotification: true },
     });
@@ -132,7 +132,7 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
     const createEntryClass = useMutation({
         mutationFn: async (payload: EntryClassRequest) => {
             const { data, error, response } = await fetchClient.POST(
-                '/entries/entry-classes/',
+                '/entry-classes/',
                 { body: payload },
             );
             if (error) throw { response, error };

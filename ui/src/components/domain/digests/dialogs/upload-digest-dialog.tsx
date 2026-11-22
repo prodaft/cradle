@@ -57,7 +57,6 @@ interface DataTypeOption extends SelectOption<string> {
 interface UploadDigestDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    dataTypeOptions?: DataTypeOption[]; // Optional - modal fetches types internally
     onUpload?: () => void;
 }
 
@@ -93,31 +92,23 @@ export default function UploadDigestDialog({
     open,
     onOpenChange,
     onUpload,
-    dataTypeOptions: propDataTypeOptions,
 }: UploadDigestDialogProps): React.JSX.Element {
-    const { data: digestTypes } = $api.useQuery(
-        'get',
-        '/intelio/digest-types/',
-        undefined,
-        {
-            meta: {
-                showErrorToast: true,
-            },
-            enabled: open && (!propDataTypeOptions || propDataTypeOptions.length === 0),
+    const { data: digestTypes } = $api.useQuery('get', '/digest-types/', undefined, {
+        meta: {
+            showErrorToast: true,
         },
-    );
+        enabled: open,
+    });
 
-    const dataTypeOptions = React.useMemo(() => {
-        if (propDataTypeOptions && propDataTypeOptions.length > 0) {
-            return propDataTypeOptions;
-        }
-        if (!digestTypes) return [];
-        return digestTypes.map((type) => ({
-            value: type.class_name,
-            label: type.name,
-            inferEntities: type.infer_entities,
-        }));
-    }, [propDataTypeOptions, digestTypes]);
+    const dataTypeOptions = React.useMemo<DataTypeOption[]>(
+        () =>
+            (digestTypes ?? []).map((type) => ({
+                value: type.class_name,
+                label: type.name,
+                inferEntities: type.infer_entities,
+            })),
+        [digestTypes],
+    );
 
     const form = useForm<FormValues>({
         resolver: zodResolver(UploadSchema) as any,
@@ -140,7 +131,7 @@ export default function UploadDigestDialog({
                 data: init,
                 error: initError,
                 response: initResponse,
-            } = await fetchClient.POST('/intelio/digests/uploads/', {
+            } = await fetchClient.POST('/digests/uploads/', {
                 body: {
                     file_name: file.name,
                     file_size: file.size,
@@ -154,7 +145,7 @@ export default function UploadDigestDialog({
             const uploadId = init.upload_id;
 
             const { data, error, response } = await fetchClient.POST(
-                '/intelio/digests/uploads/{upload_id}/finalize/',
+                '/digests/uploads/{upload_id}/finalize/',
                 {
                     params: { path: { upload_id: uploadId } },
                     body: {

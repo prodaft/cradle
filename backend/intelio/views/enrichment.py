@@ -42,7 +42,6 @@ from ..models.base import BaseEnricher, EnricherSettings, EnrichmentRequest
 from ..serializers import (
     EnrichmentRelationSerializer,
     EnrichmentRequestDetailSerializer,
-    EnrichmentRequestEnricherSerializer,
     EnrichmentRequestListSerializer,
     EnrichmentRequestSerializer,
     EnrichmentSettingsSerializer,
@@ -73,16 +72,14 @@ class EnrichmentRequestObjectMixin:
             )
             raise PermissionDeniedException(detail=detail)
 
-    def _verify_enricher_type(self, enrichment_request, enricher_type: str):
-        """Raise EnrichmentOptionNotFoundException if enricher_type is not in this request."""
-        enricher_types = [s.enricher_type for s in enrichment_request.enrichers_settings.all()]
-        if enricher_type not in enricher_types:
+    def _verify_enricher_types(self, enrichment_request, enricher_types: set[str]):
+        """Raise EnrichmentOptionNotFoundException if any of enricher_types is not in this request."""
+        if enricher_types - {s.enricher_type for s in enrichment_request.enrichers_settings.all()}:
             raise EnrichmentOptionNotFoundException(detail="That option is not part of this enrichment.")
 
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="enrichment_subclasses_list",
         summary="Get enrichment subclasses",
         description="Returns a list of all subclasses of BaseEnricher with their names.",
         parameters=[
@@ -135,7 +132,6 @@ class EnrichmentSubclassesAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="enrichment_settings_retrieve",
         summary="Get enrichment settings",
         description="Get enrichment settings for a specific enricher type.",
         responses={
@@ -145,7 +141,6 @@ class EnrichmentSubclassesAPIView(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="enrichment_settings_update",
         summary="Update enrichment settings",
         description="Create or update enrichment settings for a specific enricher type.",
         request=EnrichmentSettingsSerializer,
@@ -187,7 +182,7 @@ class EnrichmentSettingsAPIView(GenericAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="enrichment_request_list",
+        operation_id="enrichments_list",
         summary="List enrichment requests",
         description="Returns a paginated list of enrichment requests for the current user. Can filter by user and title. Results are ordered by created_at descending.",
         parameters=[
@@ -264,7 +259,6 @@ class EnrichmentSettingsAPIView(GenericAPIView):
         },
     ),
     post=extend_schema(
-        operation_id="enrichment_request_create",
         summary="Create enrichment request",
         description=(
             "Create a new enrichment request. Required: enricher_names, title, and exactly one artifact "
@@ -365,7 +359,6 @@ class EnrichmentAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="enrichment_detail_retrieve",
         summary="Retrieve enrichment request details",
         description="Retrieve detailed information about a specific enrichment request including enricher types, entries requested, warnings, and errors.",
         responses={
@@ -378,7 +371,6 @@ class EnrichmentAPIView(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="enrichment_detail_delete",
         summary="Delete enrichment request",
         description="Delete a specific enrichment request. Only the owner or admin can delete an enrichment request.",
         responses={
@@ -430,7 +422,6 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="enrichment_restart",
         summary="Restart enrichment request",
         description="Restart a specific enrichment request by resetting its status and rerunning the enrichment process. Only the owner or admin can restart an enrichment request. A request that is still running cannot be restarted until it ends, or until it has run long enough to be considered stuck.",
         responses={
@@ -488,51 +479,22 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="enrichment_request_enricher_retrieve",
-        summary="Retrieve enrichment request enricher information",
-        description="Retrieve detailed information about a specific enrichment request enricher.",
-        responses={
-            200: EnrichmentRequestEnricherSerializer,
-            **get_error_responses(
-                IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
-                IntelIOErrorCodes.ENRICHMENT_OPTION_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
-            ),
-            **get_common_error_responses(),
-        },
-    ),
-)
-class EnrichmentRequestEnricherAPIView(EnrichmentRequestObjectMixin, APIView):
-    """API view for retrieving enrichment request enricher information.
-
-    GET: Retrieve enrichment request enricher information.
-    """
-
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-    serializer_class = EnrichmentRequestEnricherSerializer
-    enrichment_prefetch = ("enrichers_settings",)
-
-    def get(self, request: Request, enrichment_id: uuid.UUID, enricher_type: str) -> Response:
-        """Retrieve enrichment request enricher information."""
-        enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
-
-        if enrichment_request is None:
-            raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
-
-        self._check_owner_or_admin(enrichment_request, request.user, "view")
-        self._verify_enricher_type(enrichment_request, enricher_type)
-
-        serializer = EnrichmentRequestEnricherSerializer.for_enrichment(enrichment_request, enricher_type)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-@extend_schema_view(
-    get=extend_schema(
-        operation_id="enrichment_relations_retrieve",
+        operation_id="enrichments_relations_list",
         summary="Retrieve relations created by enrichment",
-        description="Retrieve the relations created by a specific enrichment request, filtered by enricher type.",
+        description=(
+            "Retrieve the relations created by an enrichment request, from all of its enrichers "
+            "or only the ones given in `enricher`."
+        ),
         parameters=[
+            OpenApiParameter(
+                name="enricher",
+                type=str,
+                many=True,
+                explode=True,
+                location=OpenApiParameter.QUERY,
+                description="Only relations created by these enricher types (repeat to give several)",
+                required=False,
+            ),
             OpenApiParameter(
                 name="page_size",
                 type=int,
@@ -596,9 +558,9 @@ class EnrichmentRequestEnricherAPIView(EnrichmentRequestObjectMixin, APIView):
     ),
 )
 class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
-    """API view for relations created by an enrichment request, filtered by enricher type.
+    """API view for relations created by an enrichment request.
 
-    GET: Retrieve relations for a specific enricher type.
+    GET: Retrieve relations from all enrichers of the request, optionally limited to some of them.
     """
 
     authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
@@ -606,17 +568,20 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
     pagination_class = TotalPagesPagination
     enrichment_prefetch = ("enrichers_settings",)
 
-    def get(self, request: Request, enrichment_id: uuid.UUID, enricher_type: str) -> Response:
-        """Retrieve relations created by an enrichment request filtered by enricher type."""
+    def get(self, request: Request, enrichment_id: uuid.UUID) -> Response:
+        """Retrieve relations created by an enrichment request, optionally filtered by enricher type."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
 
         if enrichment_request is None:
             raise EnrichmentNotFoundException(detail="That enrichment could not be found.")
 
         self._check_owner_or_admin(enrichment_request, request.user, "view")
-        self._verify_enricher_type(enrichment_request, enricher_type)
 
-        relations = enrichment_request.relations.filter(reason_context=enricher_type)
+        relations = enrichment_request.relations.all()
+        enricher_types = set(request.query_params.getlist("enricher"))
+        if enricher_types:
+            self._verify_enricher_types(enrichment_request, enricher_types)
+            relations = relations.filter(reason_context__in=enricher_types)
 
         entry_id = validate_optional_int_param(request.query_params.get("entry_id"), param_name="entry_id")
         if entry_id is not None:

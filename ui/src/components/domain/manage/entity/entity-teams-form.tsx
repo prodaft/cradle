@@ -49,7 +49,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         isPending: grantsPending,
         isError: grantsError,
         refetch: refetchGrants,
-    } = $api.useQuery('get', '/entries/entities/{entity_id}/access/teams/', {
+    } = $api.useQuery('get', '/entities/{entity_id}/access/teams/', {
         params: { path: { entity_id: entityId } },
     });
 
@@ -135,7 +135,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
             await Promise.all(
                 changes.map(async ([teamId, accessType]) => {
                     const { error, response } = await fetchClient.PUT(
-                        '/entries/entities/{entity_id}/access/teams/{team_id}/',
+                        '/entities/{entity_id}/access/teams/{team_id}/',
                         {
                             params: { path: { team_id: teamId, entity_id: entityId } },
                             body: { access_type: accessType },

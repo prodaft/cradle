@@ -152,7 +152,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const updateEntity = useMutation({
         mutationFn: async (payload: EntityRequest) => {
             const { data, error, response } = await fetchClient.PATCH(
-                '/entries/entities/{entity_id}/',
+                '/entities/{entity_id}/',
                 {
                     params: { path: { entity_id: Number(id) } },
                     body: payload,
@@ -170,7 +170,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const setOwner = useMutation({
         mutationFn: async (teamId: string | null) => {
             const { error, response } = await fetchClient.PUT(
-                '/entries/entities/{entity_id}/owner/',
+                '/entities/{entity_id}/owner/',
                 {
                     params: { path: { entity_id: Number(id) } },
                     body: { team_id: teamId },
@@ -194,7 +194,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const deleteEntity = useMutation({
         mutationFn: async () => {
             const { error, response } = await fetchClient.DELETE(
-                '/entries/entities/{entity_id}/',
+                '/entities/{entity_id}/',
                 { params: { path: { entity_id: Number(id) } } },
             );
             if (error) throw { response, error };
@@ -218,7 +218,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const loadedValuesRef = useRef<EntityFormData | null>(null);
 
     const { data: entryClasses } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         params: {
             query: { show_count: true },
         },
@@ -245,7 +245,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
         isPaused,
     } = $api.useQuery(
         'get',
-        '/entries/entities/{entity_id}/',
+        '/entities/{entity_id}/',
         { params: { path: { entity_id: Number(id) } } },
         {
             enabled: !!id,

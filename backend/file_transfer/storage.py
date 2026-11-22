@@ -16,7 +16,7 @@ class FileTransferStorage(S3Storage):
 
 
 class RelationStorage(S3Storage):
-    """S3 storage for knowledge graph relation attachments."""
+    """Storage of the removed relation attachments; kept because historical migrations reference it."""
 
     bucket_name = "cradle-relations"
     file_overwrite = False

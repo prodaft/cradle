@@ -33,9 +33,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import {
     createDashboardLink,
@@ -54,9 +55,8 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { type RowSelectionState, useTable } from '@tanstack/react-table';
+import { useTable } from '@tanstack/react-table';
 import bytes from 'bytes';
-import { format } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -118,7 +118,6 @@ export default function FilesList({
             successMessage: 'File queued for reprocessing',
         },
     });
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
     const { setNodeRef } = useDroppable({
         id: 'files-droppable',
@@ -141,6 +140,7 @@ export default function FilesList({
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
     }, [page, pageSize, orderBy, scope, searchState]);
+    const [rowSelection, setRowSelection] = usePageRowSelection(listQuery);
 
     const {
         data: filesPage,
@@ -224,7 +224,7 @@ export default function FilesList({
         } catch (_error) {
             // Error handled by mutation
         }
-    }, [checkedIds, reprocessFile]);
+    }, [checkedIds, reprocessFile, setRowSelection]);
 
     const deleteFile = useMutation({
         mutationFn: async (id: string) => {
@@ -302,7 +302,7 @@ export default function FilesList({
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const changePageSize = useCallback(
         (size: number) => {
@@ -504,9 +504,7 @@ export default function FilesList({
                     const item = row.original;
                     return (
                         <div className='w-32'>
-                            {item.created_at
-                                ? format(new Date(item.created_at), 'dd/MM/yyyy, HH:mm')
-                                : '-'}
+                            {formatDateTime(item.created_at, '-')}
                         </div>
                     );
                 },

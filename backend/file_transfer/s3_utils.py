@@ -12,9 +12,9 @@ from typing import IO, Optional
 
 from django.conf import settings
 
-from .storage import DigestStorage, FileTransferStorage, RelationStorage, ReportStorage
+from .storage import DigestStorage, FileTransferStorage, ReportStorage
 
-_STORAGES = {cls.bucket_name: cls for cls in (FileTransferStorage, RelationStorage, ReportStorage, DigestStorage)}
+_STORAGES = {cls.bucket_name: cls for cls in (FileTransferStorage, ReportStorage, DigestStorage)}
 
 
 def storage_for_bucket(bucket_name: str):

@@ -31,7 +31,7 @@ import {
     FilePdfIcon,
     FileTextIcon,
 } from '@phosphor-icons/react';
-import { fetchClient } from '@services/openapi/client';
+import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -120,6 +120,27 @@ export default function ReportGenerationDialog({
     const [tlp, setTlp] = useState<ReportTlp>('clear');
     const [includeToc, setIncludeToc] = useState(true);
     const [includeEntries, setIncludeEntries] = useState(true);
+    const [template, setTemplate] = useState('');
+
+    const { data: templates } = $api.useQuery('get', '/reports/templates/', undefined, {
+        enabled: open,
+        refetchOnWindowFocus: false,
+        meta: { showErrorToast: false, suppressNotification: true },
+    });
+    const templateItems = useMemo(
+        () =>
+            Object.fromEntries(
+                (templates ?? []).map((t) => [
+                    t.id,
+                    t.is_default ? `${t.name} (default)` : t.name,
+                ]),
+            ),
+        [templates],
+    );
+    const selectedTemplate =
+        (templates?.some((t) => t.id === template) ? template : undefined) ??
+        templates?.find((t) => t.is_default)?.id ??
+        '';
 
     const generateReport = useMutation({
         mutationFn: async (data: {
@@ -129,6 +150,7 @@ export default function ReportGenerationDialog({
             tlp: ReportTlp;
             includeToc: boolean;
             includeEntries: boolean;
+            template: string;
             noteIds: string[];
         }) => {
             const { error, response } = await fetchClient.POST('/reports/', {
@@ -140,6 +162,7 @@ export default function ReportGenerationDialog({
                     tlp: data.tlp,
                     include_toc: data.includeToc,
                     include_entries: data.includeEntries,
+                    ...(data.template ? { template: data.template } : {}),
                 },
             });
             if (error) throw { response, error };
@@ -212,6 +235,7 @@ export default function ReportGenerationDialog({
             tlp,
             includeToc,
             includeEntries,
+            template: format === 'html' || format === 'pdf' ? selectedTemplate : '',
             noteIds: selectedNotes.map((t) => t.id),
         });
     };
@@ -310,6 +334,39 @@ export default function ReportGenerationDialog({
 
                     {(format === 'html' || format === 'pdf') && (
                         <>
+                            {(templates?.length ?? 0) > 1 && (
+                                <Field>
+                                    <FieldLabel htmlFor='template-select'>
+                                        Template
+                                    </FieldLabel>
+                                    <Select
+                                        items={templateItems}
+                                        value={selectedTemplate}
+                                        onValueChange={(value) => {
+                                            if (value) setTemplate(value);
+                                        }}
+                                        disabled={generateReport.isPending}
+                                    >
+                                        <SelectTrigger
+                                            id='template-select'
+                                            className='w-full'
+                                        >
+                                            <SelectValue placeholder='Default template' />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {(templates ?? []).map((t) => (
+                                                <SelectItem key={t.id} value={t.id}>
+                                                    {templateItems[t.id]}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FieldDescription>
+                                        Branding of the cover, pages and fonts.
+                                    </FieldDescription>
+                                </Field>
+                            )}
+
                             <Field>
                                 <FieldLabel htmlFor='tlp-select'>TLP Label</FieldLabel>
                                 <Select

@@ -29,7 +29,6 @@ from ..serializers import AccessSerializer
 
 @extend_schema_view(
     put=extend_schema(
-        operation_id="entities_access_users_update",
         summary="Update user access for entity",
         description=(
             "Updates a user's direct access to an entity. Admins can update any non-admin user. For an entity "

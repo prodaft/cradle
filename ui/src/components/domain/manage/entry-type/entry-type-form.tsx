@@ -182,7 +182,7 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
         isPaused: isEntryClassPaused,
     } = $api.useQuery(
         'get',
-        '/entries/entry-classes/{class_subtype}/',
+        '/entry-classes/{class_subtype}/',
         { params: { path: { class_subtype: id! } } },
         {
             enabled: !!id,
@@ -195,7 +195,7 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
         isLoading: isClassesLoading,
         isPaused: isClassesPaused,
     } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         refetchOnWindowFocus: false,
         meta: { showErrorToast: false, suppressNotification: true },
     });
@@ -222,7 +222,7 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
     const saveEntryClass = useMutation({
         mutationFn: async (payload: EntryClassRequest) => {
             const { data, error, response } = await fetchClient.PUT(
-                '/entries/entry-classes/{class_subtype}/',
+                '/entry-classes/{class_subtype}/',
                 {
                     params: { path: { class_subtype: id! } },
                     body: payload,
@@ -248,7 +248,7 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
     const deleteEntryClass = useMutation({
         mutationFn: async () => {
             const { error, response } = await fetchClient.DELETE(
-                '/entries/entry-classes/{class_subtype}/',
+                '/entry-classes/{class_subtype}/',
                 { params: { path: { class_subtype: id! } } },
             );
             if (error) throw { response, error };

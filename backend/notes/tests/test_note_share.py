@@ -6,7 +6,7 @@ from notifications.models import NoteSharedNotification
 from user.models import CradleUser, UserRoles
 from user.testing import session_access_token
 
-from ..models import Note, NoteShare
+from ..models import Note, NoteShare, NoteShareLink
 from .utils import NotesTestCase
 
 
@@ -23,7 +23,28 @@ class NoteShareTest(NotesTestCase):
         )
         self.note = Note.objects.create(author=self.user, content="draft", title="Draft", fleeting=True)
 
-    def share(self, user, access_type, as_user=None):
+    def create_link(self, access_type, as_user=None):
+        return self.client.post(
+            reverse("note_share_link_list", kwargs={"note_id": self.note.id}),
+            {"access_type": access_type},
+            format="json",
+            **_headers(as_user or self.user),
+        )
+
+    def join(self, token, as_user=None, note=None):
+        return self.client.post(
+            reverse("note_share_join", kwargs={"note_id": (note or self.note).id}),
+            {"token": token},
+            format="json",
+            **_headers(as_user or self.other),
+        )
+
+    def share(self, user, access_type):
+        """Share the note with ``user`` the way the UI does: create a link and have them open it."""
+        link = self.create_link(access_type)
+        return self.join(link.json()["token"], as_user=user)
+
+    def update_share(self, user, access_type, as_user=None):
         return self.client.put(
             reverse("note_share_detail", kwargs={"note_id": self.note.id, "user_id": user.id}),
             {"access_type": access_type},
@@ -31,21 +52,22 @@ class NoteShareTest(NotesTestCase):
             **_headers(as_user or self.user),
         )
 
-    def test_shared_user_can_read_but_not_write(self):
+    def test_joining_a_read_link_grants_read_but_not_write(self):
         self.assertFalse(Note.objects.accessible(self.other).filter(id=self.note.id).exists())
 
         response = self.share(self.other, "read")
 
         self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["access_type"], "read")
         self.assertTrue(Note.objects.accessible(self.other).filter(id=self.note.id).exists())
         self.assertTrue(self.note.has_read_access(self.other))
         self.assertFalse(self.note.has_write_access(self.other))
         detail = self.client.get(reverse("note_detail", kwargs={"note_id": self.note.id}), **_headers(self.other))
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["permission"], "read")
-        self.assertEqual(NoteSharedNotification.objects.filter(user=self.other, note=self.note).count(), 1)
+        self.assertEqual(NoteSharedNotification.objects.filter(user=self.user, note=self.note).count(), 1)
 
-    def test_read_write_share_can_edit_but_not_delete(self):
+    def test_read_write_link_can_edit_but_not_delete(self):
         self.share(self.other, "read-write")
 
         self.assertTrue(self.note.has_write_access(self.other))
@@ -57,48 +79,124 @@ class NoteShareTest(NotesTestCase):
         self.assertEqual(deleted.status_code, 403)
         self.assertTrue(Note.objects.filter(id=self.note.id).exists())
 
-    def test_changing_access_notifies_once_per_change(self):
-        self.share(self.other, "read")
-        self.share(self.other, "read")
+    def test_joining_never_lowers_access(self):
         self.share(self.other, "read-write")
+        response = self.share(self.other, "read")
 
+        self.assertEqual(response.json()["access_type"], "read-write")
         self.assertEqual(NoteShare.objects.get(note=self.note, user=self.other).access_type, "read-write")
-        self.assertEqual(NoteSharedNotification.objects.filter(user=self.other).count(), 2)
+        self.assertEqual(NoteSharedNotification.objects.filter(user=self.user).count(), 1)
+
+    def test_joining_twice_notifies_once(self):
+        token = self.create_link("read").json()["token"]
+        self.join(token)
+        self.join(token)
+
+        self.assertEqual(NoteShare.objects.filter(note=self.note, user=self.other).count(), 1)
+        self.assertEqual(NoteSharedNotification.objects.filter(user=self.user).count(), 1)
+
+    def test_author_joining_own_link_is_a_no_op(self):
+        token = self.create_link("read").json()["token"]
+
+        response = self.join(token, as_user=self.user)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(NoteShare.objects.filter(note=self.note).exists())
+
+    def test_bad_revoked_and_foreign_tokens_look_the_same(self):
+        token = self.create_link("read").json()["token"]
+        other_note = Note.objects.create(author=self.user, content="x", title="Other", fleeting=True)
+        revoked = self.create_link("read").json()
+        self.client.delete(
+            reverse("note_share_link_detail", kwargs={"note_id": self.note.id, "link_id": revoked["id"]}),
+            **_headers(self.user),
+        )
+
+        responses = [
+            self.join("not-a-token"),
+            self.join(revoked["token"]),
+            self.join(token, note=other_note),
+        ]
+
+        self.assertEqual([r.status_code for r in responses], [404, 404, 404])
+        self.assertEqual({r.json()["code"] for r in responses}, {"SHARE_LINK_NOT_FOUND"})
+        self.assertFalse(self.note.has_read_access(self.other))
+
+    def test_revoking_a_link_keeps_joined_users(self):
+        link = self.create_link("read").json()
+        self.join(link["token"])
+
+        response = self.client.delete(
+            reverse("note_share_link_detail", kwargs={"note_id": self.note.id, "link_id": link["id"]}),
+            **_headers(self.user),
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(NoteShareLink.objects.filter(note=self.note).exists())
+        self.assertTrue(self.note.has_read_access(self.other))
+
+    def test_links_cannot_grant_none(self):
+        response = self.create_link("none")
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_author_changes_existing_share(self):
+        self.share(self.other, "read")
+
+        response = self.update_share(self.other, "read-write")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(NoteShare.objects.get(note=self.note, user=self.other).access_type, "read-write")
+        self.assertEqual(NoteSharedNotification.objects.filter(user=self.other).count(), 1)
 
     def test_none_stops_sharing(self):
         self.share(self.other, "read")
-        response = self.share(self.other, "none")
+        response = self.update_share(self.other, "none")
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(NoteShare.objects.filter(note=self.note).exists())
         self.assertFalse(self.note.has_read_access(self.other))
 
-    def test_only_the_author_can_share(self):
+    def test_cannot_share_directly_with_users_who_did_not_join(self):
+        # Without a join, any user id (existing or not) gets the same answer, so ids cannot be probed.
         third = CradleUser.objects.create_user(
             username="third", password="third", email="third@example.com", is_active=True, email_confirmed=True
         )
-        self.share(self.other, "read-write")
 
-        response = self.share(third, "read", as_user=self.other)
-        listing = self.client.get(reverse("note_share_list", kwargs={"note_id": self.note.id}), **_headers(self.other))
+        response = self.update_share(third, "read")
 
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(listing.status_code, 403)
+        self.assertEqual(response.status_code, 404, response.content)
         self.assertFalse(self.note.has_read_access(third))
 
+    def test_only_the_author_manages_sharing(self):
+        self.share(self.other, "read-write")
+
+        created = self.create_link("read", as_user=self.other)
+        links = self.client.get(
+            reverse("note_share_link_list", kwargs={"note_id": self.note.id}), **_headers(self.other)
+        )
+        listing = self.client.get(reverse("note_share_list", kwargs={"note_id": self.note.id}), **_headers(self.other))
+        changed = self.update_share(self.other, "none", as_user=self.other)
+
+        self.assertEqual([r.status_code for r in (created, links, listing, changed)], [403, 403, 403, 403])
+
     def test_strangers_get_not_found(self):
-        response = self.client.get(reverse("note_share_list", kwargs={"note_id": self.note.id}), **_headers(self.other))
+        response = self.client.get(
+            reverse("note_share_link_list", kwargs={"note_id": self.note.id}), **_headers(self.other)
+        )
         self.assertEqual(response.status_code, 404)
 
     def test_published_notes_cannot_be_shared(self):
+        token = self.create_link("read").json()["token"]
         self.note.fleeting = False
         self.note.save()
 
-        response = self.share(self.other, "read")
+        created = self.create_link("read")
+        joined = self.join(token)
 
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(created.status_code, 409)
+        self.assertEqual(joined.status_code, 404)
 
-    def test_publish_removes_shares(self):
+    def test_publish_removes_shares_and_links(self):
         self.user.role = UserRoles.ADMIN  # access to the linked entity
         self.user.save(update_fields=["role"])
         Entry.objects.create(name="c1", entry_class=self.entryclass1)
@@ -113,18 +211,15 @@ class NoteShareTest(NotesTestCase):
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(NoteShare.objects.filter(note=self.note).exists())
+        self.assertFalse(NoteShareLink.objects.filter(note=self.note).exists())
 
-    def test_candidates_exclude_author_and_shared_users(self):
-        third = CradleUser.objects.create_user(
-            username="third", password="third", email="third@example.com", is_active=True, email_confirmed=True
-        )
+    def test_listing_shows_joined_users_and_links(self):
         self.share(self.other, "read")
 
-        response = self.client.get(
-            reverse("note_share_candidates", kwargs={"note_id": self.note.id}), **_headers(self.user)
-        )
         shares = self.client.get(reverse("note_share_list", kwargs={"note_id": self.note.id}), **_headers(self.user))
+        links = self.client.get(
+            reverse("note_share_link_list", kwargs={"note_id": self.note.id}), **_headers(self.user)
+        )
 
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual([u["username"] for u in response.json()["results"]], [third.username])
         self.assertEqual([(s["user"]["username"], s["access_type"]) for s in shares.json()], [("other", "read")])
+        self.assertEqual([link["access_type"] for link in links.json()], ["read"])

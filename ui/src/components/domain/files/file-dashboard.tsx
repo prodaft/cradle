@@ -6,6 +6,7 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { formatDateTime } from '@/lib/utils';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -13,7 +14,6 @@ import type { components } from '@services/openapi/schema';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useTable } from '@tanstack/react-table';
 import bytes from 'bytes';
-import { format } from 'date-fns';
 import { FileText, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -146,9 +146,7 @@ export default function FileDashboard() {
     const details = [
         file.mime_type,
         file.size != null ? bytes.format(file.size, { unitSeparator: ' ' }) : null,
-        file.created_at
-            ? `Uploaded ${format(new Date(file.created_at), 'dd/MM/yyyy, HH:mm')}`
-            : null,
+        file.created_at ? `Uploaded ${formatDateTime(file.created_at)}` : null,
     ].filter(Boolean);
     const hashes = [
         { label: 'MD5', value: file.md5 },

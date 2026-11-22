@@ -14,7 +14,7 @@ api_patterns = [
     path("reports/", include("publish.urls")),
     path("users/", include("user.urls")),
     path("logs/", include("logs.urls")),
-    path("entries/", include("entries.urls")),
+    path("", include("entries.urls")),
     path("notes/", include("notes.urls")),
     path("teams/", include("teams.urls")),
     path("query/", include("query.urls")),
@@ -22,7 +22,7 @@ api_patterns = [
     path("notifications/", include("notifications.urls")),
     path("knowledge-graph/", include("knowledge_graph.urls")),
     path("lsp/", include("lsp.urls")),
-    path("intelio/", include("intelio.urls")),
+    path("", include("intelio.urls")),
     path("management/", include("management.urls")),
     path(
         "schema/",

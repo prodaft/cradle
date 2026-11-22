@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
 import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
 import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/utils/auth';
@@ -52,7 +53,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { type RowSelectionState, useTable } from '@tanstack/react-table';
+import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import AddUserForm from './add-user-form';
@@ -85,7 +86,12 @@ export default function UsersList() {
         return { q: applied || undefined, values, dates: {} };
     }, [applied, appliedRole]);
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        page,
+        pageSize,
+        applied,
+        appliedRole,
+    ]);
     const { userId: selfId } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -100,7 +106,7 @@ export default function UsersList() {
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const listQuery = useMemo(() => {
         const trimmed = applied.trim();

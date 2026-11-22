@@ -19,7 +19,7 @@ from ..serializers import EntryClassSerializer, EntryClassSerializerCount, Entry
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entities_list_stream",
+        operation_id="entities_stream_list",
         summary="Stream entities (NDJSON)",
         description=(
             "Returns all entities the caller may list as newline-delimited JSON (one object per line). "
@@ -44,7 +44,11 @@ class EntityListStreamView(APIView):
         if getattr(self, "swagger_fake_view", False):
             return ndjson_streaming_response(iter(()))
 
-        qs = Entry.entities.readable_entities(request.user).select_related("entry_class")
+        qs = (
+            Entry.entities.readable_entities(request.user)
+            .select_related("entry_class")
+            .prefetch_related("entry_class__children")
+        )
 
         serializer = EntryResponseSerializer()
 
@@ -57,7 +61,7 @@ class EntityListStreamView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entry_classes_list_stream",
+        operation_id="entry_classes_stream_list",
         summary="Stream entry classes (NDJSON)",
         description=(
             "Returns all entry classes as NDJSON (one object per line). "

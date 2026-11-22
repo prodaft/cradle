@@ -34,7 +34,6 @@ from ..tasks import refresh_edges_materialized_view
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entities_list",
         summary="List entities",
         description="Returns a paginated list of entities. For managers, returns only entities they have access to. For admin users, returns all entities.",  # noqa: E501
         parameters=[
@@ -61,7 +60,6 @@ from ..tasks import refresh_edges_materialized_view
         },
     ),
     post=extend_schema(
-        operation_id="entities_create",
         summary="Create entity",
         description=(
             "Creates a new entity. Admins can create any entity; team leads can create entities owned by a "
@@ -94,7 +92,11 @@ class EntityList(ListCreateAPIView):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Entry.entities.none()
-        return Entry.entities.readable_entities(self.request.user)
+        return (
+            Entry.entities.readable_entities(self.request.user)
+            .select_related("entry_class")
+            .prefetch_related("entry_class__children")
+        )
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -117,7 +119,6 @@ class EntityList(ListCreateAPIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="entities_retrieve",
         summary="Get entity details",
         description=(
             "Returns an entity with its aliases and owning team. Anyone who can read the entity may fetch it; "
@@ -130,7 +131,6 @@ class EntityList(ListCreateAPIView):
         },
     ),
     delete=extend_schema(
-        operation_id="entities_destroy",
         summary="Delete entity",
         description="Deletes an entity. Only available to admin users.",
         responses={
@@ -144,7 +144,6 @@ class EntityList(ListCreateAPIView):
         },
     ),
     patch=extend_schema(
-        operation_id="entities_partial_update",
         summary="Update entity",
         description="Partially updates an entity: only the fields sent are changed.",
         request=EntitySerializer,

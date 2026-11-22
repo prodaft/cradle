@@ -1,5 +1,5 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { StatusIcon, type StatusType } from '@/components/base/status-icon/status-icon';
+import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
 import {
     ActionBar,
     ActionBarClose,
@@ -21,16 +21,15 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import { truncateText } from '@/utils/dashboard';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
-import { type RowSelectionState, useTable } from '@tanstack/react-table';
-import { format } from 'date-fns';
-import capitalize from 'lodash/capitalize';
+import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { SEARCH_SCHEMA } from './enrichment-list-search-schema';
 
@@ -68,7 +67,11 @@ export default function EnrichmentTable({
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        page,
+        pageSize,
+        searchState,
+    ]);
 
     const checkedIds = useMemo(
         () => Object.keys(rowSelection).filter((key) => rowSelection[key]),
@@ -77,7 +80,7 @@ export default function EnrichmentTable({
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const paginate = useCallback(
         (pageIndex: number, size: number) => {
@@ -113,33 +116,6 @@ export default function EnrichmentTable({
         }
 
         return msgs.join(', ');
-    }, []);
-
-    const statusIcon = useCallback((status?: string, detail?: string) => {
-        if (!status) return null;
-
-        const tooltipContent = detail || capitalize(status);
-        const tooltipClassName =
-            (status === 'error' || status === 'waiting') && detail
-                ? status === 'error'
-                    ? '[--tooltip-bg:var(--destructive)] [--tooltip-fg:var(--destructive-foreground)] whitespace-pre-line'
-                    : '[--tooltip-bg:var(--chart-4)] [--tooltip-fg:var(--foreground)] whitespace-pre-line'
-                : undefined;
-
-        return (
-            <Tooltip>
-                <TooltipTrigger
-                    render={
-                        <span className='inline-flex items-center align-middle flex-shrink-0' />
-                    }
-                >
-                    <StatusIcon status={status as StatusType} />
-                </TooltipTrigger>
-                <TooltipContent className={tooltipClassName}>
-                    {tooltipContent}
-                </TooltipContent>
-            </Tooltip>
-        );
     }, []);
 
     const columns = useMemo<DataTableColumnDef<EnrichmentRow>[]>(
@@ -196,7 +172,10 @@ export default function EnrichmentTable({
                         >
                             <div className='flex items-center gap-2 min-w-0'>
                                 <span className='inline-flex items-center flex-shrink-0'>
-                                    {statusIcon(item.status, statusDetail(item))}
+                                    <StatusIconTooltip
+                                        status={item.status}
+                                        detail={statusDetail(item)}
+                                    />
                                 </span>
                                 <span className='truncate'>
                                     {truncateText(item.title, 50)}
@@ -230,16 +209,12 @@ export default function EnrichmentTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-40'>
-                            {item.created_at
-                                ? format(new Date(item.created_at), 'dd/MM/yyyy, HH:mm')
-                                : 'N/A'}
-                        </div>
+                        <div className='w-40'>{formatDateTime(item.created_at)}</div>
                     );
                 },
             },
         ],
-        [statusIcon, statusDetail, router],
+        [statusDetail, router],
     );
 
     const confirmDelete = useCallback(() => {

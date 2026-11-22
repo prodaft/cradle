@@ -45,7 +45,7 @@ export default function TypeMappingsList() {
 
     const { data: mappings = [], isPending } = $api.useQuery(
         'get',
-        '/intelio/mappings/',
+        '/mappings/',
         { params: { query: applied ? { search: applied } : {} } },
         {
             meta: {
@@ -55,9 +55,15 @@ export default function TypeMappingsList() {
         },
     );
 
+    const [lastActive, setLastActive] = useState<Item | null>(null);
     const tab: string | undefined =
         (search.tab as string | undefined) ??
+        lastActive?.class_name ??
         (mappings.length > 0 ? mappings[0]?.class_name : undefined);
+    const listedActive = tab ? mappings.find((m) => m.class_name === tab) : undefined;
+    if (listedActive && listedActive !== lastActive) setLastActive(listedActive);
+    const activeMapping =
+        listedActive ?? (lastActive?.class_name === tab ? lastActive : null);
 
     const selectItem = (item: Item) => {
         router.navigate({
@@ -66,8 +72,6 @@ export default function TypeMappingsList() {
             replace: true,
         });
     };
-
-    const activeMapping = tab ? mappings.find((m) => m.class_name === tab) : null;
 
     return (
         <div className='w-full h-full'>
@@ -129,7 +133,7 @@ export default function TypeMappingsList() {
                             name={activeMapping.name || tab!}
                             onSave={() => {
                                 queryClient.invalidateQueries({
-                                    queryKey: apiKey('/intelio/mappings/'),
+                                    queryKey: apiKey('/mappings/'),
                                 });
                             }}
                         />

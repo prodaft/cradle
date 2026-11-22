@@ -121,7 +121,7 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
     });
 
     const { data: entryClasses } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         refetchOnWindowFocus: false,
         meta: {
             showErrorToast: false,
@@ -144,7 +144,7 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
 
             try {
                 const { data: result, error } = await fetchClient.GET(
-                    '/entries/entry-classes/{class_subtype}/next-name/',
+                    '/entry-classes/{class_subtype}/next-name/',
                     { params: { path: { class_subtype: subtype.value } } },
                 );
 
@@ -189,10 +189,9 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
 
     const createEntity = useMutation({
         mutationFn: async (payload: EntityRequest) => {
-            const { data, error, response } = await fetchClient.POST(
-                '/entries/entities/',
-                { body: payload },
-            );
+            const { data, error, response } = await fetchClient.POST('/entities/', {
+                body: payload,
+            });
             if (error) throw { response, error };
             return data;
         },

@@ -38,6 +38,13 @@ export const queryKeys = {
         lists: () => apiKey('/reports/'),
     },
 
+    // Report templates
+    reportTemplates: {
+        list: () => apiKey('/reports/templates/'),
+        details: () => apiKey('/reports/templates/{template_id}/'),
+        previews: () => apiKey('/reports/templates/{template_id}/preview/'),
+    },
+
     // Files
     files: {
         apiList: () => apiKey('/files/'),
@@ -47,8 +54,9 @@ export const queryKeys = {
     // Enrichment
     enrichment: {
         requests: {
-            lists: () => apiKey('/intelio/enrichments/'),
+            lists: () => apiKey('/enrichments/'),
         },
+        relations: () => apiKey('/enrichments/{enrichment_id}/relations/'),
     },
 
     // Knowledge Graph
@@ -75,9 +83,9 @@ export const queryKeys = {
     access: {
         entityUsers: (entityId?: number) =>
             entityId === undefined
-                ? apiKey('/entries/entities/{entity_id}/access/users/')
+                ? apiKey('/entities/{entity_id}/access/users/')
                 : ([
-                      ...apiKey('/entries/entities/{entity_id}/access/users/'),
+                      ...apiKey('/entities/{entity_id}/access/users/'),
                       { params: { path: { entity_id: entityId } } },
                   ] as const),
         users: (userId?: string) =>
@@ -92,11 +100,11 @@ export const queryKeys = {
     // Entities
     entities: {
         lists: () => apiKey('/query/'),
-        stream: () => apiKey('/entries/entities/stream/'),
-        details: () => apiKey('/entries/entities/{entity_id}/'),
+        stream: () => apiKey('/entities/stream/'),
+        details: () => apiKey('/entities/{entity_id}/'),
         apiDetail: (id: number) =>
             [
-                ...apiKey('/entries/entities/{entity_id}/'),
+                ...apiKey('/entities/{entity_id}/'),
                 { params: { path: { entity_id: id } } },
             ] as const,
         all: () =>
@@ -126,7 +134,7 @@ export const queryKeys = {
                 apiKey('/teams/{team_id}/members/'),
                 apiKey('/teams/{team_id}/candidates/'),
                 apiKey('/teams/{team_id}/access/'),
-                apiKey('/entries/entities/{entity_id}/access/teams/'),
+                apiKey('/entities/{entity_id}/access/teams/'),
                 apiKey('/users/{user_id}/teams/'),
                 apiKey('/users/me/teams/'),
             ] as const,
@@ -135,11 +143,11 @@ export const queryKeys = {
 
     // Entry Types
     entryTypes: {
-        apiList: () => apiKey('/entries/entry-classes/'),
-        stream: () => apiKey('/entries/entry-classes/stream/'),
+        apiList: () => apiKey('/entry-classes/'),
+        stream: () => apiKey('/entry-classes/stream/'),
         apiDetail: (subtype: string) =>
             [
-                ...apiKey('/entries/entry-classes/{class_subtype}/'),
+                ...apiKey('/entry-classes/{class_subtype}/'),
                 { params: { path: { class_subtype: subtype } } },
             ] as const,
     },
@@ -161,12 +169,12 @@ export const queryKeys = {
         all: () =>
             [
                 queryKeys.digests.lists(),
-                apiKey('/intelio/digests/{digest_id}/'),
+                apiKey('/digests/{digest_id}/'),
                 queryKeys.digests.relations(),
                 queryKeys.digests.notes(),
             ] as const,
-        lists: () => apiKey('/intelio/digests/'),
-        relations: () => apiKey('/intelio/digests/{digest_id}/relations/'),
-        notes: () => apiKey('/intelio/digests/{digest_id}/notes/'),
+        lists: () => apiKey('/digests/'),
+        relations: () => apiKey('/digests/{digest_id}/relations/'),
+        notes: () => apiKey('/digests/{digest_id}/notes/'),
     },
 } as const;

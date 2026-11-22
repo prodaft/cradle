@@ -126,11 +126,6 @@ class EntriesErrorCodes(ErrorCode):
         "Related Entries Required",
         "related-entries-required",
     )
-    RELATION_NOT_FOUND = (
-        status.HTTP_404_NOT_FOUND,
-        "Relation Not Found",
-        "relation-not-found",
-    )
 
 
 class EntryTypeMismatchException(CradleAPIException):
@@ -339,9 +334,3 @@ class RelatedEntriesRequiredException(CradleAPIException):
         if detail is None:
             detail = "Select at least one related entry."
         super().__init__(detail=detail, error_code=error_code)
-
-
-class RelationNotFoundException(CradleAPIException):
-    """Exception raised when a relation is not found."""
-
-    error_code = EntriesErrorCodes.RELATION_NOT_FOUND

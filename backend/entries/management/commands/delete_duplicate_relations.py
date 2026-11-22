@@ -5,22 +5,18 @@ from django.db import connection, transaction
 
 from ...tasks import refresh_edges_materialized_view
 
-# Every column that gives a relation meaning: rows equal on all of them say the same thing twice. Relations with
-# attachments are never deleted, and are kept in preference to their copies.
+# Every column that gives a relation meaning: rows equal on all of them say the same thing twice.
 DUPLICATES_SQL = """
     SELECT id, reason FROM (
-        SELECT id, reason, has_attachments,
+        SELECT id, reason,
                row_number() OVER (
                    PARTITION BY e1_id, e2_id, reason, reason_context, content_type_id, object_id,
                                 access_vector, virtual, created_at, details
-                   ORDER BY has_attachments DESC, id
+                   ORDER BY id
                ) AS position
-        FROM (
-            SELECT r.*, EXISTS (SELECT 1 FROM entries_attachment a WHERE a.relation_id = r.id) AS has_attachments
-            FROM entries_relation r
-        ) relations
+        FROM entries_relation
     ) ranked
-    WHERE position > 1 AND NOT has_attachments
+    WHERE position > 1
 """
 
 

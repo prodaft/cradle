@@ -1,9 +1,15 @@
-"""URL routing for notes app: notes, snippets, files, graph, history, shares, access requests."""
+"""URL routing for notes app: notes, snippets, files, graph, history, shares, share links, access requests."""
 
 from django.urls import path
 
 from .views.note_access_view import RequestNoteAccess
-from .views.note_share_view import NoteShareCandidates, NoteShareDetail, NoteShareList
+from .views.note_share_view import (
+    NoteShareDetail,
+    NoteShareJoin,
+    NoteShareLinkDetail,
+    NoteShareLinkList,
+    NoteShareList,
+)
 from .views.note_view import (
     NoteDetail,
     NoteGraph,
@@ -38,7 +44,9 @@ urlpatterns = [
     path("<uuid:note_id>/graph/", NoteGraph.as_view(), name="note_graph"),
     path("<uuid:note_id>/relink/", NoteRelink.as_view(), name="note_relink"),
     path("<uuid:note_id>/shares/", NoteShareList.as_view(), name="note_share_list"),
-    path("<uuid:note_id>/shares/candidates/", NoteShareCandidates.as_view(), name="note_share_candidates"),
+    path("<uuid:note_id>/shares/join/", NoteShareJoin.as_view(), name="note_share_join"),
     path("<uuid:note_id>/shares/<uuid:user_id>/", NoteShareDetail.as_view(), name="note_share_detail"),
+    path("<uuid:note_id>/share-links/", NoteShareLinkList.as_view(), name="note_share_link_list"),
+    path("<uuid:note_id>/share-links/<uuid:link_id>/", NoteShareLinkDetail.as_view(), name="note_share_link_detail"),
     path("<uuid:note_id>/access/requests/", RequestNoteAccess.as_view(), name="note_request_access"),
 ]

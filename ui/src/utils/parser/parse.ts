@@ -16,7 +16,7 @@ export async function parseMarkdown(
 ): Promise<{ html: string; metadata: Record<string, any> } | undefined> {
     try {
         const entries = await fetchNdjson({
-            path: '/entries/entry-classes/stream/',
+            path: '/entry-classes/stream/',
         });
         const entryColors = new Map<string, string>();
         for (const entry of entries) {

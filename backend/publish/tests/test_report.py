@@ -14,7 +14,7 @@ from user.models import CradleUser
 
 from ..models import DownloadStrategies, PublishedReport, TrafficLightProtocol
 from ..strategies.html import HTMLPublish, download_title
-from ..strategies.pdf import PDFPublish, _LocalAssetFetcher
+from ..strategies.pdf import PDFPublish, _data_only_fetcher
 
 
 class ReportPublishTest(TestCase):
@@ -211,47 +211,13 @@ class ReportPublishTest(TestCase):
                 html = HTMLPublish(anonymize=False)._build_report_html(self.report, resolved)
                 pdf = pdf_publisher._render(self.report)
 
-        self.assertIsNone(resolved["cover_image"])
+        self.assertNotIn("cover_image", resolved.images)
         self.assertIn('src="data:image/svg+xml;base64,', html)
         self.assertNotIn("file:", html)
         self.assertIn("<style>:root { --report-accent: #7a1f1f; }</style>", html)
-        self.assertIn(f'<link rel="stylesheet" href="{css.resolve().as_uri()}" />', pdf_html)
+        self.assertIn("<style>:root { --report-accent: #7a1f1f; }</style>", pdf_html)
         self.assertIn("Do not share.", html)
         self.assertTrue(pdf.startswith(b"%PDF"))
-
-    def test_typography_defaults(self):
-        publisher = PDFPublish(anonymize=False)
-        html = publisher._build_report_html(self.report, publisher._branding())
-
-        self.assertIn("margin: 25mm 25mm 26mm 25mm;", html)
-        self.assertIn("--report-font-size: 11pt;", html)
-        self.assertIn("--report-indent: 6mm;", html)
-        self.assertIn("--report-weight: 400;", html)
-        self.assertIn("--report-weight-bold: 700;", html)
-        self.assertIn("--report-header-size: 11pt;", html)
-        self.assertIn("--report-page-number: var(--report-accent);", html)
-        self.assertIn("--report-toc: var(--report-accent);", html)
-
-    def test_typography_settings_are_validated(self):
-        branding = {
-            "page_margin": "20mm",
-            "font_size": "12pt;}</style>",
-            "bold_weight": 600,
-            "font_weight": "350",
-            "paragraph_indent": 0,
-            "page_number_color": "#7a1f1f",
-            "toc_color": "red;}</style>",
-        }
-        with override_settings(REPORT_BRANDING=branding):
-            resolved = HTMLPublish(anonymize=False)._branding()
-
-        self.assertEqual(resolved["page_margin"], "20mm")
-        self.assertEqual(resolved["font_size"], "11pt")
-        self.assertEqual(resolved["bold_weight"], "600")
-        self.assertEqual(resolved["font_weight"], "400")
-        self.assertEqual(resolved["paragraph_indent"], "0")
-        self.assertEqual(resolved["page_number_color"], "#7a1f1f")
-        self.assertEqual(resolved["toc_color"], "var(--report-accent)")
 
     def test_font_dir_is_embedded_by_family_and_style(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,8 +242,8 @@ class ReportPublishTest(TestCase):
                 branding = publisher._branding()
                 html = publisher._build_report_html(self.report, branding)
 
-        css = branding["font_faces"]
-        self.assertEqual(branding["font_family"], "brand")
+        family, css = publisher._font_faces(branding.fonts, branding.font_family, branding.id)
+        self.assertEqual(family, "brand")
         self.assertEqual(css.count('@font-face { font-family: "brand";'), 3)
         self.assertIn('format("opentype"); font-weight: 300; font-style: normal;', css)
         self.assertIn('format("opentype"); font-weight: 600; font-style: italic;', css)
@@ -285,18 +251,12 @@ class ReportPublishTest(TestCase):
         self.assertNotIn("Other", css)
         self.assertIn('--report-font: "brand", "Roboto"', html)
 
-    def test_fetcher_rejects_files_outside_asset_roots(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            fetcher = _LocalAssetFetcher([Path(tmp).resolve()])
+    def test_fetcher_loads_only_data_uris(self):
+        fetcher = _data_only_fetcher()
+        for url in ("file:///etc/passwd", "FILE:///etc/passwd", "http://127.0.0.1:9/x.png"):
             with self.assertRaises(ValueError):
-                fetcher.fetch("file:///etc/passwd")
-            with self.assertRaises(ValueError):
-                fetcher.fetch("FILE:///etc/passwd")
-            with self.assertRaises(ValueError):
-                fetcher.fetch("http://127.0.0.1:9/x.png")
-            inside = Path(tmp) / "a.css"
-            inside.write_text("p {}")
-            self.assertEqual(fetcher.fetch(inside.resolve().as_uri()).read(), b"p {}")
+                fetcher.fetch(url)
+        self.assertEqual(fetcher.fetch("data:text/plain;base64,cCB7fQ==").read(), b"p {}")
 
     def test_html_report_uses_the_report_template(self):
         self.note.content = "# Heading\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"

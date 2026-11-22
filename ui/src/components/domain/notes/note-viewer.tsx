@@ -43,6 +43,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth';
 import { queryKeys } from '@/hooks/query';
+import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { CradleEditor } from '@/utils/editor/enhancements';
 import extractHeaderHierarchy, { HeaderNode } from '@/utils/editor/outline';
@@ -63,7 +64,6 @@ import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { formatFileSize } from '@utils/files';
-import { format } from 'date-fns';
 import React, {
     Fragment,
     useCallback,
@@ -137,6 +137,7 @@ export default function NoteViewer() {
     const search = useSearch({ from: '/_authenticated/notes/$id' }) as {
         source?: boolean;
         view?: ViewMode;
+        share?: string;
     };
     const richEditor: boolean =
         search.source !== undefined
@@ -402,6 +403,26 @@ export default function NoteViewer() {
         setIsEnrichOpen(true);
     }, [editorUtils]);
 
+    const shareToken = search.share;
+    const joinedTokenRef = useRef<string | null>(null);
+    useEffect(() => {
+        if (!shareToken || !noteId || joinedTokenRef.current === shareToken) return;
+        joinedTokenRef.current = shareToken;
+        void (async () => {
+            const { error } = await fetchClient.POST('/notes/{note_id}/shares/join/', {
+                params: { path: { note_id: noteId } },
+                body: { token: shareToken },
+            });
+            if (error) toast.error('This share link is invalid or no longer active.');
+            const { share: _share, ...rest } = search;
+            router.navigate({
+                to: location.pathname as any,
+                search: rest as any,
+                replace: true,
+            });
+        })();
+    }, [shareToken, noteId, search, router, location.pathname]);
+
     const {
         data: noteData,
         isLoading,
@@ -416,7 +437,7 @@ export default function NoteViewer() {
             },
         },
         {
-            enabled: !!noteId,
+            enabled: !!noteId && !shareToken,
             retry: false,
             meta: {
                 showErrorToast: false,
@@ -863,7 +884,7 @@ export default function NoteViewer() {
         );
     };
 
-    if (isLoading) {
+    if (isLoading || shareToken) {
         return (
             <div className='flex items-center justify-center h-full w-full py-8'>
                 <Spinner className='size-10' />
@@ -1272,14 +1293,7 @@ export default function NoteViewer() {
                                         id='about-created'
                                         readOnly
                                         className='text-muted-foreground bg-muted/50'
-                                        value={
-                                            note.created_at
-                                                ? format(
-                                                      new Date(note.created_at),
-                                                      'dd/MM/yyyy, HH:mm',
-                                                  )
-                                                : 'N/A'
-                                        }
+                                        value={formatDateTime(note.created_at)}
                                     />
                                 </Field>
                                 {!isFleeting && (
@@ -1309,14 +1323,7 @@ export default function NoteViewer() {
                                                 id='about-edited'
                                                 readOnly
                                                 className='text-muted-foreground bg-muted/50'
-                                                value={
-                                                    note.updated_at
-                                                        ? format(
-                                                              new Date(note.updated_at),
-                                                              'dd/MM/yyyy, HH:mm',
-                                                          )
-                                                        : 'N/A'
-                                                }
+                                                value={formatDateTime(note.updated_at)}
                                             />
                                         </Field>
                                         <Field>
@@ -1345,10 +1352,7 @@ export default function NoteViewer() {
                                             id='about-last-linked'
                                             readOnly
                                             className='text-muted-foreground bg-muted/50'
-                                            value={format(
-                                                new Date(note.linked_at),
-                                                'dd/MM/yyyy, HH:mm',
-                                            )}
+                                            value={formatDateTime(note.linked_at)}
                                         />
                                     </Field>
                                 )}

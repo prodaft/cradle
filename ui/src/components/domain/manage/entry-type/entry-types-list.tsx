@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import {
@@ -49,7 +50,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { type RowSelectionState, useTable } from '@tanstack/react-table';
+import { useTable } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -63,6 +64,11 @@ interface EntryTypeRow {
     count?: number;
 }
 
+function countLabel(count?: number): string {
+    if (count === undefined || count < 0) return '0';
+    return count.toLocaleString();
+}
+
 export default function EntryTypesList() {
     useDockPanelTab({ title: 'Manage: Entry types', icon: 'manage-entry-types' });
     const router = useRouter();
@@ -74,7 +80,11 @@ export default function EntryTypesList() {
     const pageSize = Number(search?.entry_types_pagesize ?? 20) || 20;
     const applied = (search?.entry_types_search ?? '') as string;
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        page,
+        pageSize,
+        applied,
+    ]);
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -89,7 +99,7 @@ export default function EntryTypesList() {
 
     const clearSelection = useCallback(() => {
         setRowSelection({});
-    }, []);
+    }, [setRowSelection]);
 
     const listQuery = useMemo(() => {
         const trimmed = applied.trim();
@@ -102,7 +112,7 @@ export default function EntryTypesList() {
     }, [page, pageSize, applied]);
     const { data: entryClasses, isPending } = $api.useQuery(
         'get',
-        '/entries/entry-classes/',
+        '/entry-classes/',
         {
             params: { query: listQuery },
         },
@@ -139,7 +149,7 @@ export default function EntryTypesList() {
             await Promise.all(
                 subtypes.map(async (subtype) => {
                     const { error, response } = await fetchClient.DELETE(
-                        '/entries/entry-classes/{class_subtype}/',
+                        '/entry-classes/{class_subtype}/',
                         { params: { path: { class_subtype: subtype } } },
                     );
                     if (error) throw { response, error };
@@ -219,12 +229,6 @@ export default function EntryTypesList() {
         },
         [page, pageSize, search, router, location.pathname],
     );
-
-    const countLabel = useCallback((count?: number) => {
-        if (count === undefined || count < 0) return '0';
-        if (count >= 100) return '99+';
-        return String(count);
-    }, []);
 
     const columns = useMemo<DataTableColumnDef<EntryTypeRow>[]>(
         () => [
@@ -326,7 +330,7 @@ export default function EntryTypesList() {
                 enableHiding: false,
             },
         ],
-        [countLabel, isAdmin, openSettings, confirmDelete],
+        [isAdmin, openSettings, confirmDelete],
     );
 
     const table = useTable({

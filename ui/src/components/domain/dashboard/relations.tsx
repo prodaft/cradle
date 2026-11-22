@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNdjsonQuery } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import {
     type DataTableColumnDef,
     dataTableFeatures,
@@ -48,7 +49,6 @@ import {
     type Cell,
     type ColumnVisibilityState,
     type ExpandedState,
-    type RowSelectionState,
     useTable,
 } from '@tanstack/react-table';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -291,7 +291,14 @@ export default function Relations({ obj }: RelationsProps) {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
 
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [rowSelection, setRowSelection] = usePageRowSelection([
+        obj.id,
+        depth,
+        page,
+        pageSize,
+        types,
+        appliedSearch,
+    ]);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const [expanded, setExpanded] = useState<ExpandedState>({});
 
@@ -300,7 +307,7 @@ export default function Relations({ obj }: RelationsProps) {
     const requestAccess = useMutation({
         mutationFn: async (entities: string[]) => {
             const { error, response } = await fetchClient.POST(
-                '/entries/entities/access/requests/',
+                '/entities/access/requests/',
                 { body: { entity_ids: entities.map(Number) } },
             );
             if (error) throw { response, error };
@@ -311,7 +318,7 @@ export default function Relations({ obj }: RelationsProps) {
     });
 
     const { data: entryClasses } = useNdjsonQuery({
-        path: '/entries/entry-classes/stream/',
+        path: '/entry-classes/stream/',
         meta: { showErrorToast: true },
     });
 

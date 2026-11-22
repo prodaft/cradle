@@ -109,7 +109,6 @@ def _mapping_conflict_guard():
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="mappings_subclasses_list",
         summary="Get class mapping subclasses",
         description="Returns a list of all subclasses of ClassMapping with their names.",
         parameters=[
@@ -156,7 +155,6 @@ class ClassMappingSubclassesAPIView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="mappings_keys_schema",
         summary="Get mapping keys schema",
         description="Given a class name, return the possible field mappings.",
         responses={
@@ -197,7 +195,6 @@ class MappingKeysSchemaView(APIView):
         },
     ),
     post=extend_schema(
-        operation_id="mappings_schema_create",
         summary="Create mapping",
         description="Create a new mapping for a given class.",
         request={"application/json": MAPPING_REQUEST_SCHEMA},
@@ -251,7 +248,6 @@ class MappingSchemaView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="mappings_retrieve",
         summary="Get mapping",
         description="Return one mapping of a given class.",
         responses={
@@ -265,7 +261,6 @@ class MappingSchemaView(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="mappings_partial_update",
         summary="Update mapping",
         description="Update an existing mapping of a given class.",
         request={"application/json": MAPPING_REQUEST_SCHEMA},
@@ -282,7 +277,6 @@ class MappingSchemaView(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="mappings_destroy",
         summary="Delete mapping",
         description="Delete a mapping instance for a given class.",
         responses={

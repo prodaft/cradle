@@ -27,11 +27,10 @@ from ..serializers import ArtifactSerializer, EntrySerializer
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="entries_entries_create",
         summary="Create an artifact",
         description=(
             "Creates an artifact. `type` may be omitted or set to `artifact`; entities are created at "
-            "`POST /entries/entities/`."
+            "`POST /entities/`."
         ),
         request=ArtifactSerializer,
         responses={
@@ -59,7 +58,7 @@ class EntryView(generics.CreateAPIView):
             raise ValidationError({"non_field_errors": ["Send the entry as a JSON object."]})
         entry_type = str(request.data.get("type") or EntryType.ARTIFACT.value).lower()
         if entry_type == EntryType.ENTITY.value:
-            raise InvalidEntryTypeException(detail="Create entities at /entries/entities/.")
+            raise InvalidEntryTypeException(detail="Create entities at /entities/.")
         if entry_type != EntryType.ARTIFACT.value:
             raise InvalidEntryTypeException(detail="That value is not recognized. Use artifact.")
 
@@ -87,7 +86,6 @@ class EntryDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        operation_id="entries_entries_retrieve",
         summary="Retrieve entry details",
         description="Returns detailed information about a specific entry by ID. Access control applies for entities.",
         responses={

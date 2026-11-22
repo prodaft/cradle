@@ -29,6 +29,21 @@ class PublishErrorCodes(ErrorCode):
         "Report Already Completed",
         "report-already-completed",
     )
+    REPORT_TEMPLATE_NOT_FOUND = (
+        status.HTTP_404_NOT_FOUND,
+        "Report Template Not Found",
+        "report-template-not-found",
+    )
+    REPORT_TEMPLATE_READ_ONLY = (
+        status.HTTP_409_CONFLICT,
+        "Report Template Read Only",
+        "report-template-read-only",
+    )
+    REPORT_TEMPLATE_ASSET_NOT_FOUND = (
+        status.HTTP_404_NOT_FOUND,
+        "Report Template Asset Not Found",
+        "report-template-asset-not-found",
+    )
     REPORT_DELETE_FAILED = (
         status.HTTP_500_INTERNAL_SERVER_ERROR,
         "Report Delete Failed",
@@ -72,6 +87,24 @@ class ReportDeleteFailedException(CradleAPIException):
     error_code = PublishErrorCodes.REPORT_DELETE_FAILED
 
 
+class ReportTemplateNotFoundException(CradleAPIException):
+    """Exception raised when a report template is not found."""
+
+    error_code = PublishErrorCodes.REPORT_TEMPLATE_NOT_FOUND
+
+
+class ReportTemplateReadOnlyException(CradleAPIException):
+    """Exception raised when changing a built-in or system report template."""
+
+    error_code = PublishErrorCodes.REPORT_TEMPLATE_READ_ONLY
+
+
+class ReportTemplateAssetNotFoundException(CradleAPIException):
+    """Exception raised when a report template asset is not found."""
+
+    error_code = PublishErrorCodes.REPORT_TEMPLATE_ASSET_NOT_FOUND
+
+
 __all__ = [
     "ExportFormatNotFoundException",
     "NotesNotFoundException",
@@ -80,4 +113,7 @@ __all__ = [
     "ReportAlreadyGeneratingException",
     "ReportDeleteFailedException",
     "ReportNotFoundException",
+    "ReportTemplateAssetNotFoundException",
+    "ReportTemplateNotFoundException",
+    "ReportTemplateReadOnlyException",
 ]

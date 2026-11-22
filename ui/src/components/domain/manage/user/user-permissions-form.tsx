@@ -202,7 +202,7 @@ export default function UserPermissionsForm({
             await Promise.all(
                 updates.map(async (update) => {
                     const { error, response } = await fetchClient.PUT(
-                        '/entries/entities/{entity_id}/access/users/{user_id}/',
+                        '/entities/{entity_id}/access/users/{user_id}/',
                         {
                             params: {
                                 path: {

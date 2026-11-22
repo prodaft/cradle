@@ -39,7 +39,7 @@ export default function ManageEnrichmentList() {
 
     const { data: enrichers = [], isPending } = $api.useQuery(
         'get',
-        '/intelio/enrichers/',
+        '/enrichers/',
         { params: { query: applied ? { search: applied } : {} } },
         {
             meta: {
@@ -49,9 +49,15 @@ export default function ManageEnrichmentList() {
         },
     );
 
+    const [lastActive, setLastActive] = useState<EnricherItem | null>(null);
     const tab: string | undefined =
         (search.tab as string | undefined) ??
+        lastActive?.class_name ??
         (enrichers.length > 0 ? enrichers[0]?.class_name : undefined);
+    const listedActive = tab ? enrichers.find((e) => e.class_name === tab) : undefined;
+    if (listedActive && listedActive !== lastActive) setLastActive(listedActive);
+    const activeEnricher =
+        listedActive ?? (lastActive?.class_name === tab ? lastActive : null);
 
     const selectEnricher = (item: EnricherItem) => {
         router.navigate({
@@ -60,8 +66,6 @@ export default function ManageEnrichmentList() {
             replace: true,
         });
     };
-
-    const activeEnricher = tab ? enrichers.find((e) => e.class_name === tab) : null;
 
     return (
         <div className='w-full h-full'>

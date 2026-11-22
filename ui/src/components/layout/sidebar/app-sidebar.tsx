@@ -10,6 +10,7 @@ import {
     Crown,
     Database,
     FileBarChart,
+    FileCog,
     FileText,
     HelpCircle,
     Layers,
@@ -65,6 +66,7 @@ export function AppSidebar({
         '/manage/teams',
         '/manage/users',
         '/manage/enrichment',
+        '/manage/report-templates',
         '/manage/settings',
     ];
     const isManageActive = manageRoutes.some(isActive);
@@ -183,6 +185,11 @@ export function AppSidebar({
                                                         title: 'Enrichment',
                                                         url: '/manage/enrichment',
                                                         icon: Sparkles,
+                                                    },
+                                                    {
+                                                        title: 'Report Templates',
+                                                        url: '/manage/report-templates',
+                                                        icon: FileCog,
                                                     },
                                                     {
                                                         title: 'Settings',

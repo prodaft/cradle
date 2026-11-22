@@ -140,7 +140,6 @@ file_upload_flow = PresignedUploadFlow(
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="files_uploads_create",
         summary="Initiate file upload",
         description="Generates a presigned URL for uploading a file. Checks user's upload quota before generating URL. Returns upload_id, presigned_url, object_key, and expires_at. The upload must be finalized within the expiration time.",
         request=FileUploadInitiateSerializer,
@@ -179,7 +178,6 @@ class FileUpload(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="files_uploads_finalize_create",
         summary="Finalize file upload",
         description="Verifies the file was uploaded to storage and creates a FileReference. Optionally connects the file to a note.",
         request=FileUploadFinalizeSerializer,
@@ -243,7 +241,6 @@ def _get_file_or_404(user, file_id: uuid.UUID, *, write: bool = False) -> FileRe
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="files_download_retrieve",
         summary="Get file download URL",
         description="Generates a presigned URL for downloading a file.",
         responses={
@@ -277,7 +274,6 @@ class FileDownload(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="files_process_create",
         summary="Process an uploaded file",
         description="Triggers processing for a file (calculates hashes, mimetype, etc.).",
         request=None,
@@ -300,7 +296,6 @@ class FileProcess(APIView):
 
 @extend_schema_view(
     delete=extend_schema(
-        operation_id="files_destroy",
         summary="Delete a file reference",
         description="Deletes a file reference and removes the associated file from storage.",
         responses={

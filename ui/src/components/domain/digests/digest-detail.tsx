@@ -1,3 +1,4 @@
+import { EntryChip } from '@/components/base/entry-chip/entry-chip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusIcon } from '@/components/base/status-icon/status-icon';
 import { Badge } from '@/components/custom/badge';
@@ -19,6 +20,7 @@ import {
     FREE_TEXT_SCHEMA,
     type SearchState,
 } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import {
     CalendarIcon,
     CaretDownIcon,
@@ -33,20 +35,15 @@ import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
 import { type PaginationState, type Updater, useTable } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
-import { format } from 'date-fns';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type DigestRelation = components['schemas']['DigestRelation'];
 type DigestNote = components['schemas']['DigestNote'];
-type EntrySerializerMinimal = components['schemas']['EntrySerializerMinimal'];
 
 type DigestTab = 'relations' | 'notes' | 'warnings' | 'errors';
 
 /** How often a digest that is still being processed is refetched. */
 const WORKING_REFETCH_MS = 5000;
-
-const formatDate = (value?: string) =>
-    value ? format(new Date(value), 'dd/MM/yyyy, HH:mm') : 'N/A';
 
 /** "files_downloaded" -> "Files downloaded" */
 const summaryLabel = (key: string) => {
@@ -56,23 +53,6 @@ const summaryLabel = (key: string) => {
 
 const messageText = (message: unknown) =>
     typeof message === 'string' ? message : JSON.stringify(message);
-
-function EntryChip({ entry }: { entry?: EntrySerializerMinimal | null }) {
-    if (!entry) return <span className='text-muted-foreground'>—</span>;
-    return (
-        <div className='flex min-w-0 items-center gap-2'>
-            <Badge
-                className={`rounded-full flex-shrink-0 ${entry.color ? '' : 'bg-muted'}`}
-                style={entry.color ? { backgroundColor: entry.color } : undefined}
-            >
-                {entry.subtype}
-            </Badge>
-            <span className='truncate text-foreground' title={entry.name}>
-                {entry.name}
-            </span>
-        </div>
-    );
-}
 
 function MessageList({
     messages,
@@ -168,7 +148,7 @@ export default function DigestDetail() {
         isError,
     } = $api.useQuery(
         'get',
-        '/intelio/digests/{digest_id}/',
+        '/digests/{digest_id}/',
         { params: { path: { digest_id: id } } },
         {
             enabled: !!id,
@@ -198,7 +178,7 @@ export default function DigestDetail() {
     const relationsSearch = relationsPaging.applied.q;
     const { data: relationsPage, isFetching: isRelationsFetching } = $api.useQuery(
         'get',
-        '/intelio/digests/{digest_id}/relations/',
+        '/digests/{digest_id}/relations/',
         {
             params: {
                 path: { digest_id: id },
@@ -222,7 +202,7 @@ export default function DigestDetail() {
     const notesSearch = notesPaging.applied.q;
     const { data: notesPage, isFetching: isNotesFetching } = $api.useQuery(
         'get',
-        '/intelio/digests/{digest_id}/notes/',
+        '/digests/{digest_id}/notes/',
         {
             params: {
                 path: { digest_id: id },
@@ -300,7 +280,7 @@ export default function DigestDetail() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='flex items-center justify-between gap-2 w-40'>
-                        <span>{formatDate(row.original.created_at)}</span>
+                        <span>{formatDateTime(row.original.created_at)}</span>
                         {row.getCanExpand() && (
                             <CaretDownIcon
                                 className={`size-4 text-muted-foreground transition-transform flex-shrink-0 ${row.getIsExpanded() ? 'rotate-180' : ''}`}
@@ -334,6 +314,7 @@ export default function DigestDetail() {
                 <JsonView
                     value={row.original.details as object}
                     collapsed={2}
+                    shortenTextAfterLength={0}
                     displayDataTypes={false}
                     displayObjectSize={false}
                     enableClipboard={true}
@@ -390,7 +371,9 @@ export default function DigestDetail() {
                 id: 'created_at',
                 header: 'Created At',
                 cell: ({ row }) => (
-                    <div className='w-36'>{formatDate(row.original.created_at)}</div>
+                    <div className='w-36'>
+                        {formatDateTime(row.original.created_at)}
+                    </div>
                 ),
             },
         ],
@@ -442,7 +425,7 @@ export default function DigestDetail() {
                     <Badge variant='secondary'>{digest.display_name}</Badge>
                     <div className='flex items-center gap-1.5'>
                         <CalendarIcon size={14} weight='bold' />
-                        <span>{formatDate(digest.created_at)}</span>
+                        <span>{formatDateTime(digest.created_at)}</span>
                     </div>
                     {digest.created_by && (
                         <div className='flex items-center gap-1.5'>

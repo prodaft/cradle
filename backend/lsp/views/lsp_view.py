@@ -24,7 +24,6 @@ from ..utils import get_lsp_pack
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="lsp_types_retrieve",
         summary="Get LSP Types",
         description="Returns LSP type definitions grouped by subtype, excluding internal types (alias, note, file, digest, enrichment). Response is a map of subtype -> type definition.",
         responses={
@@ -57,7 +56,6 @@ class LspTypes(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="lsp_trie_retrieve",
         summary="Get LSP Completion Trie",
         description="Returns LSP completion trie data for entity types and types with options (excluding internal and regex-only types). Used for autocomplete suggestions in the LSP interface.",
         parameters=[

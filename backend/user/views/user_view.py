@@ -5,10 +5,12 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Prefetch
 from django.db.utils import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
+from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.generics import ListCreateAPIView
@@ -71,7 +73,6 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_list",
         summary="List users",
         description="Returns a paginated list of all users. Only available to admin users.",
         parameters=[
@@ -98,7 +99,6 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
         },
     ),
     post=extend_schema(
-        operation_id="users_create",
         summary="Create user",
         description="Creates a new user account. Only available to admin users.",
         request=UserCreateSerializerAdmin,
@@ -125,7 +125,18 @@ class UserList(ListCreateAPIView):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return CradleUser.objects.none()
-        return CradleUser.objects.all().order_by("username")
+        return (
+            CradleUser.objects.prefetch_related(
+                "external_identities",
+                Prefetch(
+                    "totpdevice_set",
+                    queryset=TOTPDevice.objects.filter(confirmed=True),
+                    to_attr="confirmed_totp_devices",
+                ),
+            )
+            .all()
+            .order_by("username")
+        )
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -158,7 +169,6 @@ class UserList(ListCreateAPIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_signup_create",
         summary="User signup",
         description="Creates a new user account. Available to unauthenticated users.",
         request=UserCreateSerializer,
@@ -219,7 +229,6 @@ class SignupView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="auth_config",
         summary="Get auth config",
         description="Returns OAuth configuration metadata and signup status.",
         auth=[],
@@ -245,7 +254,6 @@ class UserConfigView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_retrieve",
         summary="Get user details",
         description="Returns details of a specific user. Regular users can only access their own details. Admin users can access any user's details.",  # noqa: E501
         responses={
@@ -257,7 +265,6 @@ class UserConfigView(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="users_update",
         summary="Update user details",
         description="Updates details of a specific user. Regular users can only update their own details. Admin users can update details of non-admin users.",  # noqa: E501
         request=UserUpdateSerializer,
@@ -272,7 +279,6 @@ class UserConfigView(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="users_destroy",
         summary="Delete user",
         description="Deletes a user account. Users can delete their own account; admins can delete non-admin users.",
         request=StepUpSerializer,
@@ -347,7 +353,6 @@ class UserDetail(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_me_retrieve",
         summary="Get current user details",
         description="Returns the authenticated user's own details.",
         responses={
@@ -359,7 +364,6 @@ class UserDetail(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="users_me_update",
         summary="Update current user details",
         description="Updates the authenticated user's own details.",
         request=UserUpdateSerializer,
@@ -374,7 +378,6 @@ class UserDetail(APIView):
         },
     ),
     delete=extend_schema(
-        operation_id="users_me_destroy",
         summary="Delete current user account",
         description="Deletes the authenticated user's own account.",
         request=StepUpSerializer,
@@ -396,7 +399,6 @@ class UserMeDetail(UserDetail):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_me_password_create",
         summary="Change Password",
         description="Allows authenticated users to change their password by providing their old password and a new password. All other sessions are revoked.",  # noqa: E501
         request=ChangePasswordSerializer,
@@ -434,7 +436,6 @@ class ChangePasswordView(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_password_create",
         summary="Set a user's password",
         description=(
             "Admins set a new password for another non-admin user. Requires the admin's own password (step-up). "
@@ -494,7 +495,6 @@ class _AdminUserAction(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_password_reset_create",
         summary="Send password reset email",
         description="Sends the user a password reset email. Admin only.",
         request=None,
@@ -518,7 +518,6 @@ class UserPasswordResetEmailView(_AdminUserAction):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_email_confirmation_create",
         summary="Send email confirmation",
         description="Sends the user a new email confirmation link. Admin only.",
         request=None,
@@ -545,7 +544,6 @@ class UserConfirmationEmailView(_AdminUserAction):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_simulate_create",
         summary="Simulate user",
         description="Signs the admin in as this (non-admin) user and ends the admin's own session. Admin only.",
         request=None,
@@ -589,7 +587,6 @@ class UserSimulateView(_AdminUserAction):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="users_api_key_create",
         summary="Generate API key",
         description="Generates a new API key for the specified user. Users can only "
         "generate keys for themselves, or admins can generate keys for non-admin users. "
@@ -607,7 +604,6 @@ class UserSimulateView(_AdminUserAction):
         },
     ),
     delete=extend_schema(
-        operation_id="users_api_key_destroy",
         summary="Revoke API key",
         description="Revokes the API key for the specified user. Users can revoke their own key; admins can revoke non-admin users' keys.",
         responses={
@@ -695,7 +691,6 @@ class EmailConfirm(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_password_reset_create",
         summary="Request password reset",
         description="Sends a password reset email to the user using their email address.",
         request=PasswordResetRequestSerializer,
@@ -731,7 +726,6 @@ class PasswordResetRequest(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="auth_password_reset_confirm_create",
         summary="Reset password with token",
         description="Resets user password using a valid reset token and new password. All sessions are revoked.",
         request=PasswordResetConfirmSerializer,
@@ -778,7 +772,6 @@ class PasswordResetConfirm(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_default_note_template_retrieve",
         summary="Get default note template",
         description="Returns the user's default note template. Users can only retrieve their own template.",
         responses={
@@ -791,7 +784,6 @@ class PasswordResetConfirm(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="users_default_note_template_partial_update",
         summary="Update default note template",
         description="Updates a user's default note template. Users can only update their own template.",
         request=DefaultNoteTemplateSerializer,
@@ -842,7 +834,6 @@ class DefaultNoteTemplateView(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="users_me_default_note_template_retrieve",
         summary="Get current user's default note template",
         description="Returns the authenticated user's default note template.",
         responses={
@@ -855,7 +846,6 @@ class DefaultNoteTemplateView(APIView):
         },
     ),
     patch=extend_schema(
-        operation_id="users_me_default_note_template_partial_update",
         summary="Update current user's default note template",
         description="Updates the authenticated user's default note template.",
         request=DefaultNoteTemplateSerializer,
@@ -982,7 +972,6 @@ class UserMeSessionsListView(UserSessionsListView):
 
 @extend_schema_view(
     delete=extend_schema(
-        operation_id="users_sessions_destroy",
         summary="Revoke user session",
         description="Revokes a specific session by ID. Users can revoke their own sessions; admins can revoke non-admin users' sessions.",
         responses={
@@ -1015,7 +1004,6 @@ class UserSessionRevokeView(APIView):
 
 @extend_schema_view(
     delete=extend_schema(
-        operation_id="users_me_sessions_destroy",
         summary="Revoke current user's session",
         description="Revokes a specific session for the authenticated user.",
         responses={

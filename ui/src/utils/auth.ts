@@ -42,7 +42,11 @@ function isManager(): boolean {
     return role === 'manager' || role === 'admin';
 }
 
-const ADMIN_MANAGE_PATHS = ['/manage/users', '/manage/settings'];
+const ADMIN_MANAGE_PATHS = [
+    '/manage/users',
+    '/manage/settings',
+    '/manage/report-templates',
+];
 // Team leads need not be managers, so team pages and entity settings stay open to everyone;
 // the API decides what each user may see there.
 const TEAM_MANAGE_PATHS = [/^\/manage\/teams(\/|$)/, /^\/manage\/entities\/[^/]+\/?$/];

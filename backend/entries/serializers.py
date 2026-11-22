@@ -1,18 +1,13 @@
-"""Serializers for entries, entry classes, relations, and attachments."""
+"""Serializers for entries, entry classes, and relations."""
 
 from collections.abc import Mapping
-from datetime import timedelta
 
-from django.db.models import Q
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.plumbing import ResolvedComponent
 from drf_spectacular.utils import Direction, extend_schema_field
 from rest_framework import serializers
 
 from core.exceptions import PermissionDeniedException
-from file_transfer.s3_utils import presign_get
-from file_transfer.storage import RelationStorage
-from file_transfer.uploads.flows import sanitize_upload_filename
 from teams.exceptions import TeamNotFoundException
 from teams.models import Team
 from teams.serializers import TeamSummarySerializer
@@ -29,7 +24,7 @@ from .exceptions import (
     InvalidAliasTargetException,
     InvalidEntryException,
 )
-from .models import Attachment, Entry, EntryClass, Relation
+from .models import Entry, EntryClass, Relation
 
 
 class EntryListCompressedTreeSerializerExtension(OpenApiSerializerExtension):
@@ -118,27 +113,6 @@ class EntryListCompressedTreeSerializerExtension(OpenApiSerializerExtension):
         ]
 
 
-class EntryTypesCompressedTreeSerializerExtension(OpenApiSerializerExtension):
-    """OpenAPI schema extension for EntryTypesCompressedTreeSerializer."""
-
-    target_class = "entries.serializers.EntryTypesCompressedTreeSerializer"
-
-    def map_serializer(self, auto_schema, direction):
-        # Define the schema for the serializer
-        return {"type": "array", "items": {"type": "string"}}
-
-    def get_schema_operation_parameters(self, auto_schema, *args, **kwargs):
-        return [
-            {
-                "name": "fields",
-                "in": "query",
-                "description": "Comma-separated list of fields to include in the serialized output",
-                "schema": {"type": "string"},
-                "example": "name",
-            }
-        ]
-
-
 def flatten_entry_class_schema(auto_schema, schema: dict, serializer) -> dict:
     """Swap the nested ``entry_class`` property of a response schema for the fields ``to_representation`` lifts out.
 
@@ -210,24 +184,6 @@ class EntryListCompressedTreeSerializer(serializers.BaseSerializer):
             self.add_to_tree(tree, entry)
 
         return tree
-
-
-class EntryTypesCompressedTreeSerializer(serializers.BaseSerializer):
-    """Serialize unique entry subtypes as a flat list."""
-
-    def __init__(self, *args, exclude=None, fields=("name",), **kwargs):
-        self.fields = fields
-        self.exclude = exclude if exclude is not None else []
-        super().__init__(*args, **kwargs)
-
-    def to_representation(self, data):
-        unique_subtypes = (
-            data.filter(~Q(entry_class__subtype__in=self.exclude))
-            .values_list("entry_class__subtype", flat=True)
-            .distinct()
-        )
-
-        return list(unique_subtypes)
 
 
 class EntryClassSerializerMinimal(serializers.ModelSerializer):
@@ -422,7 +378,7 @@ class EntryClassSerializerNoTeams(EntryClassSerializer):
 
 
 class EntryClassSerializerCount(EntryClassSerializer):
-    """Entry class with entry count (admin only, capped at 100)."""
+    """Entry class with its exact entry count (admin only)."""
 
     count = serializers.SerializerMethodField(read_only=True)
 
@@ -447,12 +403,8 @@ class EntryClassSerializerCount(EntryClassSerializer):
         ]
 
     def get_count(self, obj) -> int:
-        if hasattr(obj, "entry_count"):
-            return min(obj.entry_count, 100)
-
-        entry_count = Entry.objects.filter(entry_class=obj).values("id")[:101].count()
-        entry_count = min(entry_count, 100)
-        return entry_count
+        """Exact entry count; callers must annotate the queryset with ``entry_count``."""
+        return obj.entry_count
 
 
 class NextNameResponseSerializer(serializers.Serializer):
@@ -841,67 +793,3 @@ class RelationSerializer(serializers.ModelSerializer):
             "reason": {"help_text": "Why the relation exists"},
             "details": {"help_text": "Additional relation metadata"},
         }
-
-
-class AttachmentSerializer(serializers.ModelSerializer):
-    """Serializer for Attachment model with presigned download URL."""
-
-    presigned_url = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Attachment
-        fields = [
-            "id",
-            "name",
-            "type",
-            "context",
-            "presigned_url",
-        ]
-        read_only_fields = ["id", "presigned_url"]
-        extra_kwargs = {
-            "name": {"help_text": "Attachment display name"},
-            "type": {"help_text": "Attachment type (e.g. screenshot, document)"},
-            "context": {"help_text": "Context where the attachment was added"},
-        }
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_presigned_url(self, obj):
-        """Generate presigned URL for attachment download."""
-        if not obj.file:
-            return None
-
-        try:
-            return presign_get(
-                RelationStorage.bucket_name,
-                obj.file.name,
-                expires_in=int(timedelta(days=7).total_seconds()),
-                response_content_disposition=(
-                    f'attachment; filename="{sanitize_upload_filename(obj.name, default="download")}"'
-                ),
-            )
-        except Exception:
-            return None
-
-
-class RelationDetailSerializer(serializers.ModelSerializer):
-    """Detailed serializer for Relation with attachments."""
-
-    src = EntrySerializerMinimal(source="e1", read_only=True, help_text="Source entry")
-    dst = EntrySerializerMinimal(source="e2", read_only=True, help_text="Destination entry")
-    attachments = AttachmentSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = Relation
-        fields = [
-            "id",
-            "src",
-            "dst",
-            "reason",
-            "reason_context",
-            "details",
-            "virtual",
-            "attachments",
-            "created_at",
-        ]
-        read_only_fields = ["created_at", "id"]
-        ref_name = "RelationDetail"

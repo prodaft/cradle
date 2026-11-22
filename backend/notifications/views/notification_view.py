@@ -167,7 +167,6 @@ class NotificationDetail(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        operation_id="notifications_partial_update",
         summary="Update Notification",
         description="Update a notification's read/unread status by providing its ID.",  # noqa: E501
         request=UpdateNotificationSerializer,
@@ -192,7 +191,6 @@ class NotificationDetail(APIView):
 
 @extend_schema_view(
     post=extend_schema(
-        operation_id="notifications_mark_read_create",
         summary="Mark notifications as read",
         description=(
             "Marks all of the authenticated user's unread notifications (``is_unread``) as read. "
@@ -218,7 +216,6 @@ class NotificationMarkRead(APIView):
 
 @extend_schema_view(
     get=extend_schema(
-        operation_id="notifications_unread_count_retrieve",
         summary="Unread Notifications Count",
         description="Retrieve the number of unread notifications for the authenticated user.",
         responses={
