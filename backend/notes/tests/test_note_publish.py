@@ -38,6 +38,20 @@ class NotePublishTest(NotesTestCase):
         note.refresh_from_db()
         self.assertFalse(note.fleeting)
 
+    def test_malformed_frontmatter_entries_are_400(self):
+        client = APIClient()
+        headers = {"HTTP_COOKIE": f"access_token={session_access_token(self.user)}"}
+        # A list item that is not text, a date YAML has already parsed, and a bare number.
+        for entries in ("ip:\n    - 123", "ip:\n    1.1.1.1: 2026-11-27", "ip: 5"):
+            with self.subTest(entries=entries):
+                content = f"---\nentries:\n  {entries}\n---\nbody"
+                note = Note.objects.create(author=self.user, content=content, fleeting=True)
+
+                response = client.post(reverse("note_publish", kwargs={"note_id": note.id}), **headers)
+
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["code"], "INVALID_REQUEST")
+
 
 class NoteUnpublishTest(NotesTestCase):
     def setUp(self):

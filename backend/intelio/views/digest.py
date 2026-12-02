@@ -11,13 +11,12 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.generics import GenericAPIView
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
 from core.utils import validate_order_by
@@ -38,7 +37,6 @@ from file_transfer.uploads.exceptions import (
 )
 from notes.models import Note
 from query.exceptions import QueryErrorCodes
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 
 from ..constants import INTELIO_RELATION_SEARCH_FIELDS
 from ..enums import DigestStatus
@@ -65,21 +63,6 @@ from ..tasks import start_digest
 NOTE_SEARCH_FIELDS = ("title", "description")
 
 _SEARCH_PARAMETER_HINT = 'Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards.'
-_PAGE_PARAMETERS = [
-    OpenApiParameter(
-        name="page",
-        type=int,
-        location=OpenApiParameter.QUERY,
-        description="Page number for pagination",
-    ),
-    OpenApiParameter(
-        name="page_size",
-        type=int,
-        location=OpenApiParameter.QUERY,
-        description="Number of results to return per page. Max 100.",
-        default=10,
-    ),
-]
 _LIST_ERROR_RESPONSES = {
     **get_error_responses(
         IntelIOErrorCodes.DIGEST_NOT_FOUND,
@@ -167,9 +150,6 @@ digest_upload_flow = PresignedUploadFlow(
     methods=["POST"],
 )
 class DigestUploadAPIView(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def post(self, request: Request) -> Response:
         file_name, file_size = parse_initiate_request(request.data)
 
@@ -199,9 +179,6 @@ class DigestUploadAPIView(APIView):
     methods=["POST"],
 )
 class DigestUploadFinalizeAPIView(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def post(self, request: Request, upload_id: uuid.UUID) -> Response:
         serializer = DigestUploadFinalizeCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -237,9 +214,6 @@ class DigestUploadFinalizeAPIView(APIView):
 )
 class DigestSubclassesAPIView(APIView):
     """DRF API view that returns all BaseDigest subclasses with their names."""
-
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, *args, **kwargs) -> Response:
         subclasses = BaseDigest.__subclasses__()
@@ -297,19 +271,7 @@ class DigestSubclassesAPIView(APIView):
                 required=False,
                 type=OpenApiTypes.DATETIME,
             ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of digests to return per page. Max 200.",
-                default=10,
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="order_by",
                 type=str,
@@ -343,8 +305,6 @@ class DigestSubclassesAPIView(APIView):
     ),
 )
 class DigestAPIView(GenericAPIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser]
     serializer_class = BaseDigestSerializer
     queryset = BaseDigest.objects.all()
@@ -421,8 +381,6 @@ class DigestAPIView(GenericAPIView):
     ),
 )
 class DigestDetailAPIView(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = BaseDigestSerializer
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:
@@ -460,7 +418,7 @@ class DigestDetailAPIView(APIView):
                 ),
                 required=False,
             ),
-            *_PAGE_PARAMETERS,
+            *pagination_parameters(max_page_size=100),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(DigestRelationSerializer),
@@ -469,8 +427,6 @@ class DigestDetailAPIView(APIView):
     ),
 )
 class DigestRelationsAPIView(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:
@@ -501,7 +457,7 @@ class DigestRelationsAPIView(APIView):
                 description="Search the note title or description (case-insensitive). " + _SEARCH_PARAMETER_HINT,
                 required=False,
             ),
-            *_PAGE_PARAMETERS,
+            *pagination_parameters(max_page_size=100),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(DigestNoteSerializer),
@@ -510,8 +466,6 @@ class DigestRelationsAPIView(APIView):
     ),
 )
 class DigestNotesAPIView(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:

@@ -1,8 +1,15 @@
-"""URL routing for notes app: notes, snippets, files, graph, history, shares, share links, access requests."""
+"""URL routing for notes app: notes, snippets, files, graph, history (revisions, opens), shares, links, access requests."""
 
 from django.urls import path
 
 from .views.note_access_view import RequestNoteAccess
+from .views.note_history_view import (
+    NoteOpen,
+    NoteRevisionDetail,
+    NoteRevisionDiff,
+    NoteRevisionList,
+    NoteRevisionRestore,
+)
 from .views.note_share_view import (
     NoteShareDetail,
     NoteShareJoin,
@@ -13,7 +20,6 @@ from .views.note_share_view import (
 from .views.note_view import (
     NoteDetail,
     NoteGraph,
-    NoteHistory,
     NoteList,
     NotePublish,
     NoteRelink,
@@ -40,7 +46,15 @@ urlpatterns = [
     path("<uuid:note_id>/", NoteDetail.as_view(), name="note_detail"),
     path("<uuid:note_id>/publish/", NotePublish.as_view(), name="note_publish"),
     path("<uuid:note_id>/unpublish/", NoteUnpublish.as_view(), name="note_unpublish"),
-    path("<uuid:note_id>/history/", NoteHistory.as_view(), name="note_history"),
+    path("<uuid:note_id>/open/", NoteOpen.as_view(), name="note_open"),
+    path("<uuid:note_id>/revisions/", NoteRevisionList.as_view(), name="note_revision_list"),
+    path("<uuid:note_id>/revisions/<uuid:revision_id>/", NoteRevisionDetail.as_view(), name="note_revision_detail"),
+    path("<uuid:note_id>/revisions/<uuid:revision_id>/diff/", NoteRevisionDiff.as_view(), name="note_revision_diff"),
+    path(
+        "<uuid:note_id>/revisions/<uuid:revision_id>/restore/",
+        NoteRevisionRestore.as_view(),
+        name="note_revision_restore",
+    ),
     path("<uuid:note_id>/graph/", NoteGraph.as_view(), name="note_graph"),
     path("<uuid:note_id>/relink/", NoteRelink.as_view(), name="note_relink"),
     path("<uuid:note_id>/shares/", NoteShareList.as_view(), name="note_share_list"),

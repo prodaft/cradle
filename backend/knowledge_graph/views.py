@@ -2,14 +2,14 @@
 
 import datetime
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
+from django_filters.fields import IsoDateTimeField
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import BadRequestException, CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import LazyPaginator
 from core.validators import validate_int_list_param, validate_int_param, validate_page_param, validate_page_size
 from entries.exceptions import EntriesErrorCodes
@@ -95,7 +95,6 @@ class GraphPathFindView(APIView):
     """Find shortest paths between a source entry and destination entries."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = SubGraphSerializer
 
     def get(self, request: Request) -> Response:
@@ -115,14 +114,12 @@ class GraphPathFindView(APIView):
         max_date_raw = request.query_params.get("created_at_lte")
         try:
             min_date = (
-                parse_datetime(min_date_raw)
+                IsoDateTimeField().clean(min_date_raw)
                 if min_date_raw
                 else datetime.datetime.fromtimestamp(0, tz=datetime.timezone.utc)
             )
-            max_date = parse_datetime(max_date_raw) if max_date_raw else timezone.now()
-        except ValueError:
-            min_date = max_date = None
-        if min_date is None or max_date is None:
+            max_date = IsoDateTimeField().clean(max_date_raw) if max_date_raw else timezone.now()
+        except DjangoValidationError:
             raise BadRequestException(detail="Enter valid start and end values for the date range.")
 
         edges = get_edges_for_paths(start, ends, request.user, min_date, max_date)
@@ -155,20 +152,7 @@ class GraphPathFindView(APIView):
             description="Search depth (0-5)",
             default=1,
         ),
-        OpenApiParameter(
-            name="page",
-            type=int,
-            location=OpenApiParameter.QUERY,
-            description="Page number",
-            default=1,
-        ),
-        OpenApiParameter(
-            name="page_size",
-            type=int,
-            location=OpenApiParameter.QUERY,
-            description="Number of results per page",
-            default=200,
-        ),
+        *pagination_parameters(page_size=200),
         OpenApiParameter(
             name="query",
             type=str,
@@ -229,7 +213,6 @@ class GraphNeighborsView(APIView):
     """Get neighboring entries at a given depth with optional filters."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         source_id = validate_int_param(request.query_params.get("src"), param_name="src")
@@ -324,7 +307,6 @@ class GraphInaccessibleView(APIView):
     """List entity IDs that are reachable but inaccessible to the current user."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         source_id = validate_int_param(request.query_params.get("src"), param_name="src")
@@ -366,7 +348,6 @@ class KnowledgeGraphView(APIView):
     """Return the full knowledge graph accessible to the user."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         relations = Relation.objects.accessible(user=request.user)

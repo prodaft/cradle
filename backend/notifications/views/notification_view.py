@@ -13,13 +13,12 @@ from drf_spectacular.utils import (
     inline_serializer,
 )
 from rest_framework import serializers, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
@@ -65,19 +64,7 @@ def _get_notification_or_404(user: CradleUser, notification_id: UUID) -> Message
             "``POST /notifications/mark-read/``."
         ),  # noqa: E501
         parameters=[
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of notifications to return per page. Max 200.",
-                default=10,
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="unread_only",
                 type=bool,
@@ -126,7 +113,6 @@ class NotificationList(APIView):
     """List paginated notifications for the authenticated user."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
@@ -144,7 +130,7 @@ class NotificationList(APIView):
             qs = qs.unread()
 
         notifications = (
-            qs.select_subclasses()  # type: ignore
+            qs.select_related("new_user")
             .annotate(
                 is_unread_status=Case(
                     When(UNREAD, then=True),
@@ -164,7 +150,6 @@ class NotificationDetail(APIView):
     """Update a single notification (e.g. mark as unread)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     @extend_schema(
         summary="Update Notification",
@@ -207,7 +192,6 @@ class NotificationMarkRead(APIView):
     """Mark the user's unread notifications as read."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         MessageNotification.objects.filter(user=cast(CradleUser, request.user), is_unread=True).update(is_unread=False)
@@ -228,7 +212,6 @@ class NotificationUnread(APIView):
     """Return the count of unread notifications."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         """Return the number of unread notifications for the user."""

@@ -1,3 +1,4 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -9,7 +10,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
     ArrowClockwiseIcon,
     ArrowsLeftRightIcon,
@@ -22,6 +22,7 @@ import {
     FileTextIcon,
     GraphIcon,
     LightbulbIcon,
+    LinkSimpleIcon,
     MagnifyingGlassIcon,
     PaperclipIcon,
     PaperPlaneTiltIcon,
@@ -91,25 +92,21 @@ export default function ActionsDropdown({
 }: ActionsDropdownProps) {
     return (
         <DropdownMenu>
-            <Tooltip>
-                <TooltipTrigger
+            <TooltipHint label='Actions'>
+                <DropdownMenuTrigger
                     render={
-                        <DropdownMenuTrigger
-                            render={
-                                <Button
-                                    variant='ghost'
-                                    size='icon'
-                                    className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                    data-testid='actions-dropdown-btn'
-                                />
-                            }
+                        <Button
+                            aria-label='Actions'
+                            variant='ghost'
+                            size='icon'
+                            className='text-muted-foreground hover:bg-secondary hover:text-foreground'
+                            data-testid='actions-dropdown-btn'
                         />
                     }
                 >
                     <DotsThreeVerticalIcon weight='bold' />
-                </TooltipTrigger>
-                <TooltipContent>Actions</TooltipContent>
-            </Tooltip>
+                </DropdownMenuTrigger>
+            </TooltipHint>
             <DropdownMenuContent align='end' className='w-48'>
                 {/* View / editor mode options */}
                 <DropdownMenuItem
@@ -141,29 +138,23 @@ export default function ActionsDropdown({
                     )}
                 </DropdownMenuItem>
                 {!isFleeting && (
-                    <>
-                        <DropdownMenuItem
-                            onClick={() => setActiveView(ViewMode.GRAPH)}
-                            data-testid='graph-view-menu-item'
-                        >
-                            <GraphIcon width='16' height='16' />
-                            <span className='flex-1'>Graph</span>
-                            {activeView === ViewMode.GRAPH && (
-                                <CheckIcon weight='bold' />
-                            )}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onClick={() => setActiveView(ViewMode.HISTORY)}
-                            data-testid='history-view-menu-item'
-                        >
-                            <ClockCounterClockwiseIcon weight='bold' />
-                            <span className='flex-1'>History</span>
-                            {activeView === ViewMode.HISTORY && (
-                                <CheckIcon weight='bold' />
-                            )}
-                        </DropdownMenuItem>
-                    </>
+                    <DropdownMenuItem
+                        onClick={() => setActiveView(ViewMode.GRAPH)}
+                        data-testid='graph-view-menu-item'
+                    >
+                        <GraphIcon width='16' height='16' />
+                        <span className='flex-1'>Graph</span>
+                        {activeView === ViewMode.GRAPH && <CheckIcon weight='bold' />}
+                    </DropdownMenuItem>
                 )}
+                <DropdownMenuItem
+                    onClick={() => setActiveView(ViewMode.HISTORY)}
+                    data-testid='history-view-menu-item'
+                >
+                    <ClockCounterClockwiseIcon weight='bold' />
+                    <span className='flex-1'>History</span>
+                    {activeView === ViewMode.HISTORY && <CheckIcon weight='bold' />}
+                </DropdownMenuItem>
                 {/* Reading mode toggle & editor tools */}
                 {activeView === ViewMode.CONTENT && (
                     <>
@@ -215,6 +206,16 @@ export default function ActionsDropdown({
                             <PaperclipIcon weight='bold' />
                             <span className='flex-1'>Files</span>
                             {sidebarSections.includes('files') && (
+                                <CheckIcon weight='bold' />
+                            )}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => toggleSidebarSection('references')}
+                            data-testid='toggle-references-menu-item'
+                        >
+                            <LinkSimpleIcon weight='bold' />
+                            <span className='flex-1'>References</span>
+                            {sidebarSections.includes('references') && (
                                 <CheckIcon weight='bold' />
                             )}
                         </DropdownMenuItem>

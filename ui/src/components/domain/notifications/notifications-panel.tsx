@@ -1,5 +1,6 @@
 import { PageLoader } from '@/components/base/page-loader';
 import { Badge } from '@/components/custom/badge';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import {
     Empty,
@@ -11,7 +12,6 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
 import { BellRingingIcon, XIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -147,27 +147,22 @@ export default function NotificationsPanel({
                         Notifications
                     </h2>
                     {unreadCount > 0 && (
-                        <Badge variant='default' className='min-w-5 tabular-nums'>
+                        <Badge variant='default' className='tabular-nums'>
                             {unreadCount > 99 ? '99+' : unreadCount}
                         </Badge>
                     )}
                 </div>
                 {onClose && (
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    onClick={onClose}
-                                    aria-label='Close notifications'
-                                />
-                            }
+                    <TooltipHint label='Close'>
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={onClose}
+                            aria-label='Close notifications'
                         >
                             <XIcon weight='bold' />
-                        </TooltipTrigger>
-                        <TooltipContent>Close</TooltipContent>
-                    </Tooltip>
+                        </Button>
+                    </TooltipHint>
                 )}
             </div>
 
@@ -182,7 +177,7 @@ export default function NotificationsPanel({
                                 <Badge
                                     variant='secondary'
                                     size='sm'
-                                    className='min-w-4 tabular-nums'
+                                    className='tabular-nums'
                                 >
                                     {unreadCount > 99 ? '99+' : unreadCount}
                                 </Badge>

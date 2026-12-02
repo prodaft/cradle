@@ -8,7 +8,6 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.db.utils import IntegrityError
 from django.urls import reverse
-from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -20,7 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
 from core.throttling import AuthRateThrottle
@@ -30,7 +29,7 @@ from management.serializers import ManagementActionResponseSerializer
 from management.settings import system_settings
 from notifications.models import MessageNotification, NewUserNotification
 
-from ..authentication import APIKeyAuthentication, CookieJWTAuthentication
+from ..authentication import CookieJWTAuthentication
 from ..exceptions import (
     ActionNotAllowedException,
     CurrentPasswordIncorrectException,
@@ -66,6 +65,7 @@ from ..serializers import (
     UserSimulateResponseSerializer,
     UserUpdateSerializer,
 )
+from ..utils.link_tokens import LinkTokenStatus, password_reset_tokens
 from ..utils.lookup import resolve_visible_user
 from ..utils.step_up import require_step_up, validate_step_up
 from ..utils.tokens import current_refresh_jti, record_session, set_token_cookies, token_expires_at
@@ -76,18 +76,7 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
         summary="List users",
         description="Returns a paginated list of all users. Only available to admin users.",
         parameters=[
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number",
-            ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of results per page",
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(UserRetrieveSerializer),
@@ -115,7 +104,6 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
 class UserList(ListCreateAPIView):
     """List or create users. Admin only."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
     pagination_class = TotalPagesPagination
     serializer_class = UserRetrieveSerializer
@@ -295,9 +283,6 @@ class UserConfigView(APIView):
     ),
 )
 class UserDetail(APIView):
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request, user_id: str | UUID) -> Response:
         initiator = cast(CradleUser, request.user)
         user = resolve_visible_user(initiator, user_id)
@@ -416,7 +401,6 @@ class ChangePasswordView(APIView):
     """An endpoint for users to change their password if they know their old password."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         user: CradleUser = request.user
@@ -568,6 +552,7 @@ class UserSimulateView(_AdminUserAction):
             UserSession.objects.filter(refresh_token_jti=admin_jti).revoke()
 
         refresh = TokenObtainSerializer.get_token(user)
+        refresh["simulated"] = True
         access = refresh.access_token
         record_session(request, user, refresh)
         response = Response(
@@ -618,8 +603,6 @@ class UserSimulateView(_AdminUserAction):
 )
 class APIKey(APIView):
     serializer_class = APIKeyResponseSerializer
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def _get_user_and_check_permission(self, user: CradleUser, user_id: str | UUID) -> CradleUser:
         target = resolve_visible_user(user, user_id)
@@ -674,7 +657,7 @@ class EmailConfirm(APIView):
 
         user = serializer.user
 
-        if user.email_confirmation_token_expires_at < timezone.now():
+        if serializer.expired:
             if user.send_email_confirmation():
                 detail = "Your confirmation link has expired. A new one was sent to your email."
             else:
@@ -682,9 +665,7 @@ class EmailConfirm(APIView):
             raise EmailConfirmationFailedException(detail=detail)
 
         user.email_confirmed = True
-        user.email_confirmation_token = None
-        user.email_confirmation_token_expires_at = None
-        user.save(update_fields=["email_confirmed", "email_confirmation_token", "email_confirmation_token_expires_at"])
+        user.save(update_fields=["email_confirmed"])
 
         return Response({"detail": "Email confirmed."}, status=status.HTTP_200_OK)
 
@@ -757,12 +738,8 @@ class PasswordResetConfirm(APIView):
         password = serializer.validated_data["password"]
 
         with transaction.atomic():
-            try:
-                user = CradleUser.objects.active().select_for_update().get(password_reset_token=token)
-            except CradleUser.DoesNotExist:
-                raise InvalidPasswordResetLinkException(detail="The password reset link is invalid or has expired.")
-
-            if user.password_reset_token_expires_at < timezone.now():
+            user = password_reset_tokens.get_user(token, CradleUser.objects.active().select_for_update())
+            if user is None or password_reset_tokens.check_link_token(user, token) is not LinkTokenStatus.VALID:
                 raise InvalidPasswordResetLinkException(detail="The password reset link is invalid or has expired.")
 
             user.change_password(password)
@@ -800,7 +777,6 @@ class PasswordResetConfirm(APIView):
 )
 class DefaultNoteTemplateView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, user_id: str | UUID) -> Response:
         initiator = cast(CradleUser, request.user)
@@ -887,20 +863,7 @@ class UserMeDefaultNoteTemplateView(DefaultNoteTemplateView):
                 description="Comma-separated list of fields to order by. Prefix with '-' for descending. Valid fields: device_info, ip_address, created_at, last_activity_at, expires_at",
                 required=False,
             ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page size",
-                required=False,
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(UserSessionSerializer),
@@ -915,7 +878,6 @@ class UserMeDefaultNoteTemplateView(DefaultNoteTemplateView):
 )
 class UserSessionsListView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, user_id: str | UUID) -> Response:
@@ -987,7 +949,6 @@ class UserMeSessionsListView(UserSessionsListView):
 )
 class UserSessionRevokeView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def delete(self, request: Request, user_id: str | UUID, session_id: UUID) -> Response:
         """Revoke a specific session."""

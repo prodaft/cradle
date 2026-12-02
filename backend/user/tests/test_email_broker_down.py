@@ -1,15 +1,14 @@
 """Confirmation and reset emails when the message broker is unavailable."""
 
 import json
-from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
 from django.urls import reverse
-from django.utils import timezone
 
 from management.models import Setting
-from user.testing import session_access_token
+from user.testing import expired_link_token, session_access_token
+from user.utils.link_tokens import email_confirmation_tokens
 
 from ..models import CradleUser, UserRoles
 from .utils import UserTestCase
@@ -46,11 +45,9 @@ class EmailBrokerDownTest(UserTestCase):
         self.assertEqual(known.json(), unknown.json())
 
     def test_expired_confirmation_does_not_claim_a_resend(self, _delay):
-        self.user.email_confirmation_token = "t"
-        self.user.email_confirmation_token_expires_at = timezone.now() - timedelta(hours=1)
-        self.user.save()
+        token = expired_link_token(email_confirmation_tokens, self.user)
 
-        response = self.post("auth_email_confirm", {"token": "t"})
+        response = self.post("auth_email_confirm", {"token": token})
 
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn("could not be sent", str(response.content))

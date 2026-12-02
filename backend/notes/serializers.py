@@ -15,8 +15,9 @@ from management.settings import system_settings
 from user.models import CradleUser
 from user.serializers import EssentialUserRetrieveSerializer
 
-from .models import Note, NoteShare, NoteShareLink, Snippet
+from .models import Note, NoteRevision, NoteShare, NoteShareLink, Snippet
 from .processor.task_scheduler import TaskScheduler
+from .revisions import record_revision, revision_details
 
 
 def _serialize_entities(entries):
@@ -61,22 +62,32 @@ class NoteEditSerializer(serializers.ModelSerializer):
         fields = ["content", "base_content_hash"]
 
     def update(self, instance: Note, validated_data: dict[str, Any]):
+        """Apply the edit; with ``restore`` in the context it starts a new revision instead of merging."""
         user = self.context["request"].user
+        merge_revision = not self.context.get("restore", False)
         validated_data.pop("base_content_hash", None)
 
         if not instance.fleeting:
             content = validated_data.pop("content", None)
 
             if content is not None:
-                TaskScheduler(user, content=content, **validated_data).run_pipeline(instance, allow_invalid=True)
-        else:
-            content = validated_data.get("content")
-            if content is not None:
-                instance.content = content
-                instance.apply_metadata()
-                instance.editor = user
+                TaskScheduler(user, content=content, **validated_data).run_pipeline(
+                    instance, allow_invalid=True, merge_revision=merge_revision
+                )
+            return super().update(instance, validated_data)
 
-        return super().update(instance, validated_data)
+        content = validated_data.get("content")
+        content_changed = content is not None and content != instance.content
+        if content is not None:
+            instance.content = content
+            instance.apply_metadata()
+            instance.editor = user
+
+        instance = super().update(instance, validated_data)
+        revision, joined = record_revision(instance, user, merge=merge_revision)
+        if joined and content_changed:
+            instance.log_edit(user, revision_details(revision))
+        return instance
 
 
 class OptimizedEntryResponseSerializer(serializers.ModelSerializer):
@@ -414,6 +425,8 @@ class FleetingNoteSerializer(serializers.ModelSerializer):
         if title:
             note.title, note.description = title, description
         note.save(force_insert=True)
+        revision, _ = record_revision(note, user)
+        note.log_create(user, revision_details(revision))
         return note
 
     def update(self, instance, validated_data):
@@ -431,6 +444,46 @@ class FleetingNoteSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+class NoteRevisionSerializer(serializers.ModelSerializer):
+    """A version of a note, without its content."""
+
+    authors = EssentialUserRetrieveSerializer(
+        many=True, read_only=True, help_text="Users whose saves make up the revision; empty for system edits"
+    )
+
+    class Meta:
+        model = NoteRevision
+        fields = [
+            "id",
+            "content_hash",
+            "fleeting",
+            "parent",
+            "authors",
+            "created_at",
+            "updated_at",
+            "lines_added",
+            "lines_removed",
+        ]
+        read_only_fields = fields
+
+
+class NoteRevisionDetailSerializer(NoteRevisionSerializer):
+    """A version of a note, with its full content."""
+
+    class Meta(NoteRevisionSerializer.Meta):
+        fields = ["id", "content", *NoteRevisionSerializer.Meta.fields[1:]]
+        read_only_fields = fields
+
+
+class NoteRevisionDiffSerializer(serializers.Serializer):
+    """Unified diff between two versions of a note."""
+
+    base = serializers.UUIDField(
+        allow_null=True, help_text="Revision the diff starts from; null if there is no earlier visible revision"
+    )
+    diff = serializers.CharField(help_text="Unified diff (git format) from base to revision; empty if they match")
 
 
 class NoteShareSerializer(serializers.ModelSerializer):

@@ -85,9 +85,9 @@ class TemplatedMail(Mail):
 class ResetPasswordMail(TemplatedMail):
     """Password reset link email for users who forgot their password."""
 
-    def __init__(self, user) -> None:
+    def __init__(self, user, token: str) -> None:
         self.user = user
-        reset_url = f"{settings.FRONTEND_URL}/reset-password?token={user.password_reset_token}"
+        reset_url = f"{settings.FRONTEND_URL}/reset-password?token={token}"
         params = {
             "user": user,
             "reset_url": reset_url,
@@ -105,9 +105,9 @@ class ResetPasswordMail(TemplatedMail):
 class ConfirmationMail(TemplatedMail):
     """Email verification link for new user registration."""
 
-    def __init__(self, user) -> None:
+    def __init__(self, user, token: str) -> None:
         self.user = user
-        confirm_url = f"{settings.FRONTEND_URL}/confirm-email?token={user.email_confirmation_token}"
+        confirm_url = f"{settings.FRONTEND_URL}/confirm-email?token={token}"
         params = {
             "user": user,
             "confirmation_url": confirm_url,

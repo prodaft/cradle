@@ -44,14 +44,24 @@ export const validateSearchSchema = z.object({
 
 /**
  * Dashboard route: tab/heading plus notes list filters when the Notes tab is active.
- * Loose so other embedded tabs (files_*, enrichment, activity) keep their own params.
+ * Loose so other embedded tabs (files_*, enrichment, history) keep their own params.
  */
 export const dashboardValidateSearchSchema = validateSearchSchema
     .extend({
         heading: z.string().optional(),
-        tab: z
-            .enum(['notes', 'relations', 'files', 'enrichment', 'eventlog', 'entries'])
-            .optional(),
+        tab: z.preprocess(
+            (tab) => (tab === 'eventlog' ? 'history' : tab),
+            z
+                .enum([
+                    'notes',
+                    'relations',
+                    'files',
+                    'enrichment',
+                    'history',
+                    'entries',
+                ])
+                .optional(),
+        ),
     })
     .loose();
 

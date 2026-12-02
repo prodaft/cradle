@@ -21,6 +21,7 @@ from .exceptions import (
     UsernameUnavailableException,
 )
 from .models import CradleUser, UserSession
+from .utils.link_tokens import LinkTokenStatus, email_confirmation_tokens
 from .utils.validators import password_validator
 
 
@@ -181,7 +182,11 @@ class UserRetrieveSerializer(serializers.ModelSerializer):
             "two_factor_enabled",
             "oauth_connections",
             "vim_mode",
+            "date_joined",
+            "last_active_at",
         ]
+        read_only_fields = ["date_joined", "last_active_at"]
+        extra_kwargs = {"date_joined": {"help_text": "When the account was created"}}
 
     def get_has_password(self, obj) -> bool:
         """Return True if the user has a local password (vs OAuth-only)."""
@@ -288,19 +293,15 @@ class EmailConfirmSerializer(serializers.Serializer):
     token = serializers.CharField(required=True, help_text="Email confirmation token from the link")
 
     def validate(self, data):
+        """Set ``user`` and ``expired``; an unknown, forged or spent link is rejected."""
         token = data["token"]
-
-        if not token:
+        user = email_confirmation_tokens.get_user(token, CradleUser.objects.all())
+        status = email_confirmation_tokens.check_link_token(user, token) if user else LinkTokenStatus.INVALID
+        if status is LinkTokenStatus.INVALID:
             raise EmailConfirmationFailedException(detail="This confirmation link is invalid or has expired.")
 
-        try:
-            self.user = CradleUser.objects.get(email_confirmation_token=token)
-        except CradleUser.DoesNotExist, CradleUser.MultipleObjectsReturned:
-            raise EmailConfirmationFailedException(detail="This confirmation link is invalid or has expired.")
-
-        if self.user.email_confirmed:
-            raise EmailConfirmationFailedException(detail="This confirmation link is invalid or has expired.")
-
+        self.user = user
+        self.expired = status is LinkTokenStatus.EXPIRED
         return data
 
 

@@ -1,8 +1,7 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { dateRangeFromUrl, dayEndIso, dayStartIso } from '@/lib/search-query/dates';
@@ -154,27 +153,12 @@ export default function DigestsList() {
                     </p>
                 </div>
                 <div className='flex gap-2'>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    onClick={() => setIsUploadOpen(true)}
-                                    variant='default'
-                                />
-                            }
-                        >
+                    <TooltipHint label='Upload a new digest file' shortcut='Ctrl+D'>
+                        <Button onClick={() => setIsUploadOpen(true)} variant='default'>
                             <FilePlus />
                             New Digest
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            Upload a new digest file{' '}
-                            <KbdGroup>
-                                <Kbd>Ctrl</Kbd>
-                                <span>+</span>
-                                <Kbd>D</Kbd>
-                            </KbdGroup>
-                        </TooltipContent>
-                    </Tooltip>
+                        </Button>
+                    </TooltipHint>
                 </div>
             </div>
 

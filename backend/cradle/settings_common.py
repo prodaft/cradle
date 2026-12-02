@@ -51,7 +51,7 @@ INSTALLED_APPS = [
     "management.apps.ManagementConfig",
     "lsp.apps.LspConfig",
     "notifications.apps.NotificationsConfig",
-    "logs.apps.LogsConfig",
+    "history.apps.HistoryConfig",
     "file_transfer.apps.FileTransferConfig",
     "query.apps.QueryConfig",
     "access.apps.AccessConfig",
@@ -151,8 +151,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 10,
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "user.authentication.APIKeyAuthentication",
         "user.authentication.CookieJWTAuthentication",
+        "user.authentication.APIKeyAuthentication",
     ),
     "DEFAULT_SCHEMA_CLASS": "core.openapi.CradleAutoSchema",
     "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),

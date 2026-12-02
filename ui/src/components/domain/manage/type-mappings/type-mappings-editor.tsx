@@ -613,7 +613,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                             {unsavedChanges > 0 && (
                                 <Badge
                                     variant='outline'
-                                    className='text-amber-600 border-amber-600'
+                                    className='text-warning border-warning'
                                 >
                                     {unsavedChanges} unsaved
                                 </Badge>
@@ -629,7 +629,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
             <ScrollArea className='rounded-lg bg-muted/5 p-4 flex-1 h-[70vh]'>
                 <div className='overflow-hidden rounded-md border'>
                     <Table>
-                        <TableHeader className='sticky top-0 bg-background z-10'>
+                        <TableHeader className='sticky top-0 z-10 bg-table-header'>
                             <TableRow>
                                 {allColumns.map((column) => (
                                     <TableHead key={column}>
@@ -652,7 +652,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                                     key={index}
                                     className={cn(
                                         row.edited &&
-                                            'bg-amber-500/5 hover:bg-amber-500/10',
+                                            'bg-warning/5 hover:bg-warning/10',
                                     )}
                                 >
                                     {allColumns.map((column) => {

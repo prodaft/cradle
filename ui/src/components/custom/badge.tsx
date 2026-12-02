@@ -9,7 +9,7 @@ const badgeSizeVariants = cva('', {
     variants: {
         size: {
             default: '',
-            sm: 'h-4 px-1.5 py-0 text-[10px] leading-none',
+            sm: 'h-4 px-1.5 py-0 text-[0.625rem] leading-none',
         },
     },
 });

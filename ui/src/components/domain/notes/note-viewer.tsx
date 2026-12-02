@@ -1,5 +1,6 @@
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
+import { TooltipHint } from '@/components/custom/tooltip';
 import ShareNoteDialog from '@/components/domain/notes/dialogs/share-note-dialog';
 import RestrictedNote from '@/components/domain/notes/restricted-note';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
@@ -41,9 +42,8 @@ import {
 } from '@/components/ui/resizable';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth';
-import { queryKeys } from '@/hooks/query';
+import { apiKey, queryKeys } from '@/hooks/query';
 import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { CradleEditor } from '@/utils/editor/enhancements';
@@ -75,16 +75,21 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import ActivityList from '../activity/activity-list';
 import { EnrichmentRequestDialog } from '../enrichment';
 import GraphExplorer from '../graph/graph-explorer';
 import NoteGraphSearch from '../graph/note-graph-search';
 import ActionsDropdown from './actions-dropdown';
-import { ViewMode, type SidebarSection } from './constants';
+import {
+    SIDEBAR_SECTION_TITLES,
+    SIDEBAR_SECTIONS,
+    ViewMode,
+    type SidebarSection,
+} from './constants';
 import FilesOutline from './files-outline';
 import FindReplace from './find-replace';
+import NoteHistory from './note-history';
 import NoteOutline from './note-outline';
-import ReferenceTree from './reference-tree';
+import ReferencesOutline from './references-outline';
 import RichEditor from './rich-editor';
 import { useNoteFileUploads } from './use-note-file-uploads';
 
@@ -103,6 +108,7 @@ interface LocationState {
 }
 
 const EMPTY_FILES: FileReferenceWithNote[] = [];
+const EMPTY_ENTRY_CLASSES: string[] = [];
 
 const SIDEBAR_SECTIONS_KEY = 'noteSidebarSections';
 
@@ -113,9 +119,9 @@ function readSidebarSections(): SidebarSection[] {
             localStorage.getItem(SIDEBAR_SECTIONS_KEY) ?? 'null',
         );
         if (Array.isArray(stored)) {
-            return (['outline', 'files'] as const)
-                .filter((section) => stored.includes(section))
-                .sort((a, b) => stored.indexOf(a) - stored.indexOf(b));
+            return SIDEBAR_SECTIONS.filter((section) => stored.includes(section)).sort(
+                (a, b) => stored.indexOf(a) - stored.indexOf(b),
+            );
         }
     } catch {
         // Unreadable value: fall through to the default.
@@ -448,6 +454,22 @@ export default function NoteViewer() {
 
     const isRestricted = noteError?.status === 403;
 
+    const loggedOpenRef = useRef<string | null>(null);
+    const openedNoteId = noteData && !noteData.fleeting ? noteData.id : undefined;
+    useEffect(() => {
+        if (!openedNoteId || loggedOpenRef.current === openedNoteId) return;
+        loggedOpenRef.current = openedNoteId;
+        void fetchClient
+            .POST('/notes/{note_id}/open/', {
+                params: { path: { note_id: openedNoteId } },
+            })
+            .then(async () => {
+                const queryKey = apiKey('/history/');
+                await queryClient.cancelQueries({ queryKey });
+                await queryClient.invalidateQueries({ queryKey });
+            });
+    }, [openedNoteId, queryClient]);
+
     const dockPanelTab = useMemo((): DockPanelTabMetadata => {
         if (isError) {
             return {
@@ -627,8 +649,6 @@ export default function NoteViewer() {
                 setInitialMarkdown(editorDraftRef.current.markdownContent);
                 return;
             }
-            // The session ended before the server got the latest edits, so they're lost:
-            // show the saved note again rather than text that will never be saved.
             liveUnsentRef.current = false;
             toast.warning('Your latest changes to this note could not be saved.');
             const saved = queryClient.getQueryData<NoteRetrieve>(
@@ -806,7 +826,7 @@ export default function NoteViewer() {
     }, [markdownContent, jumpToPosition]);
 
     const sidebarSectionContent = (section: SidebarSection) => {
-        const title = section === 'files' ? 'Files' : 'Outline';
+        const title = SIDEBAR_SECTION_TITLES[section];
         return (
             <div className='flex h-full flex-col'>
                 <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border pr-1 pl-3 text-xs font-medium'>
@@ -833,28 +853,30 @@ export default function NoteViewer() {
                                         uploadFiles(picked);
                                     }}
                                 />
-                                <Button
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    className='text-muted-foreground'
-                                    aria-label='Attach files'
-                                    title='Attach files'
-                                    onClick={() => fileInputRef.current?.click()}
-                                >
-                                    <PaperclipIcon weight='bold' />
-                                </Button>
+                                <TooltipHint label='Attach files'>
+                                    <Button
+                                        variant='ghost'
+                                        size='icon-xs'
+                                        className='text-muted-foreground'
+                                        aria-label='Attach files'
+                                        onClick={() => fileInputRef.current?.click()}
+                                    >
+                                        <PaperclipIcon weight='bold' />
+                                    </Button>
+                                </TooltipHint>
                             </>
                         )}
-                        <Button
-                            variant='ghost'
-                            size='icon-xs'
-                            className='text-muted-foreground'
-                            aria-label={`Hide ${title.toLowerCase()}`}
-                            title={`Hide ${title.toLowerCase()}`}
-                            onClick={() => toggleSidebarSection(section)}
-                        >
-                            <XIcon weight='bold' />
-                        </Button>
+                        <TooltipHint label={`Hide ${title.toLowerCase()}`}>
+                            <Button
+                                variant='ghost'
+                                size='icon-xs'
+                                className='text-muted-foreground'
+                                aria-label={`Hide ${title.toLowerCase()}`}
+                                onClick={() => toggleSidebarSection(section)}
+                            >
+                                <XIcon weight='bold' />
+                            </Button>
+                        </TooltipHint>
                     </div>
                 </div>
                 <ScrollArea className='min-h-0 flex-1'>
@@ -872,6 +894,11 @@ export default function NoteViewer() {
                             uploads={uploads}
                             onRetryUpload={retryUpload}
                             onDismissUpload={dismissUpload}
+                        />
+                    ) : section === 'references' ? (
+                        <ReferencesOutline
+                            noteId={noteId || ''}
+                            entryClasses={note?.entry_classes ?? EMPTY_ENTRY_CLASSES}
                         />
                     ) : (
                         <NoteOutline
@@ -906,19 +933,17 @@ export default function NoteViewer() {
                 createPortal(
                     <>
                         {liveUsers.length > 0 && (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <AvatarGroup
-                                            className='mr-1 cursor-default'
-                                            data-testid='live-peers'
-                                        />
-                                    }
+                            <TooltipHint
+                                label={`Also editing: ${liveUsers.map((p) => p.username).join(', ')}`}
+                            >
+                                <AvatarGroup
+                                    className='mr-1 cursor-default'
+                                    data-testid='live-peers'
                                 >
                                     {liveUsers.slice(0, MAX_LIVE_AVATARS).map((p) => (
                                         <Avatar key={p.username} size='sm'>
                                             <AvatarFallback
-                                                className='text-[10px] font-semibold text-white'
+                                                className='text-[0.625rem] font-semibold text-white'
                                                 style={{ backgroundColor: p.color }}
                                             >
                                                 {p.username.charAt(0).toUpperCase()}
@@ -930,54 +955,44 @@ export default function NoteViewer() {
                                             +{liveUsers.length - MAX_LIVE_AVATARS}
                                         </AvatarGroupCount>
                                     )}
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    Also editing:{' '}
-                                    {liveUsers.map((p) => p.username).join(', ')}
-                                </TooltipContent>
-                            </Tooltip>
+                                </AvatarGroup>
+                            </TooltipHint>
                         )}
                         {note && (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <Button
-                                            variant='ghost'
-                                            size='icon'
-                                            onClick={() => setIsAboutOpen(true)}
-                                            className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                            data-testid='about-note-btn'
-                                        />
-                                    }
+                            <TooltipHint label='About'>
+                                <Button
+                                    aria-label='About'
+                                    variant='ghost'
+                                    size='icon'
+                                    onClick={() => setIsAboutOpen(true)}
+                                    className='text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                    data-testid='about-note-btn'
                                 >
                                     <InfoIcon weight='bold' />
-                                </TooltipTrigger>
-                                <TooltipContent>About</TooltipContent>
-                            </Tooltip>
+                                </Button>
+                            </TooltipHint>
                         )}
                         {isWritable && (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <Button
-                                            variant='ghost'
-                                            size='icon'
-                                            onClick={() => toggleEditing()}
-                                            className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                            data-testid='edit-mode-toggle-btn'
-                                        />
+                            <TooltipHint
+                                label={enableEditing ? 'Editing view' : 'Reading view'}
+                            >
+                                <Button
+                                    aria-label={
+                                        enableEditing ? 'Editing view' : 'Reading view'
                                     }
+                                    variant='ghost'
+                                    size='icon'
+                                    onClick={() => toggleEditing()}
+                                    className='text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                    data-testid='edit-mode-toggle-btn'
                                 >
                                     {enableEditing ? (
                                         <PencilSimpleIcon weight='bold' />
                                     ) : (
                                         <BookOpenIcon weight='bold' />
                                     )}
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    {enableEditing ? 'Editing view' : 'Reading view'}
-                                </TooltipContent>
-                            </Tooltip>
+                                </Button>
+                            </TooltipHint>
                         )}
                         {isReadable && (
                             <ActionsDropdown
@@ -1073,13 +1088,6 @@ export default function NoteViewer() {
                                                             handleEditorViewChange
                                                         }
                                                     />
-                                                    {/* Reference Tree below the editor */}
-                                                    {note && (
-                                                        <ReferenceTree
-                                                            note={note}
-                                                            className='mt-4'
-                                                        />
-                                                    )}
                                                 </div>
                                             </div>
                                         </ResizablePanel>
@@ -1149,13 +1157,6 @@ export default function NoteViewer() {
                                                     handleEditorViewChange
                                                 }
                                             />
-                                            {/* Reference Tree below the editor */}
-                                            {note && (
-                                                <ReferenceTree
-                                                    note={note}
-                                                    className='mt-4'
-                                                />
-                                            )}
                                         </div>
                                     </div>
                                 )}
@@ -1170,7 +1171,11 @@ export default function NoteViewer() {
 
                     {activeView === ViewMode.HISTORY && noteId && (
                         <div className='py-4 px-4'>
-                            <ActivityList noteId={noteId} />
+                            <NoteHistory
+                                noteId={noteId}
+                                currentContentHash={noteData?.content_hash}
+                                isWritable={isWritable}
+                            />
                         </div>
                     )}
                 </div>

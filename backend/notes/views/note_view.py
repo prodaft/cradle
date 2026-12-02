@@ -5,23 +5,20 @@ import re
 from typing import cast
 from uuid import UUID
 
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import BooleanField, Count, ExpressionWrapper, Prefetch, Q
 from django.urls import reverse
-from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.query_lang import And, Exact, Phrase, Term, parse_search, search_q, to_q
 from core.utils import validate_order_by
@@ -40,8 +37,6 @@ from entries.tasks import refresh_edges_materialized_view
 from file_transfer.exceptions import FileTransferErrorCodes
 from file_transfer.models import FileReference
 from knowledge_graph.serializers import SubGraphSerializer
-from logs.models import EventLog
-from logs.serializers import EVENT_LOG_PAGE_RESPONSE, EventLogSerializer
 from management.serializers import ManagementActionResponseSerializer
 from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
@@ -57,7 +52,7 @@ from ..exceptions import (
     NoteNotFoundException,
     NotesErrorCodes,
 )
-from ..filters import NoteFilter, NoteHistoryFilter
+from ..filters import NoteFilter
 from ..lookup import get_readable_file, get_readable_note
 from ..models import Note
 from ..processor.task_scheduler import TaskScheduler
@@ -119,6 +114,41 @@ def _restricted_note_ids(request, user: CradleUser) -> list[UUID]:
     )
 
 
+def _filter_by_entry_links(request, user: CradleUser, queryset):
+    """Narrow notes by the ``references`` or else the ``linked_to`` query parameters.
+
+    ``references`` keeps notes referencing ``references_at_least`` of the given entries (all of them by
+    default). ``linked_to`` keeps published notes that reference the entry or one of its aliases, or with
+    ``linked_to_exact_match=true`` the notes whose only entity is that entry.
+    """
+    if "references" in request.query_params:
+        entry_ids = validate_int_list_param(request.query_params.getlist("references"), param_name="references")
+        references_at_least = validate_int_param(
+            request.query_params.get("references_at_least"),
+            param_name="references_at_least",
+            default=len(entry_ids),
+        )
+        if references_at_least < 1 or references_at_least > len(entry_ids):
+            raise InvalidReferenceCountException()
+        return queryset.annotate(matching_entries=Count("entries", filter=Q(entries__in=entry_ids))).filter(
+            matching_entries=references_at_least
+        )
+
+    if "linked_to" in request.query_params:
+        queryset = queryset.non_fleeting()
+        entry_id = validate_int_param(request.query_params.get("linked_to"), param_name="linked_to")
+        entry = get_readable_entry(user, entry_id)
+        if request.query_params.get("linked_to_exact_match", "false") == "true":
+            return (
+                queryset.annotate(entity_count=Count("entries", filter=Q(entries__entry_class__type=EntryType.ENTITY)))
+                .filter(entries=entry)
+                .filter(entity_count=1)
+            )
+        return queryset.filter(entries__in=entry.aliasqs(user)).distinct()
+
+    return queryset
+
+
 def _log_restricted_notes(user: CradleUser, notes) -> None:
     """Record the restricted notes shown to the user.
 
@@ -149,19 +179,7 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
                 description="Number of characters to truncate note content to",
                 default=200,
             ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of notes to return per page. Max 200.",
-                default=10,
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="status",
                 type=str,
@@ -295,7 +313,6 @@ class NoteList(APIView):
     """List and create notes; supports filtering and pagination."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
@@ -325,38 +342,7 @@ class NoteList(APIView):
                     status_filter |= Q(fleeting=False, status=token)
             queryset = queryset.filter(status_filter)
 
-        if "references" in request.query_params:
-            entrylist = request.query_params.getlist("references")
-            entry_ids = validate_int_list_param(entrylist, param_name="references")
-            references_at_least = validate_int_param(
-                request.query_params.get("references_at_least"),
-                param_name="references_at_least",
-                default=len(entry_ids),
-            )
-            if references_at_least < 1 or references_at_least > len(entry_ids):
-                raise InvalidReferenceCountException()
-
-            queryset = queryset.annotate(matching_entries=Count("entries", filter=Q(entries__in=entry_ids))).filter(
-                matching_entries=references_at_least
-            )
-        elif "linked_to" in request.query_params:
-            queryset = queryset.non_fleeting()
-            entryid = validate_int_param(
-                request.query_params.get("linked_to"),
-                param_name="linked_to",
-            )
-            entry = get_readable_entry(user, entryid)
-
-            linked_to_exact_match = request.query_params.get("linked_to_exact_match", "false") == "true"
-
-            if linked_to_exact_match:
-                queryset = queryset.annotate(
-                    entity_count=Count("entries", filter=Q(entries__entry_class__type=EntryType.ENTITY))
-                )
-                queryset = queryset.filter(entries=entry).filter(entity_count=1)
-            else:
-                aliasset = entry.aliasqs(user)
-                queryset = queryset.filter(entries__in=aliasset).distinct()
+        queryset = _filter_by_entry_links(request, user, queryset)
 
         if "file" in request.query_params:
             try:
@@ -510,7 +496,6 @@ class NoteDetail(APIView):
     """Retrieve, update, or delete a single note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = NoteRetrieveSerializer
 
     def get(self, request: Request, note_id: UUID) -> Response:
@@ -554,6 +539,8 @@ class NoteDetail(APIView):
         if note_to_delete.fleeting and note_to_delete.author_id != user.id and not user.is_admin:
             raise CannotEditNoteException(detail="Only the author can delete a shared note.")
         with transaction.atomic():
+            # Logged first, so the event is propagated to the entries the note still links.
+            note_to_delete.log_delete(user)
             note_to_delete.delete()
 
         refresh_edges_materialized_view.apply_async()
@@ -580,7 +567,6 @@ class NotePublish(APIView):
     """Publish a fleeting note as a regular note (triggers processing pipeline)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
@@ -596,6 +582,7 @@ class NotePublish(APIView):
             note.share_links.all().delete()
             note.fleeting = False
             published_note = TaskScheduler(request.user).run_pipeline(note)
+            published_note.log_publish(request.user)
         return Response(
             NoteRetrieveSerializer(published_note, context={"request": request}).data,
             status=status.HTTP_200_OK,
@@ -622,7 +609,6 @@ class NoteUnpublish(APIView):
     """Turn a published note back into a fleeting note, removing what processing added to the graph."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
@@ -634,6 +620,7 @@ class NoteUnpublish(APIView):
             if note.status == NoteStatus.PROCESSING:
                 raise NoteIsProcessingException()
 
+            note.log_unpublish(request.user)
             note.relations.all().delete()
             note.entries.clear()
             note.fleeting = True
@@ -733,13 +720,6 @@ class NoteRelinkAll(APIView):
                 description="Only files whose note is linked to this entry",
             ),
             OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of files to return per page. Max 200.",
-                default=10,
-            ),
-            OpenApiParameter(
                 name="search",
                 type=str,
                 location=OpenApiParameter.QUERY,
@@ -768,12 +748,7 @@ class NoteRelinkAll(APIView):
                 description="Only files whose note was created at or before this time (ISO datetime format)",
                 required=False,
             ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="order_by",
                 type=str,
@@ -808,42 +783,13 @@ class NoteFiles(APIView):
     """List files from accessible notes with filtering."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
         user = cast(CradleUser, request.user)
         queryset = Note.objects.get_accessible_notes(user)
 
-        if "references" in request.query_params:
-            entrylist = request.query_params.getlist("references")
-            entry_ids = validate_int_list_param(entrylist, param_name="references")
-            references_at_least = validate_int_param(
-                request.query_params.get("references_at_least"),
-                param_name="references_at_least",
-                default=len(entry_ids),
-            )
-            if references_at_least < 1 or references_at_least > len(entry_ids):
-                raise InvalidReferenceCountException()
-            queryset = queryset.annotate(matching_entries=Count("entries", filter=Q(entries__in=entry_ids))).filter(
-                matching_entries=references_at_least
-            )
-        elif "linked_to" in request.query_params:
-            queryset = queryset.non_fleeting()
-            entryid = validate_int_param(
-                request.query_params.get("linked_to"),
-                param_name="linked_to",
-            )
-            entry = get_readable_entry(user, entryid)
-            linked_to_exact_match = request.query_params.get("linked_to_exact_match", "false") == "true"
-            if linked_to_exact_match:
-                queryset = queryset.annotate(
-                    entity_count=Count("entries", filter=Q(entries__entry_class__type=EntryType.ENTITY))
-                )
-                queryset = queryset.filter(entries=entry).filter(entity_count=1)
-            else:
-                aliasset = entry.aliasqs(user)
-                queryset = queryset.filter(entries__in=aliasset).distinct()
+        queryset = _filter_by_entry_links(request, user, queryset)
 
         filterset = NoteFilter(request.query_params, queryset=queryset)
         if filterset.is_valid():
@@ -917,7 +863,6 @@ class FileDetail(APIView):
     """Dashboard data for a single file attached to an accessible note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, file_id: UUID) -> Response:
         file, _ = get_readable_file(cast(CradleUser, request.user), file_id)
@@ -933,18 +878,7 @@ class FileDetail(APIView):
             "copy of it (same SHA-256)."
         ),
         parameters=[
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of entries to return per page",
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(OptimizedEntryResponseSerializer),
@@ -961,7 +895,6 @@ class FileEntries(APIView):
     """Entries linked to a file through the accessible notes holding it or a copy of it."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, file_id: UUID) -> Response:
@@ -995,7 +928,6 @@ class NoteGraph(APIView):
     """Return knowledge graph subgraph for notes matching filters."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, note_id: UUID) -> Response:
         user = cast(CradleUser, request.user)
@@ -1004,42 +936,3 @@ class NoteGraph(APIView):
         return Response(
             SubGraphSerializer.from_relations(note.relations.accessible(user=user)), status=status.HTTP_200_OK
         )
-
-
-@extend_schema_view(
-    get=extend_schema(
-        summary="List note history",
-        description=(
-            "Returns the paginated event log (create and edit events) of a single note. "
-            "Available to any user with read access to the note. Unlike ``/logs/``, rows that "
-            "were propagated to linked entries are still listed."
-        ),
-        responses={
-            200: EVENT_LOG_PAGE_RESPONSE,
-            **get_error_responses(
-                NotesErrorCodes.NOTE_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
-            ),
-            **get_common_error_responses(),
-        },
-    ),
-)
-class NoteHistory(ListAPIView):
-    """List the event log of a note the user can read."""
-
-    serializer_class = EventLogSerializer
-    filter_backends = [DjangoFilterBackend]
-    filterset_class = NoteHistoryFilter
-    pagination_class = TotalPagesPagination
-
-    authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        qs = EventLog.objects.select_related("user", "content_type", "src_log")
-        if getattr(self, "swagger_fake_view", False):
-            return qs.none()
-
-        note = get_readable_note(cast(CradleUser, self.request.user), self.kwargs["note_id"])
-        return qs.filter(content_type=ContentType.objects.get_for_model(Note), object_id=str(note.id))

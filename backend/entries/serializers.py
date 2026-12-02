@@ -314,6 +314,7 @@ class EntryClassSerializer(serializers.ModelSerializer):
             "children",
             "team_ids",
             "teams",
+            "created_at",
             "is_team",
         ]
 
@@ -372,7 +373,11 @@ class EntryClassSerializerNoTeams(EntryClassSerializer):
     is_team = None
 
     class Meta(EntryClassSerializer.Meta):
-        fields = [field for field in EntryClassSerializer.Meta.fields if field not in ("team_ids", "teams", "is_team")]
+        fields = [
+            field
+            for field in EntryClassSerializer.Meta.fields
+            if field not in ("team_ids", "teams", "is_team", "created_at")
+        ]
 
 
 class EntryClassSerializerCount(EntryClassSerializer):
@@ -380,25 +385,8 @@ class EntryClassSerializerCount(EntryClassSerializer):
 
     count = serializers.SerializerMethodField(read_only=True)
 
-    class Meta:
-        model = EntryClass
-        fields = [
-            "type",
-            "subtype",
-            "description",
-            "format",
-            "regex",
-            "generative_regex",
-            "options",
-            "prefix",
-            "color",
-            "child_subtypes",
-            "children",
-            "team_ids",
-            "teams",
-            "is_team",
-            "count",
-        ]
+    class Meta(EntryClassSerializer.Meta):
+        fields = [*EntryClassSerializer.Meta.fields, "count"]
 
     def get_count(self, obj) -> int:
         """Exact entry count; callers must annotate the queryset with ``entry_count``."""
@@ -432,7 +420,7 @@ class EntryResponseSerializer(FlattenEntryClassMixin, serializers.ModelSerialize
 
     class Meta:
         model = Entry
-        fields = ["id", "name", "description", "entry_class"]
+        fields = ["id", "name", "description", "entry_class", "created_at"]
 
 
 class EntrySerializerExtension(OpenApiSerializerExtension):
@@ -464,7 +452,7 @@ class EntrySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Entry
-        fields = ["id", "name", "entry_class"]
+        fields = ["id", "name", "entry_class", "created_at"]
 
 
 class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
@@ -501,6 +489,7 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
             "aliases",
             "team",
             "team_id",
+            "created_at",
         ]
         extra_kwargs = {
             "name": {"help_text": "Entity name (unique per subtype)"},

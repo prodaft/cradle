@@ -97,7 +97,7 @@ class NotificationSocketTest(TransactionTestCase):
             "type": "notification",
             "id": str(access.id),
             "message": "access",
-            "notificationType": "request_access_notification",
+            "notificationType": "access_request_notification",
         }
         self.assertEqual(await mine.receive_json_from(timeout=5), access_signal)
         self.assertEqual(await second.receive_json_from(timeout=5), access_signal)

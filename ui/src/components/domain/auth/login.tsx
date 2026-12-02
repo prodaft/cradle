@@ -1,19 +1,14 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
-import { EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useId, useState } from 'react';
@@ -47,7 +42,6 @@ const OTP_INDICES = [0, 1, 2, 3, 4, 5] as const;
 export default function Login() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [otp, setOtp] = useState('');
     const [isTwoFactorRequired, setIsTwoFactorRequired] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -229,7 +223,7 @@ export default function Login() {
         <AuthLayout>
             <form onSubmit={submit}>
                 {isTwoFactorRequired ? (
-                    <FieldGroup className='sm:gap-[18px]'>
+                    <FieldGroup className='sm:gap-4.5'>
                         <AuthHeader
                             title='Enter your code'
                             description='Open your authenticator app and type the 6-digit code.'
@@ -256,7 +250,7 @@ export default function Login() {
                                         <InputOTPSlot
                                             key={i}
                                             index={i}
-                                            className='h-14 flex-1 border font-mono text-2xl sm:h-[52px] sm:text-[22px]'
+                                            className='h-14 flex-1 border font-mono text-2xl sm:h-13 sm:text-[1.375rem]'
                                         />
                                     ))}
                                 </InputOTPGroup>
@@ -272,7 +266,7 @@ export default function Login() {
                             {isSubmitting && <Spinner />}
                             Verify
                         </Button>
-                        <div className='flex items-center gap-3 border-t pt-3.5 text-sm text-muted-foreground sm:text-[13px]'>
+                        <div className='flex items-center gap-3 border-t pt-3.5 text-sm text-muted-foreground sm:text-[0.8125rem]'>
                             <span className='min-w-0 truncate'>
                                 Signing in as {username}
                             </span>
@@ -291,7 +285,7 @@ export default function Login() {
                         </div>
                     </FieldGroup>
                 ) : (
-                    <FieldGroup className='gap-[18px] sm:gap-4'>
+                    <FieldGroup className='gap-4.5 sm:gap-4'>
                         <AuthHeader
                             title='Sign in'
                             description={
@@ -336,45 +330,14 @@ export default function Login() {
                                     Forgot password?
                                 </Link>
                             </div>
-                            <InputGroup>
-                                <InputGroupInput
-                                    id='password'
-                                    name='password'
-                                    type={isPasswordVisible ? 'text' : 'password'}
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    autoComplete='current-password'
-                                    required
-                                />
-                                <InputGroupAddon align='inline-end'>
-                                    <InputGroupButton
-                                        type='button'
-                                        onClick={() =>
-                                            setIsPasswordVisible(!isPasswordVisible)
-                                        }
-                                        aria-label={
-                                            isPasswordVisible
-                                                ? 'Hide password'
-                                                : 'Show password'
-                                        }
-                                        aria-pressed={isPasswordVisible}
-                                        title={
-                                            isPasswordVisible
-                                                ? 'Hide password'
-                                                : 'Show password'
-                                        }
-                                    >
-                                        {isPasswordVisible ? (
-                                            <EyeSlashIcon
-                                                className='size-4'
-                                                weight='bold'
-                                            />
-                                        ) : (
-                                            <EyeIcon className='size-4' weight='bold' />
-                                        )}
-                                    </InputGroupButton>
-                                </InputGroupAddon>
-                            </InputGroup>
+                            <PasswordInput
+                                id='password'
+                                name='password'
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete='current-password'
+                                required
+                            />
                         </Field>
                         <Button
                             type='submit'

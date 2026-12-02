@@ -1,3 +1,4 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import SearchDialog from '@/components/domain/search/search-command';
 import { setNavbarBreadcrumbSlot } from '@/components/layout/navbar/navbar-breadcrumb';
 import { Button } from '@/components/ui/button';
@@ -37,16 +38,17 @@ export default function Navbar(): React.JSX.Element {
     return (
         <div className='relative flex h-14 items-center gap-3 p-4 sm:gap-4 border-b border-border shrink-0 md:rounded-tl-xl md:rounded-tr-xl'>
             <SidebarTrigger className='-ml-1' />
-            <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => setIsSearchOpen(true)}
-                title='Search (/)'
-                aria-label='Search'
-                className='-ml-2'
-            >
-                <MagnifyingGlassIcon weight='bold' />
-            </Button>
+            <TooltipHint label='Search' shortcut='/'>
+                <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    onClick={() => setIsSearchOpen(true)}
+                    aria-label='Search'
+                    className='-ml-2'
+                >
+                    <MagnifyingGlassIcon weight='bold' />
+                </Button>
+            </TooltipHint>
             {/* Portal target for the page breadcrumb */}
             <div
                 id='navbar-breadcrumb'

@@ -5,7 +5,7 @@ from uuid import UUID
 from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -13,8 +13,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses, get_error_responses
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
+from core.exceptions import CoreErrorCodes
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.pagination import TotalPagesPagination
+from core.query_lang import matches_text, parse_search
 from user.permissions import HasAdminRole
 
 from ..exceptions import (
@@ -142,12 +144,32 @@ class _AdminWritesMixin:
 
 @extend_schema_view(
     get=extend_schema(
+        operation_id="reports_templates_list",
         summary="List report templates",
         description=(
-            "Returns every report template: the built-in one, read-only system packs installed on the "
+            "Returns a page of report templates: the built-in one, read-only system packs installed on the "
             "server, then templates managed in the app."
         ),
-        responses={200: ReportTemplateSummarySerializer(many=True), **get_common_error_responses()},
+        parameters=[
+            *pagination_parameters(),
+            OpenApiParameter(
+                name="search",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    'Search by name or description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact '
+                    "and * wildcards."
+                ),
+                required=False,
+            ),
+        ],
+        responses={
+            200: TotalPagesPagination().get_paginated_response_serializer(ReportTemplateSummarySerializer),
+            **get_error_responses(
+                CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE, include_validation_error=True
+            ),
+            **get_common_error_responses(),
+        },
     ),
     post=extend_schema(
         summary="Create report template",
@@ -167,15 +189,19 @@ class _AdminWritesMixin:
 class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
     """List report templates or create a custom one."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-
     def get(self, request: Request) -> Response:
+        node = parse_search(request.query_params.get("search"))
+        templates = [
+            info for info in list_templates() if node is None or matches_text(node, [info.name, info.description])
+        ]
+        paginator = TotalPagesPagination()
+        page = paginator.paginate_queryset(templates, request, view=self)
         default = default_template_id()
         data = [
             _summary_data(info.id, info.name, info.description, info.source, is_default=info.id == default)
-            for info in list_templates()
+            for info in page
         ]
-        return Response(data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(data)
 
     def post(self, request: Request) -> Response:
         serializer = ReportTemplateCreateSerializer(data=request.data)
@@ -254,7 +280,6 @@ class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
 class ReportTemplateDetailAPIView(APIView):
     """Get, change or delete a report template."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def get(self, request: Request, template_id: str) -> Response:
@@ -296,7 +321,6 @@ class ReportTemplateDetailAPIView(APIView):
 class ReportTemplateDefaultAPIView(APIView):
     """Make a report template the default one."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def post(self, request: Request, template_id: str) -> Response:
@@ -323,7 +347,6 @@ class ReportTemplateDefaultAPIView(APIView):
 class ReportTemplatePreviewAPIView(APIView):
     """Render a sample report with a template."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def get(self, request: Request, template_id: str) -> HttpResponse:
@@ -355,7 +378,6 @@ class ReportTemplatePreviewAPIView(APIView):
 class ReportTemplateAssetListAPIView(APIView):
     """Upload an asset to a custom report template."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
     parser_classes = [MultiPartParser]
 
@@ -398,7 +420,6 @@ class ReportTemplateAssetListAPIView(APIView):
 class ReportTemplateAssetDetailAPIView(APIView):
     """Remove an asset from a custom report template."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def delete(self, request: Request, template_id: str, asset_id: UUID) -> Response:

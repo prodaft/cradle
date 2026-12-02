@@ -15,12 +15,13 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from access.enums import AccessType
 from core.fields import BitStringField
-from logs.models import LoggableModelMixin
+from history.models import LoggableModelMixin
 from mail.models import ConfirmationMail, ResetPasswordMail
 from management.settings import system_settings
 
 from .constants import USER_ACCESS_VECTOR_LENGTH
 from .managers import CradleUserManager, UserSessionQuerySet, hash_api_key
+from .utils.link_tokens import email_confirmation_tokens, password_reset_tokens
 
 _ACCESS_VECTOR_FIELD = BitStringField(max_length=USER_ACCESS_VECTOR_LENGTH, null=False, default=1, varying=False)
 
@@ -36,6 +37,9 @@ class UserRoles(models.TextChoices):
 class CradleUser(AbstractUser, LoggableModelMixin):
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email: models.EmailField = models.EmailField(unique=True, help_text="User email address (used for login)")
+    # Users are known by username; Django's personal name fields are not used.
+    first_name = None
+    last_name = None
 
     email_confirmed: models.BooleanField = models.BooleanField(
         default=False, help_text="Whether the email address has been verified"
@@ -54,26 +58,17 @@ class CradleUser(AbstractUser, LoggableModelMixin):
         help_text="SHA-256 hex digest of the API key; the key itself is shown once and never stored",
     )
 
-    password_reset_token: models.TextField = models.TextField(
-        null=True, blank=True, help_text="Token for password reset flow"
-    )
-
-    password_reset_token_expires_at: models.DateTimeField = models.DateTimeField(
-        null=True, blank=True, help_text="When the password reset token expires"
-    )
-    email_confirmation_token: models.TextField = models.TextField(
-        null=True, blank=True, help_text="Token for email confirmation"
-    )
-
-    email_confirmation_token_expires_at: models.DateTimeField = models.DateTimeField(
-        null=True, blank=True, help_text="When the email confirmation token expires"
-    )
-
     default_note_template: models.TextField = models.TextField(
         blank=True, null=True, help_text="Default template for new notes"
     )
     vim_mode: models.BooleanField = models.BooleanField(
         default=False, help_text="Whether to enable Vim keybindings in the editor"
+    )
+
+    last_active_at: models.DateTimeField = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the user last signed in, renewed a session or used their API key",
     )
 
     USERNAME_FIELD = "username"
@@ -86,6 +81,10 @@ class CradleUser(AbstractUser, LoggableModelMixin):
         """Return the username."""
         return self.username
 
+    def get_full_name(self) -> str:
+        """Empty, as there are no name fields; Django's admin then shows just the username."""
+        return ""
+
     def __eq__(self, value: object) -> bool:
         """Compare users by primary key; return False for non-CradleUser."""
         if not isinstance(value, CradleUser):
@@ -94,34 +93,21 @@ class CradleUser(AbstractUser, LoggableModelMixin):
         return value.pk == self.pk
 
     def send_email_confirmation(self) -> bool:
-        """Generate token, save, and queue the confirmation email. No-op if already confirmed.
+        """Queue an email with a new confirmation link. No-op if already confirmed.
 
-        Returns False if the email could not be queued; the failure is logged and the new token stays saved.
+        Returns False if the email could not be queued; the failure is logged.
         """
         if self.email_confirmed:
             return True
 
-        self.email_confirmation_token = secrets.token_hex(32)
-        self.email_confirmation_token_expires_at = timezone.now() + timedelta(hours=24)
-        self.save(
-            update_fields=[
-                "email_confirmation_token",
-                "email_confirmation_token_expires_at",
-            ]
-        )
-
-        return ConfirmationMail(self).dispatch_safely()
+        return ConfirmationMail(self, email_confirmation_tokens.make_link_token(self)).dispatch_safely()
 
     def send_password_reset(self) -> bool:
-        """Generate token, save, and queue the password reset email.
+        """Queue an email with a new password reset link.
 
-        Returns False if the email could not be queued; the failure is logged and the new token stays saved.
+        Returns False if the email could not be queued; the failure is logged.
         """
-        self.password_reset_token = secrets.token_hex(32)
-        self.password_reset_token_expires_at = timezone.now() + timedelta(hours=1)
-        self.save(update_fields=["password_reset_token", "password_reset_token_expires_at"])
-
-        return ResetPasswordMail(self).dispatch_safely()
+        return ResetPasswordMail(self, password_reset_tokens.make_link_token(self)).dispatch_safely()
 
     def __hash__(self) -> int:
         """Hash by primary key for use in sets/dicts."""
@@ -175,12 +161,25 @@ class CradleUser(AbstractUser, LoggableModelMixin):
         return key
 
     def change_password(self, raw_password: str, *, keep_jti: str | None = None) -> None:
-        """Set a new password, invalidate any pending reset link and end every session except ``keep_jti``'s."""
+        """Set a new password and end every session except ``keep_jti``'s.
+
+        The new password hash also spends any pending reset link, as its token is signed over the old one.
+        """
         with transaction.atomic():
             self.set_password(raw_password)
-            self.password_reset_token = None
-            self.save(update_fields=["password", "password_reset_token"])
+            self.save(update_fields=["password"])
             self.revoke_sessions(keep_jti=keep_jti)
+
+    def mark_active(self, min_interval: timedelta = timedelta(0)) -> None:
+        """Set ``last_active_at`` to now, unless it was already set within ``min_interval``.
+
+        Written with a queryset update, so it sends no save signals.
+        """
+        now = timezone.now()
+        if self.last_active_at and now - self.last_active_at < min_interval:
+            return
+        CradleUser.objects.filter(pk=self.pk).update(last_active_at=now)
+        self.last_active_at = now
 
     def revoke_sessions(self, keep_jti: str | None = None) -> None:
         """End every login session except the one whose refresh token is ``keep_jti``.

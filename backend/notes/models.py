@@ -17,8 +17,9 @@ from access.models import Access
 from core.fields import BitStringField
 from entries.constants import INTERNAL_SUBTYPES
 from entries.models import Entry, Relation
+from history.enums import EventType
+from history.models import HistoryEvent, LoggableModelMixin
 from intelio.models.base import BaseDigest
-from logs.models import LoggableModelMixin
 from management.settings import system_settings
 from user.models import CradleUser
 
@@ -193,8 +194,16 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
         """SHA-256 of the content; clients send it back on edit to detect concurrent changes."""
         return hashlib.sha256(self.content.encode()).hexdigest()
 
+    def log_publish(self, user: CradleUser) -> HistoryEvent:
+        """Record that ``user`` published this note, and propagate it to linked objects."""
+        return self._save_log(HistoryEvent(user=user, content_object=self, type=EventType.PUBLISH))
+
+    def log_unpublish(self, user: CradleUser) -> HistoryEvent:
+        """Record that ``user`` unpublished this note, and propagate it to linked objects."""
+        return self._save_log(HistoryEvent(user=user, content_object=self, type=EventType.UNPUBLISH))
+
     def propagate_from(self, _log):
-        """No-op: Note does not propagate logs to related objects."""
+        """No-op: Note does not propagate history events to related objects."""
         return
 
     def has_read_access(self, user: CradleUser) -> bool:
@@ -261,6 +270,61 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
         transaction.on_commit(lambda: propagate_acvec.apply_async((self.id,)))
 
 
+class NoteRevision(models.Model):
+    """A snapshot of a note's content: one version in its history, like a git commit.
+
+    Each revision's parent is the note's previous revision. Saves close together are merged into one
+    revision (see ``notes.revisions``), so autosave doesn't produce one per keystroke burst.
+    """
+
+    id: models.UUIDField = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, help_text="Unique identifier for the revision."
+    )
+    content: models.TextField = models.TextField(help_text="Full note content at this revision.")
+    content_hash: models.CharField = models.CharField(max_length=64, help_text="SHA-256 of the content.")
+    fleeting: models.BooleanField = models.BooleanField(
+        default=False, help_text="Whether the note was a draft when this revision was saved."
+    )
+    access_vector: BitStringField = BitStringField(
+        max_length=2048,
+        null=False,
+        default=1 << 2047,
+        varying=False,
+        help_text="The note's access vector while this revision was current; readers must cover it.",
+    )
+    note = models.ForeignKey(
+        Note, on_delete=models.CASCADE, related_name="revisions", help_text="Note this revision belongs to."
+    )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="children",
+        help_text="Previous revision of the note; null for the first one.",
+    )
+    authors = models.ManyToManyField(
+        CradleUser,
+        related_name="note_revisions",
+        blank=True,
+        help_text="Users whose saves make up this revision; none for system edits.",
+    )
+    created_at: models.DateTimeField = models.DateTimeField(
+        default=timezone.now, help_text="When the first save in this revision happened."
+    )
+    updated_at: models.DateTimeField = models.DateTimeField(
+        default=timezone.now, help_text="When the last save merged into this revision happened."
+    )
+    lines_added: models.PositiveIntegerField = models.PositiveIntegerField(
+        default=0, help_text="Lines added relative to the parent revision."
+    )
+    lines_removed: models.PositiveIntegerField = models.PositiveIntegerField(
+        default=0, help_text="Lines removed relative to the parent revision."
+    )
+
+    class Meta:
+        indexes = [models.Index(fields=["note", "-created_at"])]
+
+
 class NoteShare(models.Model):
     """A user the author shared a fleeting note with. Dropped when the note is published."""
 
@@ -310,16 +374,6 @@ class NoteShareLink(models.Model):
         Note, on_delete=models.CASCADE, related_name="share_links", help_text="Fleeting note the link shares."
     )
     created_at: models.DateTimeField = models.DateTimeField(auto_now_add=True, help_text="When the link was created.")
-
-
-class ArchivedNote(models.Model):
-    """Archived copy of a note, used for history/audit."""
-
-    id: models.UUIDField = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False, help_text="Unique identifier."
-    )
-    content: models.CharField = models.CharField(help_text="Archived note content.")
-    archived_at: models.DateTimeField = models.DateTimeField(help_text="When the note was archived.")
 
 
 class Snippet(models.Model):

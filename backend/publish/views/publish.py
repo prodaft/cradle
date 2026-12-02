@@ -1,12 +1,10 @@
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.openapi import get_common_error_responses
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 
 from ..models import DownloadStrategies
 from ..serializers import (
@@ -26,9 +24,6 @@ from ..serializers import (
 )
 class ReportFormatsAPIView(APIView):
     """List the formats a report can be generated in."""
-
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         """Return available download strategies."""

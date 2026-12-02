@@ -94,7 +94,7 @@ export function DataTable<TData extends object>({
         isLoading && loadingPlaceholder ? (
             loadingPlaceholder
         ) : (
-            <div className='overflow-x-auto overflow-y-hidden rounded-md border'>
+            <div className='overflow-x-auto overflow-y-hidden rounded-md border bg-table-header'>
                 <Table>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -103,11 +103,10 @@ export function DataTable<TData extends object>({
                                     <TableHead
                                         key={header.id}
                                         colSpan={header.colSpan}
-                                        style={{
-                                            ...getCommonPinningStyles({
-                                                column: header.column,
-                                            }),
-                                        }}
+                                        className='bg-table-header'
+                                        style={getCommonPinningStyles({
+                                            column: header.column,
+                                        })}
                                     >
                                         {header.isPlaceholder
                                             ? null
@@ -189,7 +188,11 @@ export function DataTable<TData extends object>({
                                                             }),
                                                             ...extra?.style,
                                                         }}
-                                                        className={extra?.className}
+                                                        className={cn(
+                                                            cell.column.getIsPinned() &&
+                                                                'bg-table-header',
+                                                            extra?.className,
+                                                        )}
                                                         colSpan={extra?.colSpan}
                                                         rowSpan={extra?.rowSpan}
                                                         headers={extra?.headers}

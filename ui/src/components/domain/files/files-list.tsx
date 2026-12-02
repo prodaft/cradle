@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
@@ -22,15 +23,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { cn, formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
@@ -51,7 +48,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import bytes from 'bytes';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -335,7 +331,7 @@ export default function FilesList({
                                     title={`View ${entity.subtype || 'entity'}: ${entity.name}`}
                                 >
                                     <Badge
-                                        className={`rounded-full ${!entity.color ? 'bg-muted' : ''}`}
+                                        variant={entity.color ? 'default' : 'secondary'}
                                         style={
                                             entity.color
                                                 ? { backgroundColor: entity.color }
@@ -397,22 +393,17 @@ export default function FilesList({
                     return (
                         <div className='w-48'>
                             {item.sha256 ? (
-                                <Tooltip>
-                                    <TooltipTrigger
-                                        render={
-                                            <span
-                                                className='cursor-pointer hover:bg-muted px-1 rounded truncate block'
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    copyToClipboard(item.sha256!);
-                                                }}
-                                            />
-                                        }
+                                <TooltipHint label='Click to copy'>
+                                    <span
+                                        className='cursor-pointer hover:bg-muted px-1 rounded truncate block'
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            copyToClipboard(item.sha256!);
+                                        }}
                                     >
                                         {item.sha256!.substring(0, 48)}...
-                                    </TooltipTrigger>
-                                    <TooltipContent>Click to copy</TooltipContent>
-                                </Tooltip>
+                                    </span>
+                                </TooltipHint>
                             ) : (
                                 '-'
                             )}
@@ -458,7 +449,7 @@ export default function FilesList({
                                                 variant='ghost'
                                                 size='icon-sm'
                                                 className='text-muted-foreground hover:text-foreground'
-                                                title='Actions'
+                                                aria-label='Actions'
                                             />
                                         }
                                     >
@@ -513,16 +504,11 @@ export default function FilesList({
         [copyToClipboard, router, download, reprocess, confirmDelete],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
             columnPinning: {
                 start: [],
                 end: ['actions'],
@@ -530,13 +516,11 @@ export default function FilesList({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: filesPage?.count,
     });

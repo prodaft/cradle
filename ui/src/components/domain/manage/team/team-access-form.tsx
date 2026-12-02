@@ -1,9 +1,10 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { SettingsHeaderActionsPortal } from '@/components/base/settings-header-actions/settings-header-actions';
 import { Badge } from '@/components/custom/badge';
+import { SingleCombobox, type ComboboxOption } from '@/components/custom/combobox';
 import { DataTable } from '@/components/custom/data-table/data-table';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
 import { SelectContent } from '@/components/custom/select';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
 import AddEntityForm from '@/components/domain/manage/entity/add-entity-form';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,9 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -38,7 +41,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type Team = components['schemas']['Team'];
@@ -56,7 +58,8 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
     const queryClient = useQueryClient();
     const { isManager } = useAuthState();
     const canManage = !!team.can_manage;
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
     const [appliedSearch, setAppliedSearch] = useState('');
 
     const searchState = useMemo<SearchState>(
@@ -66,11 +69,14 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                 : EMPTY_SEARCH_STATE,
         [appliedSearch],
     );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
-    }, []);
-    const [selected, setSelected] = useState<Option[]>([]);
+    const applySearch = useCallback(
+        (state: SearchState) => {
+            setAppliedSearch(state.q ?? '');
+            setPage(1);
+        },
+        [setPage],
+    );
+    const [selected, setSelected] = useState<ComboboxOption | null>(null);
     const [newAccess, setNewAccess] = useState<AccessLevel>('read');
     const [isGrantOpen, setIsGrantOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -88,7 +94,7 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
 
     useEffect(() => {
         if (isGrantOpen) return;
-        setSelected([]);
+        setSelected(null);
         setNewAccess('read');
     }, [isGrantOpen]);
 
@@ -100,14 +106,14 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
         params: {
             path: { team_id: team.id },
             query: {
-                page: pagination.pageIndex + 1,
-                page_size: pagination.pageSize,
+                page: paging.page,
+                page_size: paging.pageSize,
                 ...(appliedSearch ? { search: appliedSearch } : {}),
             },
         },
     });
 
-    const searchEntities = async (search: string): Promise<Option[]> => {
+    const searchEntities = async (search: string): Promise<ComboboxOption[]> => {
         const { data } = await fetchClient.GET('/query/', {
             params: {
                 query: { type: 'entity', page_size: 20, ...(search ? { search } : {}) },
@@ -151,10 +157,9 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
     });
 
     const grant = () => {
-        const entity = selected[0];
-        if (!entity) return;
+        if (!selected) return;
         setAccess.mutate(
-            { entityId: Number(entity.value), accessType: newAccess },
+            { entityId: Number(selected.value), accessType: newAccess },
             { onSuccess: () => setIsGrantOpen(false) },
         );
     };
@@ -228,20 +233,22 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Button
-                                variant='ghost'
-                                size='icon'
-                                title='Remove access'
-                                disabled={setAccess.isPending}
-                                onClick={() =>
-                                    setAccess.mutate({
-                                        entityId: entity.id,
-                                        accessType: 'none',
-                                    })
-                                }
-                            >
-                                <TrashIcon weight='bold' />
-                            </Button>
+                            <TooltipHint label='Remove access'>
+                                <Button
+                                    variant='ghost'
+                                    size='icon'
+                                    aria-label='Remove access'
+                                    disabled={setAccess.isPending}
+                                    onClick={() =>
+                                        setAccess.mutate({
+                                            entityId: entity.id,
+                                            accessType: 'none',
+                                        })
+                                    }
+                                >
+                                    <TrashIcon weight='bold' />
+                                </Button>
+                            </TooltipHint>
                         </div>
                     );
                 },
@@ -251,13 +258,10 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
         [canManage, setAccess],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: accessPage?.results ?? [],
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: Math.max(1, accessPage?.total_pages ?? 1),
         rowCount: accessPage?.count,
         getRowId: (row) => String(row.entity.id),
@@ -306,19 +310,12 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                                     Entity
                                     <span className='text-destructive ml-1'>*</span>
                                 </FieldLabel>
-                                <MultipleSelector
-                                    inlineDropdown
+                                <SingleCombobox
                                     value={selected}
                                     onChange={setSelected}
-                                    maxSelected={1}
                                     onSearch={searchEntities}
-                                    triggerSearchOnFocus
                                     placeholder='Search entities...'
-                                    emptyIndicator={
-                                        <p className='text-center text-sm text-muted-foreground'>
-                                            No entities found
-                                        </p>
-                                    }
+                                    emptyText='No entities found'
                                 />
                             </FieldContent>
                         </Field>
@@ -367,7 +364,7 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                             Cancel
                         </DialogClose>
                         <Button
-                            disabled={selected.length === 0 || setAccess.isPending}
+                            disabled={!selected || setAccess.isPending}
                             onClick={grant}
                         >
                             {setAccess.isPending ? (

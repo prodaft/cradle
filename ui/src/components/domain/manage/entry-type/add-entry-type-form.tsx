@@ -1,4 +1,5 @@
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { ColorInput } from '@/components/custom/color-input';
+import { MultiCombobox, type ComboboxOption } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import {
     entryClassFormat,
@@ -17,7 +18,6 @@ import {
 } from '@/components/ui/field';
 import {
     InputGroup,
-    InputGroupAddon,
     InputGroupButton,
     InputGroupInput,
     InputGroupTextarea,
@@ -27,12 +27,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { useNdjsonQuery } from '@/hooks/query';
 import { GoldenRatioColorGenerator } from '@/utils/colors/color-utils';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { entryTypeEnumValues, type components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { HexColorPicker } from 'react-colorful';
+import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -43,7 +43,7 @@ interface AddEntryTypeFormProps {
     onAdd?: (result: EntryClass) => void;
 }
 
-type ChildOption = Option;
+type ChildOption = ComboboxOption;
 
 const entryTypeSchema = z.object({
     type: z
@@ -65,7 +65,9 @@ const entryTypeSchema = z.object({
     regex: z.string().default(''),
     options: z.string().default(''),
     generativeRegex: z.string().default(''),
-    color: z.string().min(1, { error: 'Color is required' }),
+    color: z.string().regex(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i, {
+        error: 'Enter a hex color such as #3b82f6',
+    }),
     children: z.array(z.object({ value: z.string(), label: z.string() })).default([]),
     teams: z.array(z.object({ value: z.string(), label: z.string() })).default([]),
 });
@@ -74,8 +76,6 @@ type FormData = z.infer<typeof entryTypeSchema>;
 
 export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
     const colorGenerator = useMemo(() => new GoldenRatioColorGenerator(0.5, 0.65), []);
-    const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
-    const colorButtonRef = useRef<HTMLDivElement>(null);
 
     const {
         register,
@@ -119,7 +119,6 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
 
     const watchType = watch('type');
     const watchTypeFormat = watch('typeFormat');
-    const watchColor = watch('color');
     const isEntity = watchType?.value === 'entity';
     const isArtifact = watchType?.value === 'artifact';
     const isOptions = watchTypeFormat?.value === 'options';
@@ -289,93 +288,28 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
                             Color
                             <span className='text-destructive ml-1'>*</span>
                         </FieldLabel>
-                        <InputGroup>
-                            <Controller
-                                name='color'
-                                control={control}
-                                render={({ field }) => (
-                                    <InputGroupInput
-                                        id='color'
-                                        type='text'
-                                        className='text-sm rounded-full'
-                                        {...field}
-                                        aria-invalid={Boolean(errors.color)}
-                                        required
-                                    />
-                                )}
-                            />
-                            <InputGroupAddon align='inline-end'>
-                                <div
-                                    ref={colorButtonRef}
-                                    className='h-6 w-8 rounded cursor-pointer border border-border flex-shrink-0'
-                                    style={{ backgroundColor: watchColor }}
-                                    onClick={() => setIsColorPickerOpen((v) => !v)}
-                                />
-                                <InputGroupButton
-                                    type='button'
-                                    variant='outline'
-                                    onClick={generateRandomColor}
-                                    aria-label='Generate random color'
+                        <Controller
+                            name='color'
+                            control={control}
+                            render={({ field }) => (
+                                <ColorInput
+                                    id='color'
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                    ref={field.ref}
+                                    aria-invalid={Boolean(errors.color)}
                                 >
-                                    <svg
-                                        xmlns='http://www.w3.org/2000/svg'
-                                        fill='none'
-                                        viewBox='0 0 24 24'
-                                        stroke='currentColor'
+                                    <InputGroupButton
+                                        size='icon-xs'
+                                        aria-label='Random color'
+                                        onClick={generateRandomColor}
                                     >
-                                        <path
-                                            strokeLinecap='round'
-                                            strokeLinejoin='round'
-                                            strokeWidth={2}
-                                            d='M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'
-                                        />
-                                    </svg>
-                                </InputGroupButton>
-                            </InputGroupAddon>
-                        </InputGroup>
-                        {isColorPickerOpen &&
-                            colorButtonRef.current &&
-                            (() => {
-                                const buttonRect =
-                                    colorButtonRef.current!.getBoundingClientRect();
-                                const pickerWidth = 200;
-
-                                let leftPos = buttonRect.left;
-                                if (leftPos + pickerWidth > window.innerWidth) {
-                                    leftPos = buttonRect.right - pickerWidth;
-                                }
-                                leftPos = Math.max(8, leftPos);
-
-                                const bottomPos =
-                                    window.innerHeight - buttonRect.top + 8;
-
-                                return (
-                                    <>
-                                        <div
-                                            className='fixed inset-0 z-10'
-                                            onClick={() => setIsColorPickerOpen(false)}
-                                        />
-                                        <div
-                                            className='fixed z-20'
-                                            style={{
-                                                left: `${leftPos}px`,
-                                                bottom: `${bottomPos}px`,
-                                            }}
-                                        >
-                                            <Controller
-                                                name='color'
-                                                control={control}
-                                                render={({ field }) => (
-                                                    <HexColorPicker
-                                                        color={field.value}
-                                                        onChange={field.onChange}
-                                                    />
-                                                )}
-                                            />
-                                        </div>
-                                    </>
-                                );
-                            })()}
+                                        <ArrowsClockwiseIcon weight='bold' />
+                                    </InputGroupButton>
+                                </ColorInput>
+                            )}
+                        />
                         <FieldDescription>
                             Display color for this entry type
                         </FieldDescription>
@@ -416,13 +350,13 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
                                         name='teams'
                                         control={control}
                                         render={({ field }) => (
-                                            <MultipleSelector
-                                                inlineDropdown
+                                            <MultiCombobox
+                                                inputProps={{ id: 'teams' }}
                                                 value={field.value}
-                                                defaultOptions={teamOptions}
+                                                options={teamOptions}
                                                 placeholder='Any team'
                                                 onChange={field.onChange}
-                                                emptyIndicator={<p>No teams found</p>}
+                                                emptyText='No teams found'
                                             />
                                         )}
                                     />
@@ -589,25 +523,13 @@ export default function AddEntryTypeForm({ onAdd }: AddEntryTypeFormProps) {
                                     name='children'
                                     control={control}
                                     render={({ field }) => (
-                                        <MultipleSelector
-                                            inlineDropdown
-                                            value={
-                                                (field.value?.map((c) => ({
-                                                    value: c.value,
-                                                    label: c.label,
-                                                })) || []) as Option[]
-                                            }
-                                            defaultOptions={entryTypes as Option[]}
+                                        <MultiCombobox
+                                            inputProps={{ id: 'children' }}
+                                            value={field.value}
+                                            options={entryTypes}
                                             placeholder='Select child entry types...'
-                                            onChange={(options) => {
-                                                field.onChange(
-                                                    options.map((o) => ({
-                                                        value: o.value,
-                                                        label: o.label,
-                                                    })),
-                                                );
-                                            }}
-                                            emptyIndicator={<p>No entry types found</p>}
+                                            onChange={field.onChange}
+                                            emptyText='No entry types found'
                                         />
                                     )}
                                 />

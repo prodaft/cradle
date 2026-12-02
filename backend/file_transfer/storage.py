@@ -15,15 +15,6 @@ class FileTransferStorage(S3Storage):
     querystring_expire = 60 * 60 * 24 * 7  # 7 days
 
 
-class RelationStorage(S3Storage):
-    """Storage of the removed relation attachments; kept because historical migrations reference it."""
-
-    bucket_name = "cradle-relations"
-    file_overwrite = False
-    querystring_auth = True
-    querystring_expire = 60 * 60 * 24 * 7  # 7 days
-
-
 class ReportStorage(S3Storage):
     """S3 storage for published report exports (HTML, JSON, etc.)."""
 

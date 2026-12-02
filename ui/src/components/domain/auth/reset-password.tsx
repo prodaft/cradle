@@ -1,3 +1,4 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -8,17 +9,11 @@ import {
     FieldGroup,
     FieldLabel,
 } from '@/components/ui/field';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/utils/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useSearch } from '@tanstack/react-router';
@@ -42,8 +37,6 @@ type FormData = z.infer<typeof resetPasswordSchema>;
  * ResetPassword component - renders the change password form
  */
 export default function ResetPassword() {
-    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-    const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
     const [formAlert, setFormAlert] = useState<{
         show: boolean;
         message: string;
@@ -147,50 +140,13 @@ export default function ResetPassword() {
                                     <FieldLabel htmlFor={field.name}>
                                         Password
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isPasswordVisible ? 'text' : 'password'
-                                            }
-                                            autoComplete='new-password'
-                                            aria-invalid={fieldState.invalid}
-                                            disabled={resetPassword.isPending}
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsPasswordVisible(
-                                                        !isPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        autoComplete='new-password'
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={resetPassword.isPending}
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}
@@ -207,52 +163,13 @@ export default function ResetPassword() {
                                     <FieldLabel htmlFor={field.name}>
                                         Confirm password
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isConfirmPasswordVisible
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
-                                            autoComplete='new-password'
-                                            aria-invalid={fieldState.invalid}
-                                            disabled={resetPassword.isPending}
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsConfirmPasswordVisible(
-                                                        !isConfirmPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isConfirmPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        autoComplete='new-password'
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={resetPassword.isPending}
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}

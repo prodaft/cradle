@@ -8,7 +8,6 @@ from django.db.models import Q
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,7 +28,6 @@ class _SnippetCollectionView(APIView):
     """Snippets of one owner: a user, or the system (owner ``None``). Subclasses resolve the owner."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def owner(self, request: Request, creating: bool, **kwargs) -> CradleUser | None:
         raise NotImplementedError
@@ -117,7 +115,6 @@ class AllAccessibleSnippetsListView(APIView):
     """
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     @extend_schema(
         summary="List all accessible snippets",
@@ -142,7 +139,6 @@ class SnippetDetailView(APIView):
     """
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def _get_snippet_and_check_permissions(self, snippet_id, request):
         """Get snippet and check if user has permission to access it."""

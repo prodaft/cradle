@@ -3,7 +3,7 @@
 from django.db import transaction
 from django.db.utils import IntegrityError
 from django.urls import reverse
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from teams.exceptions import TeamErrorCodes
 from user.authentication import CookieJWTAuthentication
@@ -37,18 +37,7 @@ from ..tasks import refresh_edges_materialized_view
         summary="List entities",
         description="Returns a paginated list of entities. For managers, returns only entities they have access to. For admin users, returns all entities.",  # noqa: E501
         parameters=[
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number",
-            ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of results per page",
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EntryResponseSerializer),

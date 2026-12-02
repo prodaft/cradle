@@ -7,12 +7,15 @@ import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import { SelectContent } from '@/components/custom/select';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
 import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -22,7 +25,6 @@ import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
 type AccessLevel = (typeof ACCESS_OPTIONS)[number]['value'];
@@ -42,7 +44,8 @@ interface EntityTeamRow {
 export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
     const [appliedSearch, setAppliedSearch] = useState('');
     const [edits, setEdits] = useState<Record<string, AccessLevel>>({});
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
 
     const {
         data: grants,
@@ -65,8 +68,8 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         {
             params: {
                 query: {
-                    page: pagination.pageIndex + 1,
-                    page_size: pagination.pageSize,
+                    page: paging.page,
+                    page_size: paging.pageSize,
                     ...(appliedSearch ? { search: appliedSearch } : {}),
                 },
             },
@@ -77,12 +80,12 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
     useLayoutEffect(() => {
         setEdits({});
         setAppliedSearch('');
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [entityId]);
+        setPage(1);
+    }, [entityId, setPage]);
 
     useLayoutEffect(() => {
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [appliedSearch]);
+        setPage(1);
+    }, [appliedSearch, setPage]);
 
     const serverAccess = useMemo(() => {
         const map: Record<string, { access: AccessLevel; isOwner: boolean }> = {};
@@ -208,37 +211,36 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 cell: ({ row }) => {
                     const { teamId, isOwner } = row.original;
                     return (
-                        <div
-                            onClick={(e) => e.stopPropagation()}
-                            title={
-                                isOwner
-                                    ? 'The owning team always has read-write access'
-                                    : undefined
-                            }
+                        <TooltipHint
+                            label='The owning team always has read-write access'
+                            disabled={!isOwner}
                         >
-                            <Select
-                                items={ACCESS_OPTIONS}
-                                value={accessOf(teamId)}
-                                onValueChange={(v) =>
-                                    v !== null && updateAccess(teamId, v as AccessLevel)
-                                }
-                                disabled={saveAccess.isPending || isOwner}
-                            >
-                                <SelectTrigger className='w-[140px]'>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {ACCESS_OPTIONS.map((option) => (
-                                        <SelectItem
-                                            key={option.value}
-                                            value={option.value}
-                                        >
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                            <div onClick={(e) => e.stopPropagation()}>
+                                <Select
+                                    items={ACCESS_OPTIONS}
+                                    value={accessOf(teamId)}
+                                    onValueChange={(v) =>
+                                        v !== null &&
+                                        updateAccess(teamId, v as AccessLevel)
+                                    }
+                                    disabled={saveAccess.isPending || isOwner}
+                                >
+                                    <SelectTrigger className='w-[140px]'>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {ACCESS_OPTIONS.map((option) => (
+                                            <SelectItem
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </TooltipHint>
                     );
                 },
                 size: 160,
@@ -247,13 +249,10 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         [accessOf, updateAccess, saveAccess.isPending],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: teamRows,
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: Math.max(1, teamsPage?.total_pages ?? 1),
         rowCount: teamsPage?.count,
         getRowId: (row) => row.teamId,

@@ -1,5 +1,5 @@
 import { SettingsSaveButton } from '@/components/base/settings-header-actions/settings-header-actions';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import {
     Field,
@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { SelectOption } from '@/types/models';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -33,7 +32,6 @@ interface EnrichmentSettingsFormProps {
     enrichment_class: string;
 }
 
-type EclassOption = SelectOption<string>;
 type PatchedEnrichmentSettingsRequest =
     components['schemas']['PatchedEnrichmentSettingsRequest'];
 
@@ -156,14 +154,6 @@ export default function EnrichmentSettingsForm({
         reset,
         formState: { isSubmitting, isDirty },
     } = form;
-
-    const fetchEntryClasses = async (q: string): Promise<EclassOption[]> => {
-        try {
-            return await fetchClasses.mutateAsync(q);
-        } catch (_err) {
-            return [];
-        }
-    };
 
     const { data: enrichmentSettings, isLoading } = $api.useQuery(
         'get',
@@ -568,37 +558,14 @@ export default function EnrichmentSettingsForm({
                                                 </FieldDescription>
                                             </FieldContent>
                                             <div className='w-64 shrink-0 self-start md:self-center'>
-                                                <MultipleSelector
-                                                    value={
-                                                        (field.value?.map((e) => ({
-                                                            value: e.value,
-                                                            label: e.label,
-                                                        })) || []) as Option[]
-                                                    }
-                                                    defaultOptions={[]}
+                                                <MultiCombobox
+                                                    value={field.value ?? []}
                                                     placeholder='Select entry classes...'
-                                                    triggerSearchOnFocus
-                                                    onSearch={async (query) => {
-                                                        const results =
-                                                            await fetchEntryClasses(
-                                                                query,
-                                                            );
-                                                        return results.map((e) => ({
-                                                            value: e.value,
-                                                            label: e.label,
-                                                        })) as unknown as Option[];
-                                                    }}
-                                                    onChange={(options) => {
-                                                        field.onChange(
-                                                            options.map((o) => ({
-                                                                value: o.value,
-                                                                label: o.label,
-                                                            })),
-                                                        );
-                                                    }}
-                                                    emptyIndicator={
-                                                        <p>No entry classes found</p>
-                                                    }
+                                                    searchOnOpen
+                                                    onSearch={fetchClasses.mutateAsync}
+                                                    onChange={field.onChange}
+                                                    emptyText='No entry classes found'
+                                                    inputProps={{ id: 'for_eclasses' }}
                                                 />
                                             </div>
                                             {fieldState.invalid && (

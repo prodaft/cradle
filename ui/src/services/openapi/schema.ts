@@ -952,6 +952,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List history
+         * @description Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.
+         */
+        get: operations["history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-graph/": {
         parameters: {
             query?: never;
@@ -1024,26 +1044,6 @@ export interface paths {
          * @description Find paths between source and destination entries in the knowledge graph.
          */
         get: operations["knowledge_graph_paths_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/logs/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List event logs
-         * @description Returns a paginated and filtered list of event logs. Only available to admin users. Omits log rows that are the ``src_log`` of another row (propagation source only); the propagated copy is listed instead.
-         */
-        get: operations["logs_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1320,20 +1320,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/notes/{note_id}/history/": {
+    "/notes/{note_id}/open/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List note history
-         * @description Returns the paginated event log (create and edit events) of a single note. Available to any user with read access to the note. Unlike ``/logs/``, rows that were propagated to linked entries are still listed.
-         */
-        get: operations["notes_history_list"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Record that a note was opened
+         * @description Called when the user opens a published note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded one, and opening a draft, record nothing.
+         */
+        post: operations["notes_open_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1374,6 +1374,86 @@ export interface paths {
          * @description Queues a re-run of the note processing pipeline (entry creation, linking, metadata) for this note, rebuilding its relations in the background. Admin only.
          */
         post: operations["notes_relink_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/revisions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List note revisions
+         * @description Returns the versions of a note, newest first, optionally filtered by author, draft state, save date or content. Saves close together are merged into one revision, which lists everyone whose saves it holds. Revisions that linked entities the user cannot access, and other users' draft revisions of a published note, are left out.
+         */
+        get: operations["notes_revisions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/revisions/{revision_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a note revision
+         * @description Returns one version of a note with its full content.
+         */
+        get: operations["notes_revisions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/revisions/{revision_id}/diff/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diff a note revision
+         * @description Returns a unified diff (git format) leading to the revision. Without ``base``, it starts from the previous revision the user can see, or from an empty note if there is none.
+         */
+        get: operations["notes_revisions_diff_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{note_id}/revisions/{revision_id}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a note revision
+         * @description Replaces the note's content with the revision's, as a regular edit by the user that starts a new revision. Requires note write permission. Published notes are reprocessed as on any edit.
+         */
+        post: operations["notes_revisions_restore_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1837,7 +1917,7 @@ export interface paths {
         };
         /**
          * List report templates
-         * @description Returns every report template: the built-in one, read-only system packs installed on the server, then templates managed in the app.
+         * @description Returns a page of report templates: the built-in one, read-only system packs installed on the server, then templates managed in the app.
          */
         get: operations["reports_templates_list"];
         put?: never;
@@ -2727,7 +2807,7 @@ export interface components {
              * @description Discriminator for polymorphic type. (enum property replaced by openapi-typescript)
              * @enum {string}
              */
-            type: "request_access_notification";
+            type: "access_request_notification";
             /** @description Human-readable notification text. */
             message: string;
             /** @description Whether the notification is unread: not yet seen, or marked unread by the user. */
@@ -3082,7 +3162,7 @@ export interface components {
              * @description ID of the failed enrichment request.
              */
             enrichment_request_id: string;
-            /** @description Error details from the enrichment failure. */
+            /** @description Error details, for notifications of a failure. */
             error_message?: string | null;
             /**
              * Format: date-time
@@ -3301,6 +3381,11 @@ export interface components {
             /** @description Team that owns this entity */
             readonly team?: components["schemas"]["TeamSummary"] | null;
             /**
+             * Format: date-time
+             * @description Creation timestamp
+             */
+            readonly created_at?: string;
+            /**
              * @description Entity or artifact
              *
              *     * `entity` - Entity
@@ -3384,6 +3469,11 @@ export interface components {
             /** @description Display name, validated by entry_class rules */
             name: string;
             /**
+             * Format: date-time
+             * @description Creation timestamp
+             */
+            readonly created_at?: string;
+            /**
              * @description Entity or artifact
              *
              *     * `entity` - Entity
@@ -3445,6 +3535,11 @@ export interface components {
             readonly children?: components["schemas"]["EntryClassSerializerNoChildren"][];
             /** @description Teams this entity type is reserved for, limited to the teams the requester may see */
             readonly teams?: components["schemas"]["TeamSummary"][];
+            /**
+             * Format: date-time
+             * @description When this class was created
+             */
+            readonly created_at?: string;
             /** @description Whether this entity type is reserved for teams; if not, any team may use it */
             readonly is_team?: boolean;
         };
@@ -3516,6 +3611,11 @@ export interface components {
             readonly children?: components["schemas"]["EntryClassSerializerNoChildren"][];
             /** @description Teams this entity type is reserved for, limited to the teams the requester may see */
             readonly teams?: components["schemas"]["TeamSummary"][];
+            /**
+             * Format: date-time
+             * @description When this class was created
+             */
+            readonly created_at?: string;
             /** @description Whether this entity type is reserved for teams; if not, any team may use it */
             readonly is_team?: boolean;
             /** @description Exact entry count; callers must annotate the queryset with ``entry_count``. */
@@ -3711,6 +3811,11 @@ export interface components {
             name: string;
             description?: string | null;
             /**
+             * Format: date-time
+             * @description Creation timestamp
+             */
+            readonly created_at?: string;
+            /**
              * @description Entity or artifact
              *
              *     * `entity` - Entity
@@ -3802,39 +3907,6 @@ export interface components {
         EssentialUserRetrieveRequest: {
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
             username: string;
-        };
-        /** @description Serializer for EventLog list/detail API responses. */
-        EventLog: {
-            /**
-             * Format: uuid
-             * @description Unique identifier for the log entry.
-             */
-            readonly id?: string;
-            /**
-             * @description Event type (create, edit, delete, fetch, login)
-             *
-             *     * `create` - Create
-             *     * `delete` - Delete
-             *     * `edit` - Edit
-             *     * `fetch` - Fetch
-             *     * `login` - Login
-             */
-            type: components["schemas"]["EventTypeEnum"];
-            /** @description Optional extra context: a diff-match-patch patch for note create/edit events, otherwise free text (some events store a JSON string) */
-            details?: string | null;
-            readonly src_log?: {
-                [key: string]: unknown;
-            } | null;
-            readonly content_type?: string;
-            /** @description Primary key of the content object */
-            readonly object_id?: string;
-            user: components["schemas"]["EssentialUserRetrieve"];
-            /**
-             * Format: date-time
-             * @description When the event was recorded
-             */
-            readonly created_at?: string;
-            readonly object_repr?: string;
         };
         /** @description File metadata for the file dashboard. */
         FileDetail: {
@@ -4024,6 +4096,51 @@ export interface components {
         GraphInaccessibleResponse: {
             /** @description List of inaccessible entry IDs */
             inaccessible_ids: number[];
+        };
+        /** @description Size of the note revision an event points at. */
+        HistoryChanges: {
+            /** @description Lines added */
+            added: number;
+            /** @description Lines removed */
+            removed: number;
+        };
+        /** @description Serializer for HistoryEvent list/detail API responses. */
+        HistoryEvent: {
+            /**
+             * Format: uuid
+             * @description Unique identifier for the history event.
+             */
+            readonly id?: string;
+            /**
+             * @description Event type (create, edit, delete, fetch, login, publish, unpublish)
+             *
+             *     * `create` - Create
+             *     * `delete` - Delete
+             *     * `edit` - Edit
+             *     * `fetch` - Fetch
+             *     * `login` - Login
+             *     * `publish` - Publish
+             *     * `unpublish` - Unpublish
+             */
+            type: components["schemas"]["EventTypeEnum"];
+            /** @description Optional extra context. Note create/edit events store {"revision": "<id>"} (older ones a diff-match-patch patch); other events store free text or a JSON string */
+            details?: string | null;
+            readonly src_event?: {
+                [key: string]: unknown;
+            } | null;
+            readonly content_type?: string;
+            /** @description Primary key of the content object */
+            readonly object_id?: string;
+            user: components["schemas"]["EssentialUserRetrieve"];
+            /**
+             * Format: date-time
+             * @description When the event was recorded
+             */
+            readonly created_at?: string;
+            readonly object_repr?: string;
+            readonly object_label?: string | null;
+            readonly revision?: string | null;
+            readonly changes?: components["schemas"]["HistoryChanges"] | null;
         };
         LazyPaginatedEntryWithDepthSerializerResponse: {
             /** @description Current page number */
@@ -4253,6 +4370,84 @@ export interface components {
              * @description When relations were last computed from this note.
              */
             readonly linked_at?: string | null;
+        };
+        /** @description A version of a note, without its content. */
+        NoteRevision: {
+            /**
+             * Format: uuid
+             * @description Unique identifier for the revision.
+             */
+            readonly id?: string;
+            /** @description SHA-256 of the content. */
+            readonly content_hash?: string;
+            /** @description Whether the note was a draft when this revision was saved. */
+            readonly fleeting?: boolean;
+            /**
+             * Format: uuid
+             * @description Previous revision of the note; null for the first one.
+             */
+            readonly parent?: string | null;
+            /** @description Users whose saves make up the revision; empty for system edits */
+            readonly authors?: components["schemas"]["EssentialUserRetrieve"][];
+            /**
+             * Format: date-time
+             * @description When the first save in this revision happened.
+             */
+            readonly created_at?: string;
+            /**
+             * Format: date-time
+             * @description When the last save merged into this revision happened.
+             */
+            readonly updated_at?: string;
+            /** @description Lines added relative to the parent revision. */
+            readonly lines_added?: number;
+            /** @description Lines removed relative to the parent revision. */
+            readonly lines_removed?: number;
+        };
+        /** @description A version of a note, with its full content. */
+        NoteRevisionDetail: {
+            /**
+             * Format: uuid
+             * @description Unique identifier for the revision.
+             */
+            readonly id?: string;
+            /** @description Full note content at this revision. */
+            readonly content?: string;
+            /** @description SHA-256 of the content. */
+            readonly content_hash?: string;
+            /** @description Whether the note was a draft when this revision was saved. */
+            readonly fleeting?: boolean;
+            /**
+             * Format: uuid
+             * @description Previous revision of the note; null for the first one.
+             */
+            readonly parent?: string | null;
+            /** @description Users whose saves make up the revision; empty for system edits */
+            readonly authors?: components["schemas"]["EssentialUserRetrieve"][];
+            /**
+             * Format: date-time
+             * @description When the first save in this revision happened.
+             */
+            readonly created_at?: string;
+            /**
+             * Format: date-time
+             * @description When the last save merged into this revision happened.
+             */
+            readonly updated_at?: string;
+            /** @description Lines added relative to the parent revision. */
+            readonly lines_added?: number;
+            /** @description Lines removed relative to the parent revision. */
+            readonly lines_removed?: number;
+        };
+        /** @description Unified diff between two versions of a note. */
+        NoteRevisionDiff: {
+            /**
+             * Format: uuid
+             * @description Revision the diff starts from; null if there is no earlier visible revision
+             */
+            base: string | null;
+            /** @description Unified diff (git format) from base to revision; empty if they match */
+            diff: string;
         };
         /** @description A user a fleeting note is shared with. */
         NoteShare: {
@@ -4546,15 +4741,6 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["EntryResponse"][];
         };
-        PaginatedEventLogSerializerResponse: {
-            /** @description Current page number */
-            page: number;
-            /** @description Total number of items */
-            count: number;
-            /** @description Total number of pages */
-            total_pages: number;
-            results: components["schemas"]["EventLog"][];
-        };
         PaginatedFileReferenceWithNoteSerializerResponse: {
             /** @description Current page number */
             page: number;
@@ -4564,6 +4750,15 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["FileReferenceWithNote"][];
         };
+        PaginatedHistoryEventSerializerResponse: {
+            /** @description Current page number */
+            page: number;
+            /** @description Total number of items */
+            count: number;
+            /** @description Total number of pages */
+            total_pages: number;
+            results: components["schemas"]["HistoryEvent"][];
+        };
         PaginatedNoteListResponseSerializerResponse: {
             /** @description Current page number */
             page: number;
@@ -4572,6 +4767,15 @@ export interface components {
             /** @description Total number of pages */
             total_pages: number;
             results: components["schemas"]["NoteListResponse"][];
+        };
+        PaginatedNoteRevisionSerializerResponse: {
+            /** @description Current page number */
+            page: number;
+            /** @description Total number of items */
+            count: number;
+            /** @description Total number of pages */
+            total_pages: number;
+            results: components["schemas"]["NoteRevision"][];
         };
         PaginatedNotificationResponse: {
             /** @description Current page number */
@@ -4663,7 +4867,7 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["PaginatedEntryResponseSerializerResponse"][];
         };
-        PaginatedPaginatedEventLogSerializerResponseList: {
+        PaginatedPaginatedHistoryEventSerializerResponseList: {
             /**
              * @description Current page number
              * @example 1
@@ -4679,7 +4883,25 @@ export interface components {
              * @example 10
              */
             total_pages: number;
-            results: components["schemas"]["PaginatedEventLogSerializerResponse"][];
+            results: components["schemas"]["PaginatedHistoryEventSerializerResponse"][];
+        };
+        PaginatedPaginatedNoteRevisionSerializerResponseList: {
+            /**
+             * @description Current page number
+             * @example 1
+             */
+            page: number;
+            /**
+             * @description Total number of items
+             * @example 100
+             */
+            count: number;
+            /**
+             * @description Total number of pages
+             * @example 10
+             */
+            total_pages: number;
+            results: components["schemas"]["PaginatedNoteRevisionSerializerResponse"][];
         };
         PaginatedPaginatedTeamAccessSerializerResponseList: {
             /**
@@ -4797,6 +5019,15 @@ export interface components {
              */
             total_pages: number;
             results: components["schemas"]["ReportListPaginatedResponse"][];
+        };
+        PaginatedReportTemplateSummarySerializerResponse: {
+            /** @description Current page number */
+            page: number;
+            /** @description Total number of items */
+            count: number;
+            /** @description Total number of pages */
+            total_pages: number;
+            results: components["schemas"]["ReportTemplateSummary"][];
         };
         PaginatedTeamAccessSerializerResponse: {
             /** @description Current page number */
@@ -5206,7 +5437,7 @@ export interface components {
              * @description ID of the report that failed.
              */
             report_id: string;
-            /** @description Error details from the processing failure. */
+            /** @description Error details, for notifications of a failure. */
             error_message?: string | null;
             /**
              * Format: date-time
@@ -5766,6 +5997,16 @@ export interface components {
             };
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
+            /**
+             * Format: date-time
+             * @description When the account was created
+             */
+            readonly date_joined?: string;
+            /**
+             * Format: date-time
+             * @description When the user last signed in, renewed a session or used their API key
+             */
+            readonly last_active_at?: string | null;
         };
         /** @description Serializer for user session information. */
         UserSession: {
@@ -5875,7 +6116,7 @@ export interface components {
         /** @enum {string} */
         EntryTypeFormatEnum: "regex" | "options";
         /** @enum {string} */
-        EventTypeEnum: "create" | "delete" | "edit" | "fetch" | "login";
+        EventTypeEnum: "create" | "delete" | "edit" | "fetch" | "login" | "publish" | "unpublish";
         /** @enum {string} */
         MappingFieldTypeEnum: "string" | "options" | "number" | "boolean" | "url";
         /** @enum {string} */
@@ -5894,7 +6135,7 @@ export interface components {
          * @description Machine-readable error code
          * @enum {string}
          */
-        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_ENTRY_TYPE_DELETE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_NOT_FOUND" | "ENTRY_TYPES_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "ENTRY_TYPE_NOT_FOUND" | "ENTRY_TYPE_REQUIRED" | "ENTRY_TYPE_TEAM_RESTRICTED" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_ENTRY_TYPE_SETTINGS" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TARGET_TYPE_REQUIRED" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_TYPES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
+        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_ENTRY_TYPE_DELETE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_NOT_FOUND" | "ENTRY_TYPES_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "ENTRY_TYPE_NOT_FOUND" | "ENTRY_TYPE_REQUIRED" | "ENTRY_TYPE_TEAM_RESTRICTED" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_ENTRY_TYPE_SETTINGS" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TARGET_TYPE_REQUIRED" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_TYPES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
         ErrorResponse: {
             /**
              * @description URI reference identifying the problem type
@@ -6499,9 +6740,9 @@ export interface operations {
                 created_at_lte?: string;
                 /** @description Order digests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status, digest_type. Default: -created_at */
                 order_by?: string;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of digests to return per page. Max 200. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Filter by status */
                 status?: components["schemas"]["DigestStatusEnum"];
@@ -6740,9 +6981,9 @@ export interface operations {
     digests_notes_list: {
         parameters: {
             query?: {
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of results to return per page. Max 100. */
+                /** @description Number of results per page. Max 100. */
                 page_size?: number;
                 /** @description Search the note title or description (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
                 search?: string;
@@ -6814,9 +7055,9 @@ export interface operations {
     digests_relations_list: {
         parameters: {
             query?: {
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of results to return per page. Max 100. */
+                /** @description Number of results per page. Max 100. */
                 page_size?: number;
                 /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
                 search?: string;
@@ -7227,9 +7468,9 @@ export interface operations {
                 entry_id?: string;
                 /** @description Order enrichment requests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status. Default: -created_at */
                 order_by?: string;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of enrichment requests to return per page. Max 100. */
+                /** @description Number of results per page. Max 100. */
                 page_size?: number;
                 /** @description Search titles and usernames, with the same syntax as `title` */
                 search?: string;
@@ -7475,9 +7716,9 @@ export interface operations {
                 enricher?: string[];
                 /** @description Filter by entry ID */
                 entry_id?: number;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of relations to return per page. Max 100. */
+                /** @description Number of results per page. Max 100. */
                 page_size?: number;
                 /** @description Advanced entry filter (parse_query syntax; ignored if `search` is set) */
                 query?: string;
@@ -7620,7 +7861,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Number of results per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
             };
             header?: never;
@@ -8149,7 +8390,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search users by username, or by user ID. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
                 search?: string;
@@ -8617,7 +8858,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Number of results per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search subtype and description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
                 search?: string;
@@ -9045,9 +9286,9 @@ export interface operations {
                 mime_type?: string;
                 /** @description Order files by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, name, mime_type, note_created_at, size. Default: -created_at */
                 order_by?: string;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of files to return per page. Max 200. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Only files whose note references these entry IDs */
                 references?: string[];
@@ -9294,9 +9535,9 @@ export interface operations {
     files_entries_list: {
         parameters: {
             query?: {
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of entries to return per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
             };
             header?: never;
@@ -9578,6 +9819,106 @@ export interface operations {
             };
         };
     };
+    history_list: {
+        parameters: {
+            query?: {
+                /** @description Content type model name (e.g. note, entry). */
+                content_type?: string;
+                /** @description Events on or after this datetime. */
+                created_at_gte?: string;
+                /** @description Events on or before this datetime. */
+                created_at_lte?: string;
+                /** @description ID of the content object. */
+                object_id?: string;
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page. Max 200. */
+                page_size?: number;
+                /** @description Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
+                search?: string;
+                /**
+                 * @description own: events recorded on the object itself; linked: events propagated from linked objects.
+                 *
+                 *     * `own` - The object's own events
+                 *     * `linked` - Events of objects linked to it
+                 */
+                source?: "linked" | "own";
+                /**
+                 * @description Event type (create, edit, delete, fetch, login, publish, unpublish). A copy on a linked object matches by its source event's type.
+                 *
+                 *     * `create` - Create
+                 *     * `delete` - Delete
+                 *     * `edit` - Edit
+                 *     * `fetch` - Fetch
+                 *     * `login` - Login
+                 *     * `publish` - Publish
+                 *     * `unpublish` - Unpublish
+                 */
+                type?: components["schemas"]["EventTypeEnum"];
+                /** @description Filter by username. */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedHistoryEventSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTRY_NOT_FOUND; NOTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     knowledge_graph_retrieve: {
         parameters: {
             query?: never;
@@ -9702,7 +10043,7 @@ export interface operations {
                 name?: string[];
                 /** @description Page number */
                 page?: number;
-                /** @description Number of results per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith) */
                 query?: string;
@@ -9831,88 +10172,6 @@ export interface operations {
             };
             /** @description ENTRY_NOT_FOUND */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description INTERNAL_SERVER_ERROR */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    logs_list: {
-        parameters: {
-            query?: {
-                /** @description Content type model name (e.g. note, entry). */
-                content_type?: string;
-                /** @description Events on or after this datetime. */
-                created_at_gte?: string;
-                /** @description Events on or before this datetime. */
-                created_at_lte?: string;
-                /** @description ID of the content object. */
-                object_id?: string;
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-                /** @description Search object id, content type, event type and details. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
-                search?: string;
-                /**
-                 * @description Event type (create, edit, delete, fetch, login).
-                 *
-                 *     * `create` - Create
-                 *     * `delete` - Delete
-                 *     * `edit` - Edit
-                 *     * `fetch` - Fetch
-                 *     * `login` - Login
-                 */
-                type?: components["schemas"]["EventTypeEnum"];
-                /** @description Filter by username. */
-                user?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedEventLogSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description PERMISSION_DENIED */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10735,9 +10994,9 @@ export interface operations {
                 linked_to?: string;
                 /** @description Order notes by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, updated_at, title, author, editor. Default: -created_at */
                 order_by?: string;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of notes to return per page. Max 200. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Filter notes by referenced entry IDs */
                 references?: string[];
@@ -11184,32 +11443,9 @@ export interface operations {
             };
         };
     };
-    notes_history_list: {
+    notes_open_create: {
         parameters: {
-            query?: {
-                /** @description Events on or after this datetime. */
-                created_at_gte?: string;
-                /** @description Events on or before this datetime. */
-                created_at_lte?: string;
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-                /** @description Search object id, content type, event type and details. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
-                search?: string;
-                /**
-                 * @description Event type (create, edit, delete, fetch, login).
-                 *
-                 *     * `create` - Create
-                 *     * `delete` - Delete
-                 *     * `edit` - Edit
-                 *     * `fetch` - Fetch
-                 *     * `login` - Login
-                 */
-                type?: components["schemas"]["EventTypeEnum"];
-                /** @description Filter by username. */
-                user?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 /** @description Note ID. */
@@ -11219,22 +11455,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description No response body */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["PaginatedEventLogSerializerResponse"];
-                };
-            };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
+                content?: never;
             };
             /** @description UNAUTHENTICATED */
             401: {
@@ -11380,6 +11606,294 @@ export interface operations {
                 };
             };
             /** @description NOTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_revisions_list: {
+        parameters: {
+            query?: {
+                /** @description Username of one of the version's authors (exact). */
+                author?: string;
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page. Max 200. */
+                page_size?: number;
+                /** @description Search the versions' content. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
+                search?: string;
+                /**
+                 * @description Draft or published versions.
+                 *
+                 *     * `draft` - Draft
+                 *     * `published` - Published
+                 */
+                status?: "draft" | "published";
+                /** @description Versions last saved on or after this datetime. */
+                updated_at_gte?: string;
+                /** @description Versions last saved on or before this datetime. */
+                updated_at_lte?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedNoteRevisionSerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_revisions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+                /** @description Note revision ID. */
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRevisionDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND; REVISION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_revisions_diff_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Revision to diff from instead of the previous one */
+                base?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+                /** @description Note revision ID. */
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRevisionDiff"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND; REVISION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notes_revisions_restore_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note ID. */
+                note_id: string;
+                /** @description Note revision ID. */
+                revision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRetrieve"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FOUND; REVISION_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12366,9 +12880,9 @@ export interface operations {
     notifications_list: {
         parameters: {
             query?: {
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of notifications to return per page. Max 200. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description If true, return only unread notifications (``is_unread`` or ``is_marked_unread``). */
                 unread_only?: boolean;
@@ -12593,9 +13107,9 @@ export interface operations {
             query?: {
                 name?: string[];
                 name_exact?: string[];
-                /** @description A page number within the paginated result set. */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of results to return per page. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Filter by UUID of notes that reference this entry */
                 referenced_in?: string;
@@ -12659,9 +13173,9 @@ export interface operations {
     query_advanced_retrieve: {
         parameters: {
             query?: {
-                /** @description Pagination page number */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of results per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Filter: entry type, colon, then name (examples: *:note, author:Smith, mytype:*). */
                 query?: string[];
@@ -12723,9 +13237,9 @@ export interface operations {
     relations_list: {
         parameters: {
             query: {
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of relations to return per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description List of entry IDs to find relations between */
                 relates: number[];
@@ -12787,9 +13301,9 @@ export interface operations {
             query?: {
                 /** @description Order reports by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, status, strategy, anonymized, user. Default: -created_at */
                 order_by?: string;
-                /** @description Page number for pagination */
+                /** @description Page number */
                 page?: number;
-                /** @description Number of reports to return per page. Max 200. */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search query over the report title. Supports AND/OR/NOT, -term, "phrases", wildcards (term*, *term) and =exact. A bare report UUID also matches that report's ID. */
                 search?: string;
@@ -13150,7 +13664,14 @@ export interface operations {
     };
     reports_templates_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page. Max 200. */
+                page_size?: number;
+                /** @description Search by name or description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact and * wildcards. */
+                search?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13162,7 +13683,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReportTemplateSummary"][];
+                    "application/json": components["schemas"]["PaginatedReportTemplateSummarySerializerResponse"];
+                };
+            };
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -13721,7 +14251,7 @@ export interface operations {
                 mine?: boolean;
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search by team name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
                 search?: string;
@@ -14056,7 +14586,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search entities by name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
                 search?: string;
@@ -14130,7 +14660,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search users by username */
                 search?: string;
@@ -14204,7 +14734,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search members by username. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
                 search?: string;
@@ -14491,7 +15021,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Number of results per page */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /**
                  * @description Filter by role (admin, manager, author).
@@ -14825,7 +15355,7 @@ export interface operations {
             query?: {
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search entities by name or description, or by numeric id. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
                 search?: string;
@@ -15373,7 +15903,7 @@ export interface operations {
                 order_by?: string;
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search sessions by device info or IP address. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
@@ -16434,7 +16964,7 @@ export interface operations {
                 order_by?: string;
                 /** @description Page number */
                 page?: number;
-                /** @description Page size */
+                /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search sessions by device info or IP address. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
@@ -16737,9 +17267,11 @@ type ReadonlyArray<T> = [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const pathsFilesGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/files/"]["get"]["parameters"]["query"]["status"]> = ["healthy", "warning"];
+export const pathsHistoryGetParametersQuerySourceValues: ReadonlyArray<FlattenedDeepRequired<paths>["/history/"]["get"]["parameters"]["query"]["source"]> = ["linked", "own"];
 export const pathsManagementActionsAction_namePostParametersPathAction_nameValues: ReadonlyArray<FlattenedDeepRequired<paths>["/management/actions/{action_name}/"]["post"]["parameters"]["path"]["action_name"]> = ["delete-hanging-artifacts", "propagate-access-vectors", "refresh-materialized-graph", "reprocess-all-files"];
+export const pathsNotesNote_idRevisionsGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/notes/{note_id}/revisions/"]["get"]["parameters"]["query"]["status"]> = ["draft", "published"];
 export const accessGrantedNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessGrantedNotification"]["type"]> = ["access_granted_notification"];
-export const accessRequestNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessRequestNotification"]["type"]> = ["request_access_notification"];
+export const accessRequestNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessRequestNotification"]["type"]> = ["access_request_notification"];
 export const digestCompleteNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DigestCompleteNotification"]["type"]> = ["digest_complete_notification"];
 export const digestErrorNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DigestErrorNotification"]["type"]> = ["digest_error_notification"];
 export const enrichmentCompleteNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentCompleteNotification"]["type"]> = ["enrichment_complete_notification"];
@@ -16766,7 +17298,7 @@ export const downloadStrategyEnumValues: ReadonlyArray<FlattenedDeepRequired<com
 export const enrichmentStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentStatusEnum"]> = ["waiting", "working", "warning", "done", "error"];
 export const entryTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryTypeEnum"]> = ["entity", "artifact"];
 export const entryTypeFormatEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryTypeFormatEnum"]> = ["regex", "options"];
-export const eventTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventTypeEnum"]> = ["create", "delete", "edit", "fetch", "login"];
+export const eventTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventTypeEnum"]> = ["create", "delete", "edit", "fetch", "login", "publish", "unpublish"];
 export const mappingFieldTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MappingFieldTypeEnum"]> = ["string", "options", "number", "boolean", "url"];
 export const noteListStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteListStatusEnum"]> = ["fleeting", "published", "healthy", "processing", "warning", "invalid"];
 export const noteStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteStatusEnum"]> = ["healthy", "processing", "warning", "invalid"];
@@ -16774,4 +17306,4 @@ export const relationReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const reportStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportStatusEnum"]> = ["working", "done", "error"];
 export const teamRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamRoleEnum"]> = ["lead", "member"];
 export const userRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRoleEnum"]> = ["admin", "manager", "author"];
-export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_ENTRY_TYPE_DELETE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_NOT_FOUND", "ENTRY_TYPES_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "ENTRY_TYPE_NOT_FOUND", "ENTRY_TYPE_REQUIRED", "ENTRY_TYPE_TEAM_RESTRICTED", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_ENTRY_TYPE_SETTINGS", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TARGET_TYPE_REQUIRED", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_TYPES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];
+export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_ENTRY_TYPE_DELETE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_NOT_FOUND", "ENTRY_TYPES_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "ENTRY_TYPE_NOT_FOUND", "ENTRY_TYPE_REQUIRED", "ENTRY_TYPE_TEAM_RESTRICTED", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_ENTRY_TYPE_SETTINGS", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TARGET_TYPE_REQUIRED", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_TYPES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];

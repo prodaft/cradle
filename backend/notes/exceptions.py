@@ -119,6 +119,11 @@ class NotesErrorCodes(ErrorCode):
         "Share Link Not Found",
         "share-link-not-found",
     )
+    REVISION_NOT_FOUND = (
+        status.HTTP_404_NOT_FOUND,
+        "Revision Not Found",
+        "revision-not-found",
+    )
     SNIPPET_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
         "Snippet Not Found",
@@ -175,6 +180,17 @@ class NoteNotFoundException(CradleAPIException):
     """Exception raised when a note does not exist or user lacks access."""
 
     error_code = NotesErrorCodes.NOTE_NOT_FOUND
+
+
+class RevisionNotFoundException(CradleAPIException):
+    """Exception raised when a note revision does not exist or the user may not see it."""
+
+    error_code = NotesErrorCodes.REVISION_NOT_FOUND
+
+    def __init__(self, detail=None, error_code=None):
+        if detail is None:
+            detail = "That revision could not be found."
+        super().__init__(detail=detail, error_code=error_code)
 
 
 class EntryTypesNotFoundException(CradleAPIException):

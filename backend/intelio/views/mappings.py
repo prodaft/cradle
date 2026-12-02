@@ -16,7 +16,6 @@ from rest_framework.views import APIView
 from core.openapi import get_common_error_responses, get_error_responses
 from core.query_lang import matches_text, parse_search
 from core.utils import FORM_FIELD_TYPES, fields_to_form
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 from user.permissions import HasManagerRole
 
 from ..exceptions import (
@@ -133,7 +132,6 @@ def _mapping_conflict_guard():
 class ClassMappingSubclassesAPIView(APIView):
     """DRF API view that returns all ClassMapping subclasses with their names."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasManagerRole]
 
     def get(self, request: Request, *args, **kwargs) -> Response:
@@ -166,7 +164,6 @@ class ClassMappingSubclassesAPIView(APIView):
 class MappingKeysSchemaView(APIView):
     """Given a class name, return the possible values in a mapping."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasManagerRole]
 
     def get(self, request: Request, class_name: str) -> Response:
@@ -210,7 +207,6 @@ class MappingKeysSchemaView(APIView):
 class MappingSchemaView(APIView):
     """Given a class name, return the possible values in a mapping."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasManagerRole]
 
     def get(self, request: Request, class_name: str) -> Response:
@@ -289,7 +285,6 @@ class MappingSchemaView(APIView):
 class MappingDetailView(APIView):
     """Read, update or delete one mapping of a given class."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasManagerRole]
 
     def get(self, request: Request, class_name: str, mapping_id: uuid.UUID) -> Response:

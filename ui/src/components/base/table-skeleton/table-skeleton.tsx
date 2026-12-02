@@ -43,7 +43,7 @@ export default function TableSkeleton({
                     <Skeleton className='h-9 w-9' />
                 </div>
             )}
-            <div className='overflow-hidden rounded-md border'>
+            <div className='overflow-hidden rounded-md border bg-table-header'>
                 <Table>
                     <TableHeader>
                         <TableRow className='h-12'>

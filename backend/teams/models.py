@@ -7,7 +7,7 @@ from django.db.models import Q
 
 from access.enums import AccessType
 from entries.models import Entry
-from logs.models import LoggableModelMixin
+from history.models import LoggableModelMixin
 from user.models import CradleUser
 
 from .enums import TeamRole
@@ -43,11 +43,11 @@ class Team(LoggableModelMixin, models.Model):
         return self.name
 
     def _linked_loggables(self):
-        """Team logs stay on the team; members and owned entities are not touched."""
+        """Team history stays on the team; members and owned entities are not touched."""
         return iter(())
 
     def propagate_from(self, log) -> None:
-        """Ignore logs propagated from owned entities."""
+        """Ignore history events propagated from owned entities."""
 
     def leads(self):
         """The users who lead this team."""

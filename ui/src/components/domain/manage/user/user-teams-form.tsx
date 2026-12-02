@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -21,7 +23,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import { type components } from '@services/openapi/schema';
 import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
 type Membership = 'none' | components['schemas']['TeamRoleEnum'];
@@ -56,7 +57,8 @@ export default function UserTeamsForm({
     const queryClient = useQueryClient();
     const [appliedSearch, setAppliedSearch] = useState('');
     const [edits, setEdits] = useState<Record<string, Membership>>({});
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
 
     const {
         data: memberships,
@@ -79,8 +81,8 @@ export default function UserTeamsForm({
         {
             params: {
                 query: {
-                    page: pagination.pageIndex + 1,
-                    page_size: pagination.pageSize,
+                    page: paging.page,
+                    page_size: paging.pageSize,
                     ...(appliedSearch ? { search: appliedSearch } : {}),
                 },
             },
@@ -91,12 +93,12 @@ export default function UserTeamsForm({
     useLayoutEffect(() => {
         setEdits({});
         setAppliedSearch('');
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [userId]);
+        setPage(1);
+    }, [userId, setPage]);
 
     useLayoutEffect(() => {
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [appliedSearch]);
+        setPage(1);
+    }, [appliedSearch, setPage]);
 
     const serverMembership = useMemo(() => {
         const map: Record<string, Membership> = {};
@@ -262,13 +264,10 @@ export default function UserTeamsForm({
         [membershipOf, updateMembership, readOnly, saveMemberships.isPending],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: teamRows,
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: Math.max(1, teamsPage?.total_pages ?? 1),
         rowCount: teamsPage?.count,
         getRowId: (row) => row.teamId,
@@ -309,12 +308,6 @@ export default function UserTeamsForm({
                         onSave={() => saveMemberships.mutate()}
                     />
                 </SettingsHeaderActionsPortal>
-            )}
-            {readOnly && (
-                <p className='text-sm text-muted-foreground mb-4'>
-                    Administrators already have access to everything and cannot join
-                    teams.
-                </p>
             )}
             <DataTable
                 table={table}

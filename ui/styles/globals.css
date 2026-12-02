@@ -27,6 +27,10 @@
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
+    --color-table-header: var(--table-header);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -88,6 +92,13 @@
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(1 0 0);
+    /* Status tones (text-success, bg-warning/15, ...; status-tag.tsx), kept apart from
+       --primary so brand orange never reads as a status. */
+    --success: oklch(0.55 0.14 150);
+    --warning: oklch(0.56 0.12 80);
+    --info: oklch(0.53 0.15 255);
+    /* Table surface (header, rows, pinned cells): white on the off-white page. */
+    --table-header: var(--card);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.742 0.162 57.229);
@@ -125,6 +136,12 @@
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
     --destructive-foreground: oklch(0.985 0 0);
+    --success: oklch(0.75 0.15 150);
+    --warning: oklch(0.84 0.14 92);
+    --info: oklch(0.72 0.13 255);
+    /* Table surface: the page with 4% of the text color, ~#111. --card is lighter and would
+       lift the table off the page. */
+    --table-header: color-mix(in oklab, var(--foreground) 4%, var(--background));
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.742 0.162 57.229);
@@ -133,7 +150,9 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
+    /* Between --background (0.145) and --card (0.205): the navigation rail reads as app
+       chrome, set apart from the page without looking like a card. */
+    --sidebar: oklch(0.178 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.742 0.162 57.229);
     --sidebar-primary-foreground: oklch(0.145 0 0);
@@ -150,23 +169,11 @@
     body {
         /* Required by Base UI Drawer overlay positioning on iOS Safari after scroll. */
         @apply relative overflow-x-hidden bg-background text-foreground;
-        /* Ambient wash -- a very soft, fixed glow derived from --primary, so it follows the
-           active preset theme. */
-        background-image:
-            radial-gradient(
-                ellipse 80% 50% at 50% -10%,
-                oklch(from var(--primary) l c h / 0.05),
-                transparent 60%
-            ),
-            radial-gradient(
-                ellipse 60% 40% at 100% 0%,
-                oklch(from var(--primary) l c h / 0.035),
-                transparent 55%
-            );
-        background-attachment: fixed;
     }
     html {
         @apply font-sans;
+        /* UI scale: every rem-based size (text, spacing, control heights) follows this. */
+        font-size: 112.5%;
     }
 
     code,

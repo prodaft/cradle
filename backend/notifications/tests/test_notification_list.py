@@ -1,5 +1,7 @@
 """Tests for notification list API."""
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -7,7 +9,7 @@ from entries.models import Entry
 from user.models import CradleUser
 from user.testing import session_access_token
 
-from ..models import AccessRequestNotification, MessageNotification
+from ..models import AccessRequestNotification, MessageNotification, NewUserNotification
 from .utils import NotificationsTestCase
 
 
@@ -137,3 +139,20 @@ class NotificationListTest(NotificationsTestCase):
 
     def test_mark_read_not_authenticated(self):
         self.assertEqual(self.client.post(reverse("notification_mark_read")).status_code, 401)
+
+    def test_new_user_notifications_do_not_add_queries(self):
+        """The new user of each new-user notification is loaded with the list, not one query per row."""
+
+        def list_queries(count):
+            for i in range(count - NewUserNotification.objects.filter(user=self.user).count()):
+                new_user = CradleUser.objects.create_user(
+                    username=f"new{count}{i}", password="pw", email=f"n{count}{i}@x.y"
+                )
+                NewUserNotification.objects.create(user=self.user, message="New user", new_user=new_user)
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(reverse("notification_list"), **self.headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("new10", {n["new_user"]["username"] for n in response.json()["results"]})
+            return len(queries)
+
+        self.assertEqual(list_queries(1), list_queries(4))

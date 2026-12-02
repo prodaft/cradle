@@ -1,4 +1,5 @@
 import { PageLoader } from '@/components/base/page-loader';
+import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
 import { panelRouteTree } from '@/components/layout/dock-panel-route-tree';
 import {
@@ -14,7 +15,6 @@ import {
     ContextMenuItem,
     ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import {
     createMemoryHistory,
@@ -630,7 +630,7 @@ function AppDockviewTab(
                     size='icon-xs'
                     className={cn(
                         'cradle-dockview-tab-title-close',
-                        'size-[18px] min-h-0 min-w-0 rounded-[2px] p-0 text-inherit focus-visible:ring-0',
+                        'min-h-0 min-w-0 p-0 text-inherit focus-visible:ring-0',
                     )}
                     aria-label={`Close ${title || 'tab'}`}
                     onPointerDown={onCloseGlyphPointerDown}
@@ -669,53 +669,38 @@ function DockviewGroupHeaderActions(props: IDockviewHeaderActionsProps) {
     const api = props.containerApi;
     return (
         <div className='cradle-dockview-header-actions'>
-            <Tooltip>
-                <TooltipTrigger
-                    render={
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon-sm'
-                            className='dockview-header-toolbar-btn'
-                            aria-label='Split right'
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                splitPanelRight(api, router, refPanel);
-                            }}
-                        />
-                    }
+            <TooltipHint label='Split right' side='bottom' contentClassName='z-[10050]'>
+                <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    className='dockview-header-toolbar-btn'
+                    aria-label='Split right'
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        splitPanelRight(api, router, refPanel);
+                    }}
                 >
                     <Columns2 strokeWidth={2} />
-                </TooltipTrigger>
-                <TooltipContent side='bottom' className='z-[10050]'>
-                    Split right
-                </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-                <TooltipTrigger
-                    render={
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon-sm'
-                            className='dockview-header-toolbar-btn'
-                            aria-label='New tab'
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                const href =
-                                    panelHref(refPanel) ??
-                                    locationHref(router.state.location);
-                                addTabInGroup(api, href, refPanel);
-                            }}
-                        />
-                    }
+                </Button>
+            </TooltipHint>
+            <TooltipHint label='New tab' side='bottom' contentClassName='z-[10050]'>
+                <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    className='dockview-header-toolbar-btn'
+                    aria-label='New tab'
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        const href =
+                            panelHref(refPanel) ?? locationHref(router.state.location);
+                        addTabInGroup(api, href, refPanel);
+                    }}
                 >
                     <Plus strokeWidth={2} />
-                </TooltipTrigger>
-                <TooltipContent side='bottom' className='z-[10050]'>
-                    New tab
-                </TooltipContent>
-            </Tooltip>
+                </Button>
+            </TooltipHint>
         </div>
     );
 }

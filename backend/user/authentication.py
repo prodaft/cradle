@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.http.cookie import parse_cookie
@@ -16,6 +16,8 @@ from .models import CradleUser, UserSession
 from .utils.tokens import token_expires_at
 
 logger = logging.getLogger(__name__)
+
+API_KEY_ACTIVITY_INTERVAL = timedelta(minutes=10)
 
 
 class CookieJWTAuthentication(JWTAuthentication):
@@ -90,6 +92,7 @@ class APIKeyAuthentication(BaseAuthentication):
 
         user = CradleUser.objects.active().with_api_key(auth_header).first()
         if user is not None:
+            user.mark_active(min_interval=API_KEY_ACTIVITY_INTERVAL)
             return (user, None)
 
         raise AuthenticationFailed(detail="The API key is not valid.")

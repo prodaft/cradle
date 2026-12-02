@@ -13,7 +13,7 @@ api_patterns = [
     path("auth/", include("user.auth_urls")),
     path("reports/", include("publish.urls")),
     path("users/", include("user.urls")),
-    path("logs/", include("logs.urls")),
+    path("history/", include("history.urls")),
     path("", include("entries.urls")),
     path("notes/", include("notes.urls")),
     path("teams/", include("teams.urls")),

@@ -1,6 +1,6 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { NoteIssueRow } from '@/utils/editor/note-issues';
 import {
     CaretUpIcon,
@@ -45,8 +45,8 @@ const HIDE_TINY = '@max-[28rem]:hidden';
 const VIM_MODE_CLASS: Record<VimMode, string> = {
     normal: 'bg-muted text-foreground',
     insert: 'bg-primary text-primary-foreground',
-    visual: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200',
-    replace: 'bg-destructive/15 text-destructive',
+    visual: 'bg-info text-background',
+    replace: 'bg-destructive text-background',
 };
 
 const LIVE_STATUS: Record<
@@ -56,28 +56,18 @@ const LIVE_STATUS: Record<
     live: {
         label: 'Live',
         tooltip: 'Connected. Edits sync with collaborators.',
-        icon: (
-            <WifiHighIcon
-                className='size-3.5 text-green-600 dark:text-green-500'
-                weight='bold'
-            />
-        ),
+        icon: <WifiHighIcon className='size-3.5 text-success' weight='bold' />,
     },
     offline: {
         label: 'Reconnecting',
         tooltip: 'Lost connection. Reconnecting…',
-        icon: <Spinner className='size-3.5 text-amber-600 dark:text-amber-400' />,
+        icon: <Spinner className='size-3.5 text-warning' />,
     },
     paused: {
         label: 'Sync paused',
         tooltip:
             'Connection lost with unsaved changes. They will save when it returns.',
-        icon: (
-            <WarningIcon
-                className='size-3.5 text-amber-600 dark:text-amber-400'
-                weight='bold'
-            />
-        ),
+        icon: <WarningIcon className='size-3.5 text-warning' weight='bold' />,
     },
     unreachable: {
         label: 'Offline',
@@ -90,11 +80,11 @@ const SAVE_STATUS: Record<
     Exclude<SaveStatus, 'error'>,
     { label: string; dot: string; text?: string; hint?: string }
 > = {
-    saved: { label: 'Saved', dot: 'bg-green-500' },
+    saved: { label: 'Saved', dot: 'bg-success' },
     saving: {
         label: 'Saving…',
-        dot: 'bg-amber-500 dark:bg-amber-400 animate-pulse',
-        text: 'text-amber-800 dark:text-amber-300',
+        dot: 'bg-info animate-pulse',
+        text: 'text-info',
     },
     unsaved: { label: 'Unsaved', dot: 'bg-muted-foreground' },
     empty: { label: 'Empty', dot: 'bg-border', hint: 'Cannot save empty note' },
@@ -103,21 +93,11 @@ const SAVE_STATUS: Record<
 function noteStatusIcon(status: NoteProcessingStatus | undefined): ReactNode {
     switch (status) {
         case 'healthy':
-            return (
-                <CheckIcon
-                    className='size-3.5 text-green-600 dark:text-green-500'
-                    weight='bold'
-                />
-            );
+            return <CheckIcon className='size-3.5 text-success' weight='bold' />;
         case 'processing':
-            return <Spinner className='size-3.5 text-amber-600 dark:text-amber-400' />;
+            return <Spinner className='size-3.5 text-info' />;
         case 'warning':
-            return (
-                <WarningIcon
-                    className='size-3.5 text-amber-600 dark:text-amber-400'
-                    weight='bold'
-                />
-            );
+            return <WarningIcon className='size-3.5 text-warning' weight='bold' />;
         case 'invalid':
             return <XCircleIcon className='size-3.5 text-destructive' weight='bold' />;
         default:
@@ -129,28 +109,10 @@ function Divider() {
     return <span aria-hidden className='mx-2.5 h-3.5 w-px shrink-0 bg-border' />;
 }
 
-function Count({
-    value,
-    total,
-    unit,
-}: {
-    value?: number;
-    total: number;
-    unit: string;
-}) {
-    if (value === undefined) {
-        return (
-            <span>
-                <span className='text-foreground'>{total.toLocaleString()}</span> {unit}
-            </span>
-        );
-    }
+function Count({ value, unit }: { value: number; unit: string }) {
     return (
-        <span className='rounded px-1.5 py-0.5 bg-primary/15'>
-            <span className='text-foreground font-medium'>
-                {value.toLocaleString()}
-            </span>{' '}
-            of {total.toLocaleString()} {unit}
+        <span>
+            <span className='text-foreground'>{value.toLocaleString()}</span> {unit}
         </span>
     );
 }
@@ -342,7 +304,7 @@ export function EditorStatusBar({
                 <div className='flex min-w-0 items-center gap-3 whitespace-nowrap'>
                     {vimMode && (
                         <span
-                            className={`inline-flex h-[18px] w-15 @max-[28rem]:w-9 shrink-0 items-center justify-center rounded-sm text-[10.5px] font-semibold tracking-wider uppercase ${VIM_MODE_CLASS[vimMode]}`}
+                            className={`inline-flex h-4.5 w-15 @max-[28rem]:w-9 shrink-0 items-center justify-center rounded-sm text-[0.65625rem] font-semibold tracking-wider uppercase ${VIM_MODE_CLASS[vimMode]}`}
                             aria-label={`Vim ${vimMode} mode`}
                         >
                             <span className={HIDE_TINY}>{vimMode}</span>
@@ -352,18 +314,11 @@ export function EditorStatusBar({
                         </span>
                     )}
                     <span className={HIDE_TINY}>
-                        <Count
-                            value={selection?.words}
-                            total={counts.words}
-                            unit='words'
-                        />
+                        {/* A selection swaps in its own count. */}
+                        <Count value={(selection ?? counts).words} unit='words' />
                     </span>
                     <span className={HIDE_NARROW}>
-                        <Count
-                            value={selection?.chars}
-                            total={counts.chars}
-                            unit='chars'
-                        />
+                        <Count value={(selection ?? counts).chars} unit='chars' />
                     </span>
                 </div>
 
@@ -372,20 +327,15 @@ export function EditorStatusBar({
                         <span
                             className={`inline-flex items-center ${liveStatus === 'live' ? HIDE_NARROW : ''}`}
                         >
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <span
-                                            className='inline-flex items-center gap-1.5 cursor-default'
-                                            aria-label={live.label}
-                                        />
-                                    }
+                            <TooltipHint label={live.tooltip}>
+                                <span
+                                    className='inline-flex items-center gap-1.5 cursor-default'
+                                    aria-label={live.label}
                                 >
                                     {live.icon}
                                     <span className={HIDE_TINY}>{live.label}</span>
-                                </TooltipTrigger>
-                                <TooltipContent>{live.tooltip}</TooltipContent>
-                            </Tooltip>
+                                </span>
+                            </TooltipHint>
                             <Divider />
                         </span>
                     )}
@@ -395,19 +345,23 @@ export function EditorStatusBar({
                             onResolve={onSaveErrorClick}
                         />
                     ) : (
-                        <span
-                            className='inline-flex items-center gap-1.5'
-                            title={SAVE_STATUS[saveStatus].hint}
-                            data-testid='save-status-dot'
-                            data-state={saveStatus}
+                        <TooltipHint
+                            label={SAVE_STATUS[saveStatus].hint}
+                            disabled={!SAVE_STATUS[saveStatus].hint}
                         >
                             <span
-                                className={`size-1.5 rounded-full shrink-0 ${SAVE_STATUS[saveStatus].dot}`}
-                            />
-                            <span className={SAVE_STATUS[saveStatus].text}>
-                                {SAVE_STATUS[saveStatus].label}
+                                className='inline-flex items-center gap-1.5'
+                                data-testid='save-status-dot'
+                                data-state={saveStatus}
+                            >
+                                <span
+                                    className={`size-1.5 rounded-full shrink-0 ${SAVE_STATUS[saveStatus].dot}`}
+                                />
+                                <span className={SAVE_STATUS[saveStatus].text}>
+                                    {SAVE_STATUS[saveStatus].label}
+                                </span>
                             </span>
-                        </span>
+                        </TooltipHint>
                     )}
                     <Divider />
                     {noteStatusIssues.length > 0 ? (
@@ -416,16 +370,17 @@ export function EditorStatusBar({
                             onIssueSelect={onNoteIssueSelect}
                         />
                     ) : (
-                        <span
-                            className='inline-flex items-center gap-1.5'
-                            title={noteStatusDescription}
-                            aria-label={noteStatusDescription}
-                        >
-                            {noteStatusIcon(noteStatus)}
-                            <span className={HIDE_TINY}>
-                                {formatNoteStatusLabel(noteStatus)}
+                        <TooltipHint label={noteStatusDescription}>
+                            <span
+                                className='inline-flex items-center gap-1.5'
+                                aria-label={noteStatusDescription}
+                            >
+                                {noteStatusIcon(noteStatus)}
+                                <span className={HIDE_TINY}>
+                                    {formatNoteStatusLabel(noteStatus)}
+                                </span>
                             </span>
-                        </span>
+                        </TooltipHint>
                     )}
                 </div>
             </div>

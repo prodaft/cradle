@@ -579,7 +579,7 @@ function buildFileCard(
     header.append(
         createElement(
             'div',
-            `flex size-10 shrink-0 items-center justify-center font-mono text-[10px] font-semibold ${FILE_KIND_TONE[kind]}`,
+            `flex size-10 shrink-0 items-center justify-center font-mono text-[0.625rem] font-semibold ${FILE_KIND_TONE[kind]}`,
             getFileTypeLabel(file.name),
         ),
     );

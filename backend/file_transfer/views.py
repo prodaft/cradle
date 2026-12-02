@@ -13,7 +13,6 @@ from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -156,7 +155,6 @@ file_upload_flow = PresignedUploadFlow(
 )
 class FileUpload(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         """Generate a presigned URL for file upload.
@@ -201,7 +199,6 @@ class FileUpload(APIView):
 )
 class FileUploadFinalize(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, upload_id: uuid.UUID) -> Response:
         """Finalize a file upload.
@@ -255,7 +252,6 @@ def _get_file_or_404(user, file_id: uuid.UUID, *, write: bool = False) -> FileRe
 )
 class FileDownload(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, file_id: uuid.UUID) -> Response:
         """Generate a presigned URL for file download."""
@@ -286,7 +282,6 @@ class FileDownload(APIView):
 )
 class FileProcess(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, file_id: uuid.UUID) -> Response:
         """Trigger processing for a file."""

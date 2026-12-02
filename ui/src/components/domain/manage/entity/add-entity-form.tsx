@@ -1,4 +1,4 @@
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
@@ -377,34 +377,30 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
                                     <FieldLabel htmlFor={field.name}>
                                         Aliases
                                     </FieldLabel>
-                                    <MultipleSelector
-                                        inlineDropdown
-                                        value={
-                                            (field.value?.map((a) => ({
-                                                value: String(a.value),
-                                                label: a.label,
-                                            })) || []) as Option[]
-                                        }
-                                        defaultOptions={[]}
+                                    <MultiCombobox
+                                        inputProps={{ id: field.name }}
+                                        value={(field.value ?? []).map((a) => ({
+                                            value: String(a.value),
+                                            label: a.label,
+                                        }))}
                                         placeholder='Select aliases...'
-                                        onSearch={async (query) => {
-                                            const results = await fetchAliases
-                                                .mutateAsync(query)
-                                                .catch((_error) => []);
-                                            return results.map((a) => ({
-                                                value: String(a.value),
-                                                label: a.label,
-                                            })) as unknown as Option[];
-                                        }}
-                                        onChange={(options) => {
+                                        onSearch={async (query) =>
+                                            (await fetchAliases.mutateAsync(query)).map(
+                                                (a) => ({
+                                                    value: String(a.value),
+                                                    label: a.label,
+                                                }),
+                                            )
+                                        }
+                                        onChange={(options) =>
                                             field.onChange(
                                                 options.map((o) => ({
                                                     value: Number(o.value),
                                                     label: o.label,
                                                 })),
-                                            );
-                                        }}
-                                        emptyIndicator={<p>No aliases found</p>}
+                                            )
+                                        }
+                                        emptyText='No aliases found'
                                     />
                                     <FieldDescription>
                                         Alternate names or references for this entity

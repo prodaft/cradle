@@ -1,6 +1,6 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import debounce from 'lodash/debounce';
@@ -18,7 +18,8 @@ import React, {
 type ActionBarButtonVariant = 'circle' | 'pill';
 
 interface ActionBarButtonProps {
-    tooltip: React.ReactNode;
+    tooltip: string;
+    shortcut?: string;
     onClick?: () => void;
     disabled?: boolean;
     count?: number;
@@ -26,11 +27,11 @@ interface ActionBarButtonProps {
     icon: React.ReactNode;
     iconActive?: boolean;
     className?: string;
-    title?: string;
 }
 
 export const ActionBarButton = memo(function ActionBarButton({
     tooltip,
+    shortcut,
     onClick,
     disabled,
     count,
@@ -38,32 +39,26 @@ export const ActionBarButton = memo(function ActionBarButton({
     icon,
     iconActive = false,
     className = '',
-    title,
 }: ActionBarButtonProps) {
     const iconWrapperClass = iconActive ? 'text-primary' : 'text-muted-foreground';
 
     return (
-        <Tooltip>
-            <TooltipTrigger
-                render={
-                    <Button
-                        type='button'
-                        onClick={onClick}
-                        disabled={disabled}
-                        variant='outline'
-                        size={variant === 'circle' ? 'icon' : 'default'}
-                        className={className}
-                        title={title}
-                    />
-                }
+        <TooltipHint label={tooltip} shortcut={shortcut}>
+            <Button
+                type='button'
+                onClick={onClick}
+                disabled={disabled}
+                variant='outline'
+                size={variant === 'circle' ? 'icon' : 'default'}
+                className={className}
+                aria-label={tooltip}
             >
                 <span className={iconWrapperClass}>{icon}</span>
                 {typeof count === 'number' && count > 0 && (
                     <span className='text-sm text-foreground font-mono'>{count}</span>
                 )}
-            </TooltipTrigger>
-            <TooltipContent>{tooltip}</TooltipContent>
-        </Tooltip>
+            </Button>
+        </TooltipHint>
     );
 });
 

@@ -13,5 +13,5 @@ This section covers setup, governance, and operational tasks.
 {{< card link="entry-taxonomy" title="Entry Taxonomy Management" icon="tag" >}}
 {{< card link="enrichment" title="Enrichment Configuration" icon="lightning-bolt" >}}
 {{< card link="system-settings" title="System Settings" icon="cog" >}}
-{{< card link="monitoring-logs" title="Monitoring and Logs" icon="chart-bar" >}}
+{{< card link="history" title="History" icon="chart-bar" >}}
 {{< /cards >}}

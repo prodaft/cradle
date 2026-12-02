@@ -26,11 +26,11 @@ class BaseDigestFilter(django_filters.FilterSet):
         field_name="user__username", lookup_expr="icontains", help_text="Filter by the username of the digest's user"
     )
     status = django_filters.ChoiceFilter(choices=DigestStatus.choices, help_text="Filter by digest status")
-    created_at = django_filters.DateTimeFilter(help_text="Filter by exact creation datetime")
-    created_at_gte = django_filters.DateTimeFilter(
+    created_at = django_filters.IsoDateTimeFilter(help_text="Filter by exact creation datetime")
+    created_at_gte = django_filters.IsoDateTimeFilter(
         field_name="created_at", lookup_expr="gte", help_text="Filter by creation date >= value"
     )
-    created_at_lte = django_filters.DateTimeFilter(
+    created_at_lte = django_filters.IsoDateTimeFilter(
         field_name="created_at", lookup_expr="lte", help_text="Filter by creation date <= value"
     )
 

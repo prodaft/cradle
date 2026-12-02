@@ -5,18 +5,16 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.generics import ListAPIView
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_str_list_param
 from entries.models import Entry
 from entries.serializers import EntryResponseSerializer
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 
 from ..exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from ..filters import EntryFilter
@@ -36,6 +34,7 @@ def _get_accessible_entries(user):
 @extend_schema(
     summary="Query Entries",
     description="Allow a user to query entries they have access to by providing filters.",
+    parameters=pagination_parameters(),
     responses={
         200: TotalPagesPagination().get_paginated_response_serializer(
             EntryResponseSerializer, name="EntryQueryPaginatedResponse"
@@ -51,8 +50,6 @@ class EntryListQuery(ListAPIView):
     """List entries with filters (type, subtype, name, search, referenced_in)."""
 
     serializer_class = EntryResponseSerializer
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     filter_backends = [DjangoFilterBackend]
     filterset_class = EntryFilter
     pagination_class = TotalPagesPagination
@@ -67,8 +64,6 @@ class EntryListQuery(ListAPIView):
 class AdvancedQueryView(APIView):
     """Advanced query: entry type and name separated by a colon, with wildcards."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     queryset = Entry.objects.none()
@@ -92,18 +87,7 @@ class AdvancedQueryView(APIView):
                 default=False,
                 type=bool,
             ),
-            OpenApiParameter(
-                name="page",
-                description="Pagination page number",
-                required=False,
-                type=int,
-            ),
-            OpenApiParameter(
-                name="page_size",
-                description="Number of results per page",
-                required=False,
-                type=int,
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(

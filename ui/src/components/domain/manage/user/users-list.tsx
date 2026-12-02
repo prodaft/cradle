@@ -1,5 +1,6 @@
 import PageHeader from '@/components/base/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
+import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
     ActionBarClose,
@@ -14,6 +15,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,17 +26,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/utils/auth';
 import {
     ClockCounterClockwiseIcon,
@@ -47,12 +46,18 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import AddUserForm from './add-user-form';
 
 type UserRow = components['schemas']['UserRetrieve'];
+
+function lastActiveLabel(lastActiveAt: string): string {
+    const date = new Date(lastActiveAt);
+    if (Date.now() - date.getTime() < 60_000) return 'Just now';
+    return formatDistanceToNowStrict(date, { addSuffix: true });
+}
 
 const SEARCH_SCHEMA: SearchSchema = {
     qualifiers: [
@@ -196,25 +201,28 @@ export default function UsersList() {
             {
                 accessorKey: 'username',
                 id: 'username',
-                meta: { label: 'Username' },
+                meta: { label: 'User' },
                 header: ({ column }) => (
-                    <DataTableColumnHeader column={column} label='Username' />
+                    <DataTableColumnHeader column={column} label='User' />
                 ),
                 cell: ({ row }) => {
                     const item = row.original;
-                    return <div className='font-medium'>{item.username}</div>;
-                },
-            },
-            {
-                accessorKey: 'email',
-                id: 'email',
-                meta: { label: 'Email' },
-                header: ({ column }) => (
-                    <DataTableColumnHeader column={column} label='Email' />
-                ),
-                cell: ({ row }) => {
-                    const item = row.original;
-                    return <div className='text-muted-foreground'>{item.email}</div>;
+                    return (
+                        <div className='flex max-w-80 flex-col'>
+                            {/* One text line high, so the taller status tag does not grow the row. */}
+                            <div className='flex h-4 items-center gap-2'>
+                                <span className='truncate font-medium'>
+                                    {item.username}
+                                </span>
+                                <StatusTag
+                                    status={item.is_active ? 'active' : 'inactive'}
+                                />
+                            </div>
+                            <span className='truncate text-muted-foreground'>
+                                {item.email}
+                            </span>
+                        </div>
+                    );
                 },
             },
             {
@@ -235,22 +243,35 @@ export default function UsersList() {
                 enableSorting: false,
             },
             {
-                accessorKey: 'is_active',
-                id: 'is_active',
-                meta: { label: 'Status' },
-                size: 28,
-                minSize: 28,
-                maxSize: 28,
-                header: 'Status',
+                accessorKey: 'last_active_at',
+                id: 'last_active_at',
+                meta: { label: 'Last Active' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Last Active' />
+                ),
                 cell: ({ row }) => {
-                    const item = row.original;
-                    const isActive = item.is_active;
+                    const lastActiveAt = row.original.last_active_at;
+                    if (!lastActiveAt)
+                        return <span className='text-muted-foreground'>Never</span>;
                     return (
-                        <Badge variant={isActive ? 'default' : 'secondary'}>
-                            {isActive ? 'Active' : 'Inactive'}
-                        </Badge>
+                        <TooltipHint label={formatDateTime(lastActiveAt)}>
+                            <span className='text-muted-foreground'>
+                                {lastActiveLabel(lastActiveAt)}
+                            </span>
+                        </TooltipHint>
                     );
                 },
+            },
+            {
+                accessorKey: 'date_joined',
+                id: 'date_joined',
+                meta: { label: 'Created At' },
+                header: 'Created At',
+                cell: ({ row }) => (
+                    <div className='w-36'>
+                        {formatDateTime(row.original.date_joined, '-')}
+                    </div>
+                ),
                 enableSorting: false,
             },
             {
@@ -276,10 +297,10 @@ export default function UsersList() {
                                 Permissions
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                onClick={() => openSettings(userId, 'activity')}
+                                onClick={() => openSettings(userId, 'history')}
                             >
                                 <ClockCounterClockwiseIcon weight='bold' />
-                                Activity
+                                History
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
@@ -300,26 +321,19 @@ export default function UsersList() {
         [openSettings, confirmDelete, selfId],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        enableSorting: false,
-        manualPagination: true,
         pageCount: totalPages,
         rowCount: usersPage?.count,
     });
@@ -342,13 +356,12 @@ export default function UsersList() {
                     title='Users'
                     description='Manage user accounts and permissions'
                     actions={
-                        <Tooltip>
-                            <TooltipTrigger render={<Button onClick={openAddUser} />}>
+                        <TooltipHint label='Create a new user account'>
+                            <Button onClick={openAddUser}>
                                 <UserPlusIcon weight='bold' />
                                 Add User
-                            </TooltipTrigger>
-                            <TooltipContent>Create a new user account</TooltipContent>
-                        </Tooltip>
+                            </Button>
+                        </TooltipHint>
                     }
                 />
                 <div className='px-4 flex-1 flex flex-col'>
@@ -364,7 +377,7 @@ export default function UsersList() {
                                 schema={SEARCH_SCHEMA}
                                 value={searchState}
                                 onApply={applySearch}
-                                placeholder='Search users... (role:admin)'
+                                placeholder='Search users...'
                             />
                         </DataTable>
                     </div>

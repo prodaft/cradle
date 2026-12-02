@@ -1,40 +1,41 @@
-import type { PaginationState } from '@tanstack/react-table';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import { serverPaginationChange } from '@/lib/data-table';
 import { EMPTY_SEARCH_STATE, type SearchState } from '@/lib/search-query/search-schema';
 
 /**
- * Page, page size and applied search for a server-paginated table kept in component state.
- * Applying a search or changing the page size returns to page 1.
+ * 1-based page and page size for a server-paginated table kept in component state, shaped
+ * for `useServerTable`. Changing the page size returns to page 1.
  */
-export function usePagedSearch() {
+export function usePaging(initialPageSize = 20) {
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(20);
-    const [applied, setApplied] = useState<SearchState>(EMPTY_SEARCH_STATE);
+    const [pageSize, setSize] = useState(initialPageSize);
 
-    const applySearch = useCallback((state: SearchState) => {
-        setApplied(state);
+    const setPageSize = useCallback((size: number) => {
+        setSize(size);
         setPage(1);
     }, []);
-    const pagination = useMemo<PaginationState>(
-        () => ({ pageIndex: page - 1, pageSize }),
-        [page, pageSize],
-    );
-    const onPaginationChange = useMemo(
-        () =>
-            serverPaginationChange(
-                { page, pageSize },
-                {
-                    onPageChange: setPage,
-                    onPageSizeChange: (size) => {
-                        setPageSize(size);
-                        setPage(1);
-                    },
-                },
-            ),
-        [page, pageSize],
+
+    return {
+        page,
+        pageSize,
+        onPageChange: setPage,
+        onPageSizeChange: setPageSize,
+    };
+}
+
+/** `usePaging` plus the applied search. Applying a search returns to page 1. */
+export function usePagedSearch(initialPageSize?: number) {
+    const paging = usePaging(initialPageSize);
+    const { onPageChange } = paging;
+    const [applied, setApplied] = useState<SearchState>(EMPTY_SEARCH_STATE);
+
+    const applySearch = useCallback(
+        (state: SearchState) => {
+            setApplied(state);
+            onPageChange(1);
+        },
+        [onPageChange],
     );
 
-    return { page, pageSize, pagination, onPaginationChange, applied, applySearch };
+    return { ...paging, applied, applySearch };
 }

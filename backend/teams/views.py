@@ -21,7 +21,7 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
 from entries.exceptions import EntriesErrorCodes
@@ -61,10 +61,7 @@ from .serializers import (
 )
 
 PAGE_PARAMS = [
-    OpenApiParameter(name="page", type=int, location=OpenApiParameter.QUERY, description="Page number", required=False),
-    OpenApiParameter(
-        name="page_size", type=int, location=OpenApiParameter.QUERY, description="Page size", required=False
-    ),
+    *pagination_parameters(),
 ]
 PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE)
 
@@ -116,7 +113,6 @@ class TeamList(ListCreateAPIView):
     """List visible teams or create a team (admin)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamSerializer
     pagination_class = TotalPagesPagination
 
@@ -194,7 +190,6 @@ class TeamDetail(APIView):
     """Retrieve, update or delete a team."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamSerializer
 
     def get(self, request: Request, team_id: UUID) -> Response:
@@ -283,7 +278,6 @@ class TeamMemberList(ListCreateAPIView):
     """List or add team members."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamMemberSerializer
     pagination_class = TotalPagesPagination
 
@@ -354,7 +348,6 @@ class TeamMemberCandidates(ListAPIView):
     """Users a team's managers can add (user listing is otherwise admin-only)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamCandidateSerializer
     pagination_class = TotalPagesPagination
 
@@ -407,7 +400,6 @@ class TeamMemberDetail(APIView):
     """Change a member's role or remove them from a team."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamMemberUpdateSerializer
 
     def _membership(self, team: Team, user_id: UUID) -> TeamMembership:
@@ -497,7 +489,6 @@ class UserMeTeamList(APIView):
     """List the teams the requesting user belongs to."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         memberships = TeamMembership.objects.filter(user=request.user).select_related("team").order_by("team__name")
@@ -529,7 +520,6 @@ class TeamAccessList(ListAPIView):
     """List a team's entity access."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamAccessSerializer
     pagination_class = TotalPagesPagination
 
@@ -570,7 +560,6 @@ class TeamAccessUpdate(APIView):
     """Set a team's access to one entity."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = TeamAccessUpdateSerializer
 
     def put(self, request: Request, team_id: UUID, entity_id: int) -> Response:
@@ -661,7 +650,6 @@ class EntityOwner(APIView):
     """Set an entity's owning team (admin)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = EntityOwnerSerializer
 
     def put(self, request: Request, entity_id: int) -> Response:

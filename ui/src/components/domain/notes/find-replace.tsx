@@ -1,3 +1,4 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -187,19 +188,23 @@ export default function FindReplace({
             <div className='flex flex-col gap-2'>
                 <div className='flex gap-1 items-start'>
                     {/* Toggle Button - h-auto so self-stretch can span the visible rows */}
-                    <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        className='h-auto w-6 self-stretch text-foreground hover:bg-secondary hover:text-foreground'
-                        onClick={() => setIsReplaceOpen(!isReplaceOpen)}
-                        title={isReplaceOpen ? 'Hide replace' : 'Show replace'}
+                    <TooltipHint
+                        label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
                     >
-                        {isReplaceOpen ? (
-                            <VscChevronDown className='text-sm' />
-                        ) : (
-                            <VscChevronRight className='text-sm' />
-                        )}
-                    </Button>
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            className='h-auto w-6 self-stretch text-foreground hover:bg-secondary hover:text-foreground'
+                            onClick={() => setIsReplaceOpen(!isReplaceOpen)}
+                            aria-label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
+                        >
+                            {isReplaceOpen ? (
+                                <VscChevronDown className='text-sm' />
+                            ) : (
+                                <VscChevronRight className='text-sm' />
+                            )}
+                        </Button>
+                    </TooltipHint>
 
                     {/* Fields Container */}
                     <div className='flex flex-col gap-2 flex-1 min-w-0'>
@@ -244,67 +249,84 @@ export default function FindReplace({
                                             size='sm'
                                             className='h-auto p-0'
                                         >
-                                            <ToggleGroupItem
-                                                value='case'
-                                                title='Match Case'
-                                                className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
-                                            >
-                                                <VscTextSize className='text-xs' />
-                                            </ToggleGroupItem>
-                                            <ToggleGroupItem
-                                                value='word'
-                                                title='Match Whole Word'
-                                                className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
-                                            >
-                                                <VscWholeWord className='text-xs' />
-                                            </ToggleGroupItem>
-                                            <ToggleGroupItem
-                                                value='regex'
-                                                title='Use Regular Expression'
-                                                className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
-                                            >
-                                                <VscRegex className='text-xs' />
-                                            </ToggleGroupItem>
+                                            <TooltipHint label='Match case'>
+                                                <ToggleGroupItem
+                                                    value='case'
+                                                    aria-label='Match case'
+                                                    className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
+                                                >
+                                                    <VscTextSize className='text-xs' />
+                                                </ToggleGroupItem>
+                                            </TooltipHint>
+                                            <TooltipHint label='Match whole word'>
+                                                <ToggleGroupItem
+                                                    value='word'
+                                                    aria-label='Match whole word'
+                                                    className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
+                                                >
+                                                    <VscWholeWord className='text-xs' />
+                                                </ToggleGroupItem>
+                                            </TooltipHint>
+                                            <TooltipHint label='Use regular expression'>
+                                                <ToggleGroupItem
+                                                    value='regex'
+                                                    aria-label='Use regular expression'
+                                                    className='size-6 rounded-[calc(var(--radius)-5px)] p-0 text-muted-foreground hover:bg-background hover:text-foreground data-pressed:bg-background data-pressed:text-foreground'
+                                                >
+                                                    <VscRegex className='text-xs' />
+                                                </ToggleGroupItem>
+                                            </TooltipHint>
                                         </ToggleGroup>
                                     </InputGroupAddon>
                                 </InputGroup>
                                 <div className='flex gap-0.5 flex-shrink-0'>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        onClick={findPrevious}
-                                        className='text-foreground hover:bg-secondary hover:text-foreground'
-                                        title='Previous match (Shift+Enter)'
+                                    <TooltipHint
+                                        label='Previous match'
+                                        shortcut='Shift+Enter'
                                     >
-                                        <VscArrowUp className='text-lg' />
-                                    </Button>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        onClick={findNext}
-                                        className='text-foreground hover:bg-secondary hover:text-foreground'
-                                        title='Next match (Enter)'
-                                    >
-                                        <VscArrowDown className='text-lg' />
-                                    </Button>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        onClick={selectAllMatches}
-                                        className='text-foreground hover:bg-secondary hover:text-foreground'
-                                        title='Find All'
-                                    >
-                                        <VscListSelection className='text-lg' />
-                                    </Button>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        onClick={onClose}
-                                        className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                        aria-label='Close'
-                                    >
-                                        <XIcon weight='bold' />
-                                    </Button>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            onClick={findPrevious}
+                                            className='text-foreground hover:bg-secondary hover:text-foreground'
+                                            aria-label='Previous match'
+                                        >
+                                            <VscArrowUp className='text-lg' />
+                                        </Button>
+                                    </TooltipHint>
+                                    <TooltipHint label='Next match' shortcut='Enter'>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            onClick={findNext}
+                                            className='text-foreground hover:bg-secondary hover:text-foreground'
+                                            aria-label='Next match'
+                                        >
+                                            <VscArrowDown className='text-lg' />
+                                        </Button>
+                                    </TooltipHint>
+                                    <TooltipHint label='Select all matches'>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            onClick={selectAllMatches}
+                                            className='text-foreground hover:bg-secondary hover:text-foreground'
+                                            aria-label='Select all matches'
+                                        >
+                                            <VscListSelection className='text-lg' />
+                                        </Button>
+                                    </TooltipHint>
+                                    <TooltipHint label='Close' shortcut='Esc'>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            onClick={onClose}
+                                            className='text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                            aria-label='Close'
+                                        >
+                                            <XIcon weight='bold' />
+                                        </Button>
+                                    </TooltipHint>
                                 </div>
                             </div>
                         </div>
@@ -328,26 +350,30 @@ export default function FindReplace({
                                         className='flex-1 bg-muted px-2 py-1.5'
                                     />
                                     <div className='flex gap-0.5 flex-shrink-0'>
-                                        <Button
-                                            variant='ghost'
-                                            size='icon'
-                                            onClick={replaceOne}
-                                            disabled={!searchTerm.trim()}
-                                            className='text-primary hover:bg-secondary hover:text-primary'
-                                            title='Replace'
-                                        >
-                                            <VscReplace className='text-lg' />
-                                        </Button>
-                                        <Button
-                                            variant='ghost'
-                                            size='icon'
-                                            onClick={replaceAllMatches}
-                                            disabled={!searchTerm.trim()}
-                                            className='text-primary hover:bg-secondary hover:text-primary'
-                                            title='Replace All'
-                                        >
-                                            <VscReplaceAll className='text-lg' />
-                                        </Button>
+                                        <TooltipHint label='Replace' shortcut='Enter'>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                onClick={replaceOne}
+                                                disabled={!searchTerm.trim()}
+                                                className='text-primary hover:bg-secondary hover:text-primary'
+                                                aria-label='Replace'
+                                            >
+                                                <VscReplace className='text-lg' />
+                                            </Button>
+                                        </TooltipHint>
+                                        <TooltipHint label='Replace all'>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                onClick={replaceAllMatches}
+                                                disabled={!searchTerm.trim()}
+                                                className='text-primary hover:bg-secondary hover:text-primary'
+                                                aria-label='Replace all'
+                                            >
+                                                <VscReplaceAll className='text-lg' />
+                                            </Button>
+                                        </TooltipHint>
                                     </div>
                                 </div>
                             </div>

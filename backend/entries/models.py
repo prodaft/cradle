@@ -22,7 +22,7 @@ from django_lifecycle.conditions import WhenFieldHasChanged
 from django_lifecycle.mixins import LifecycleModelMixin
 
 from core.fields import BitStringField
-from logs.models import LoggableModelMixin
+from history.models import LoggableModelMixin
 
 from .enums import EntryType, EntryTypeFormat, RelationReason
 from .exceptions import (
@@ -48,11 +48,6 @@ def calculate_acvec(entities: Iterable["Entry"]) -> int:
     for entity in entities:
         acvec |= 1 << entity.acvec_offset
     return acvec
-
-
-def attachment_upload_path(instance, filename: str) -> str:
-    """Upload path of the removed relation attachments; kept because historical migrations reference it."""
-    return f"{instance.id}-{filename}"
 
 
 class Edge(LifecycleModel):

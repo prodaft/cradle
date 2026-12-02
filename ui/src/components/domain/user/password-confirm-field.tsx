@@ -1,12 +1,6 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { Field, FieldLabel } from '@/components/ui/field';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
-import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 interface PasswordConfirmFieldProps {
     id?: string;
@@ -29,7 +23,6 @@ export default function PasswordConfirmField({
 }: PasswordConfirmFieldProps) {
     const generatedId = useId();
     const inputId = id ?? generatedId;
-    const [isRevealed, setIsRevealed] = useState(false);
 
     return (
         <Field>
@@ -37,33 +30,16 @@ export default function PasswordConfirmField({
                 {label}
                 {required ? <span className='text-destructive'> *</span> : null}
             </FieldLabel>
-            <InputGroup>
-                <InputGroupInput
-                    id={inputId}
-                    name='confirm-password'
-                    type={isRevealed ? 'text' : 'password'}
-                    autoComplete='current-password'
-                    placeholder={placeholder}
-                    value={value}
-                    onChange={(e) => onChange(e.target.value)}
-                    disabled={disabled}
-                    required={required}
-                />
-                <InputGroupAddon align='inline-end'>
-                    <InputGroupButton
-                        type='button'
-                        onClick={() => setIsRevealed(!isRevealed)}
-                        aria-label={isRevealed ? 'Hide password' : 'Show password'}
-                        title={isRevealed ? 'Hide password' : 'Show password'}
-                    >
-                        {isRevealed ? (
-                            <EyeSlashIcon className='size-4' weight='bold' />
-                        ) : (
-                            <EyeIcon className='size-4' weight='bold' />
-                        )}
-                    </InputGroupButton>
-                </InputGroupAddon>
-            </InputGroup>
+            <PasswordInput
+                id={inputId}
+                name='confirm-password'
+                autoComplete='current-password'
+                placeholder={placeholder}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                disabled={disabled}
+                required={required}
+            />
         </Field>
     );
 }

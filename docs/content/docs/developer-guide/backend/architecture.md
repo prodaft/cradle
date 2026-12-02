@@ -21,7 +21,7 @@ structure.
 - `notifications` for the notification system.
 - `lsp` for editor LSP retrieval.
 - `publish` for report creation and importing.
-- `logs` for logging functionality.
+- `history` for the history of user actions.
 - `fleeting_notes` for temporary notes.
 - `query` for query logic.
 - `knowledge_graph` for graph retrieval.

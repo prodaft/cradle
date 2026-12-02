@@ -16,6 +16,8 @@ export type StatusType =
     | Schemas['EnrichmentStatusEnum']
     | Schemas['DigestStatusEnum']
     | Schemas['ReportStatusEnum']
+    | 'active'
+    | 'inactive'
     | 'info'
     | 'all';
 

@@ -33,6 +33,11 @@ class DigestBadInputTest(TestCase):
                 response = self.client.post(url, body, format="json", **self.headers)
                 self.assertEqual(response.status_code, 400, response.content)
 
+    def test_date_filters_accept_only_iso_8601(self):
+        response = self.client.get(reverse("digest_list"), {"created_at_gte": "03/01/2026 00:00"}, **self.headers)
+
+        self.assertEqual(response.status_code, 400, response.content)
+
     def test_missing_digest_type_reports_field(self):
         serializer = DigestUploadFinalizeCreateSerializer(data={"title": "t"})
         self.assertFalse(serializer.is_valid())

@@ -1,9 +1,13 @@
-"""Test helpers: tokens issued the way login issues them."""
+"""Test helpers: tokens issued the way login and emailed links issue them."""
+
+from datetime import timedelta
+from unittest import mock
 
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from .models import CradleUser, UserSession
 from .serializers import TokenObtainSerializer
+from .utils.link_tokens import LinkTokenGenerator
 
 
 def login_tokens(user: CradleUser) -> tuple[RefreshToken, AccessToken]:
@@ -16,3 +20,10 @@ def login_tokens(user: CradleUser) -> tuple[RefreshToken, AccessToken]:
 def session_access_token(user: CradleUser) -> AccessToken:
     """Return an access token bound to a new login session."""
     return login_tokens(user)[1]
+
+
+def expired_link_token(tokens: LinkTokenGenerator, user: CradleUser) -> str:
+    """A link token of ``tokens`` for ``user`` that expired a minute ago."""
+    issued = tokens._now() - tokens.max_age - timedelta(minutes=1)
+    with mock.patch.object(type(tokens), "_now", return_value=issued):
+        return tokens.make_link_token(user)

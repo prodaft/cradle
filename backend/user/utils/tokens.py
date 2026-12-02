@@ -67,7 +67,12 @@ def _device_info(request: Request) -> str:
 
 
 def record_session(request: Request, user, refresh_token: RefreshToken) -> None:
-    """Record the login session for ``refresh_token`` with the requesting device and IP address."""
-    from ..models import UserSession  # models -> managers import token_expires_at from this module
+    """Record the login session for ``refresh_token`` with the requesting device and IP address.
+
+    Also marks the user as active now, unless an admin is simulating them (``simulated`` claim).
+    """
+    from ..models import UserSession
 
     UserSession.objects.record(user, refresh_token, device_info=_device_info(request), ip_address=_client_ip(request))
+    if not refresh_token.get("simulated"):
+        user.mark_active()

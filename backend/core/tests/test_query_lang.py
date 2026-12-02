@@ -146,5 +146,5 @@ def test_search_q_negation_keeps_null_fields():
     from user.models import CradleUser
 
     CradleUser.objects.create_user(username="carol", password="pass", email="c@example.com")
-    found = CradleUser.objects.filter(search_q("-zzz", ["username", "email_confirmation_token"]))
+    found = CradleUser.objects.filter(search_q("-zzz", ["username", "default_note_template"]))
     assert list(found.values_list("username", flat=True)) == ["carol"]

@@ -1,5 +1,6 @@
 import { Checkbox } from '@/components/custom/checkbox';
 import { SelectContent } from '@/components/custom/select';
+import { useReportTemplateChoices } from '@/components/domain/manage/report-template/use-report-template-choices';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -31,7 +32,7 @@ import {
     FilePdfIcon,
     FileTextIcon,
 } from '@phosphor-icons/react';
-import { $api, fetchClient } from '@services/openapi/client';
+import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -122,15 +123,11 @@ export default function ReportGenerationDialog({
     const [includeEntries, setIncludeEntries] = useState(true);
     const [template, setTemplate] = useState('');
 
-    const { data: templates } = $api.useQuery('get', '/reports/templates/', undefined, {
-        enabled: open,
-        refetchOnWindowFocus: false,
-        meta: { showErrorToast: false, suppressNotification: true },
-    });
+    const { templates } = useReportTemplateChoices(open);
     const templateItems = useMemo(
         () =>
             Object.fromEntries(
-                (templates ?? []).map((t) => [
+                templates.map((t) => [
                     t.id,
                     t.is_default ? `${t.name} (default)` : t.name,
                 ]),
@@ -138,8 +135,8 @@ export default function ReportGenerationDialog({
         [templates],
     );
     const selectedTemplate =
-        (templates?.some((t) => t.id === template) ? template : undefined) ??
-        templates?.find((t) => t.is_default)?.id ??
+        (templates.some((t) => t.id === template) ? template : undefined) ??
+        templates.find((t) => t.is_default)?.id ??
         '';
 
     const generateReport = useMutation({
@@ -334,7 +331,7 @@ export default function ReportGenerationDialog({
 
                     {(format === 'html' || format === 'pdf') && (
                         <>
-                            {(templates?.length ?? 0) > 1 && (
+                            {templates.length > 1 && (
                                 <Field>
                                     <FieldLabel htmlFor='template-select'>
                                         Template
@@ -354,7 +351,7 @@ export default function ReportGenerationDialog({
                                             <SelectValue placeholder='Default template' />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {(templates ?? []).map((t) => (
+                                            {templates.map((t) => (
                                                 <SelectItem key={t.id} value={t.id}>
                                                     {templateItems[t.id]}
                                                 </SelectItem>

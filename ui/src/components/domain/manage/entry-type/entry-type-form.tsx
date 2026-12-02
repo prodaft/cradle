@@ -3,18 +3,8 @@ import {
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import {
-    ColorPicker,
-    ColorPickerArea,
-    ColorPickerContent,
-    ColorPickerEyeDropper,
-    ColorPickerFormatSelect,
-    ColorPickerHueSlider,
-    ColorPickerInput,
-    ColorPickerSwatch,
-    ColorPickerTrigger,
-} from '@/components/custom/color-picker';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { ColorInput } from '@/components/custom/color-input';
+import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import {
     entryClassFormat,
@@ -42,11 +32,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-} from '@/components/ui/input-group';
+import { InputGroupButton } from '@/components/ui/input-group';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
@@ -56,7 +42,7 @@ import { queryKeys, useNdjsonQuery } from '@/hooks/query';
 import { SelectOption } from '@/types/models';
 import { GoldenRatioColorGenerator } from '@/utils/colors/color-utils';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {} from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { entryTypeEnumValues, type components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -100,7 +86,9 @@ const entryTypeSchema = z.object({
     regex: z.string().default(''),
     options: z.string().default(''),
     generativeRegex: z.string().default(''),
-    color: z.string().min(1, { error: 'Color is required' }),
+    color: z.string().regex(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i, {
+        error: 'Enter a hex color such as #3b82f6',
+    }),
     children: z.array(z.object({ value: z.string(), label: z.string() })).default([]),
     teams: z.array(z.object({ value: z.string(), label: z.string() })).default([]),
 });
@@ -496,7 +484,10 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                         data-invalid={fieldState.invalid}
                                     >
                                         <FieldContent>
-                                            <FieldLabel className='text-sm block mb-0.5'>
+                                            <FieldLabel
+                                                htmlFor='entry-type-color'
+                                                className='text-sm block mb-0.5'
+                                            >
                                                 Color
                                                 <span className='text-destructive ml-1'>
                                                     *
@@ -512,52 +503,22 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                             )}
                                         </FieldContent>
                                         <div className='w-72 shrink-0 self-start md:self-center'>
-                                            <ColorPicker
+                                            <ColorInput
+                                                id='entry-type-color'
                                                 value={field.value}
-                                                onValueChange={field.onChange}
+                                                onChange={field.onChange}
+                                                onBlur={field.onBlur}
+                                                ref={field.ref}
+                                                aria-invalid={fieldState.invalid}
                                             >
-                                                <InputGroup>
-                                                    <ColorPickerInput
-                                                        withoutAlpha
-                                                        className='flex-1 border-0 shadow-none focus-visible:ring-0'
-                                                    />
-                                                    <InputGroupAddon align='inline-end'>
-                                                        <ColorPickerTrigger asChild>
-                                                            <InputGroupButton size='icon-xs'>
-                                                                <ColorPickerSwatch className='size-4 rounded-sm' />
-                                                            </InputGroupButton>
-                                                        </ColorPickerTrigger>
-                                                        <InputGroupButton
-                                                            size='icon-xs'
-                                                            onClick={
-                                                                generateRandomColor
-                                                            }
-                                                        >
-                                                            <svg
-                                                                xmlns='http://www.w3.org/2000/svg'
-                                                                fill='none'
-                                                                viewBox='0 0 24 24'
-                                                                stroke='currentColor'
-                                                            >
-                                                                <path
-                                                                    strokeLinecap='round'
-                                                                    strokeLinejoin='round'
-                                                                    strokeWidth={2}
-                                                                    d='M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'
-                                                                />
-                                                            </svg>
-                                                        </InputGroupButton>
-                                                    </InputGroupAddon>
-                                                </InputGroup>
-                                                <ColorPickerContent>
-                                                    <ColorPickerArea />
-                                                    <div className='flex items-center justify-between gap-2'>
-                                                        <ColorPickerEyeDropper />
-                                                        <ColorPickerFormatSelect />
-                                                    </div>
-                                                    <ColorPickerHueSlider />
-                                                </ColorPickerContent>
-                                            </ColorPicker>
+                                                <InputGroupButton
+                                                    size='icon-xs'
+                                                    aria-label='Random color'
+                                                    onClick={generateRandomColor}
+                                                >
+                                                    <ArrowsClockwiseIcon weight='bold' />
+                                                </InputGroupButton>
+                                            </ColorInput>
                                         </div>
                                     </Field>
                                 )}
@@ -627,7 +588,10 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                                 data-invalid={fieldState.invalid}
                                             >
                                                 <FieldContent>
-                                                    <FieldLabel className='text-sm block mb-0.5'>
+                                                    <FieldLabel
+                                                        htmlFor='entry-type-teams'
+                                                        className='text-sm block mb-0.5'
+                                                    >
                                                         Teams
                                                     </FieldLabel>
                                                     <FieldDescription>
@@ -643,14 +607,15 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                                     )}
                                                 </FieldContent>
                                                 <div className='w-64 shrink-0 self-start md:self-center'>
-                                                    <MultipleSelector
+                                                    <MultiCombobox
                                                         value={field.value}
-                                                        defaultOptions={teamOptions}
+                                                        options={teamOptions}
                                                         placeholder='Any team'
                                                         onChange={field.onChange}
-                                                        emptyIndicator={
-                                                            <p>No teams found</p>
-                                                        }
+                                                        emptyText='No teams found'
+                                                        inputProps={{
+                                                            id: 'entry-type-teams',
+                                                        }}
                                                     />
                                                 </div>
                                             </Field>
@@ -903,7 +868,10 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                         data-invalid={fieldState.invalid}
                                     >
                                         <FieldContent>
-                                            <FieldLabel className='text-sm block mb-0.5'>
+                                            <FieldLabel
+                                                htmlFor='entry-type-children'
+                                                className='text-sm block mb-0.5'
+                                            >
                                                 Children
                                             </FieldLabel>
                                             <FieldDescription>
@@ -917,26 +885,15 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
                                             )}
                                         </FieldContent>
                                         <div className='w-64 shrink-0 self-start md:self-center'>
-                                            <MultipleSelector
-                                                value={
-                                                    (field.value?.map((c) => ({
-                                                        value: c.value,
-                                                        label: c.label,
-                                                    })) || []) as Option[]
-                                                }
-                                                defaultOptions={entryTypes as Option[]}
+                                            <MultiCombobox
+                                                value={field.value}
+                                                options={entryTypes}
                                                 placeholder='Select children...'
-                                                onChange={(options) => {
-                                                    field.onChange(
-                                                        options.map((o) => ({
-                                                            value: o.value,
-                                                            label: o.label,
-                                                        })),
-                                                    );
+                                                onChange={field.onChange}
+                                                emptyText='No entry types found'
+                                                inputProps={{
+                                                    id: 'entry-type-children',
                                                 }}
-                                                emptyIndicator={
-                                                    <p>No entry types found</p>
-                                                }
                                             />
                                         </div>
                                     </Field>

@@ -1,5 +1,5 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
-import ActivityList from '@/components/domain/activity/activity-list';
+import HistoryTable from '@/components/domain/history/history-table';
 import ActiveSessions from '@/components/domain/user/active-sessions';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
@@ -46,10 +46,10 @@ const USER_SETTINGS_ITEMS = [
         description: 'Manage the teams this user belongs to and their role in each',
     },
     {
-        id: 'activity',
-        label: 'Activity',
+        id: 'history',
+        label: 'History',
         icon: ClockCounterClockwiseIcon,
-        description: 'View user activity and audit logs',
+        description: 'View user history',
     },
     {
         id: 'sessions',
@@ -164,8 +164,8 @@ export default function UserSettingsPage() {
             {currentTab?.id === 'teams' && (
                 <UserTeamsForm userId={userId} readOnly={data?.role === 'admin'} />
             )}
-            {currentTab?.id === 'activity' && data?.username && (
-                <ActivityList username={data.username} />
+            {currentTab?.id === 'history' && data?.username && (
+                <HistoryTable username={data.username} />
             )}
             {currentTab?.id === 'sessions' && <ActiveSessions userId={userId} />}
         </SettingsPageLayout>

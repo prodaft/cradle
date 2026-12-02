@@ -255,15 +255,44 @@ class ReportTemplateApiTest(ReportTemplateTestCase):
         template = ReportTemplate.objects.create(name="Custom")
         self.set_default(str(template.id).upper())
 
-        listed = self.client.get(reverse("report_template_list"), **self.user_headers).json()
+        listed = self.client.get(reverse("report_template_list"), **self.user_headers).json()["results"]
 
         self.assertEqual([t["id"] for t in listed if t["is_default"]], [str(template.id)])
+
+    def test_list_is_paged_in_order(self):
+        _write_pack(self.packs_root, "intel", {"name": "Intel pack"})
+        custom = [ReportTemplate.objects.create(name=name) for name in ("B custom", "A custom")]
+
+        response = self.client.get(reverse("report_template_list"), {"page": 2, "page_size": 2}, **self.user_headers)
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual((body["page"], body["count"], body["total_pages"]), (2, 4, 2))
+        self.assertEqual([t["id"] for t in body["results"]], [str(custom[1].id), str(custom[0].id)])
+
+    def test_list_searches_name_and_description(self):
+        _write_pack(self.packs_root, "intel", {"name": "Intel pack", "description": "Client deliverables"})
+        ReportTemplate.objects.create(name="Client brief")
+        ReportTemplate.objects.create(name="Internal", description="Not for clients")
+
+        def search(query: str) -> list[str]:
+            response = self.client.get(reverse("report_template_list"), {"search": query}, **self.user_headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            return [t["name"] for t in response.json()["results"]]
+
+        self.assertEqual(search("client"), ["Intel pack", "Client brief", "Internal"])
+        self.assertEqual(search("client -internal"), ["Intel pack", "Client brief"])
+        self.assertEqual(search("=intel pack"), [])
+        self.assertEqual(search('="Intel pack"'), ["Intel pack"])
+        self.assertEqual(
+            self.client.get(reverse("report_template_list"), {"search": "("}, **self.user_headers).status_code, 400
+        )
 
     def test_any_user_lists_but_only_admins_manage(self):
         response = self.client.get(reverse("report_template_list"), **self.user_headers)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()[0]["id"], BUILTIN_TEMPLATE_ID)
-        self.assertTrue(response.json()[0]["is_default"])
+        self.assertEqual(response.json()["results"][0]["id"], BUILTIN_TEMPLATE_ID)
+        self.assertTrue(response.json()["results"][0]["is_default"])
 
         response = self.client.post(
             reverse("report_template_list"), {"name": "X"}, content_type="application/json", **self.user_headers

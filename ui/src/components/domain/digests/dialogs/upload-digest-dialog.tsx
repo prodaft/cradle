@@ -1,9 +1,5 @@
-import {
-    FileUpload,
-    FileUploadDropzone,
-    FileUploadTrigger,
-} from '@/components/custom/file-upload';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { MultiCombobox } from '@/components/custom/combobox';
+import { FileDropzone } from '@/components/custom/file-dropzone';
 import { SelectContent } from '@/components/custom/select';
 import {
     Attachment,
@@ -24,7 +20,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -249,42 +244,34 @@ export default function UploadDigestDialog({
                                             Data Type{' '}
                                             <span className='text-destructive'>*</span>
                                         </FieldLabel>
-                                        <div
-                                            className={
-                                                isInvalid
-                                                    ? 'ring-2 ring-red-500 ring-opacity-50 rounded'
-                                                    : ''
-                                            }
+                                        <Select
+                                            items={dataTypeOptions}
+                                            value={selectedType?.value || null}
+                                            onValueChange={(value) => {
+                                                const option = dataTypeOptions.find(
+                                                    (opt) => opt.value === value,
+                                                );
+                                                onChange(option ?? null);
+                                            }}
                                         >
-                                            <Select
-                                                items={dataTypeOptions}
-                                                value={selectedType?.value || null}
-                                                onValueChange={(value) => {
-                                                    const option = dataTypeOptions.find(
-                                                        (opt) => opt.value === value,
-                                                    );
-                                                    onChange(option ?? null);
-                                                }}
+                                            <SelectTrigger
+                                                id='data-type'
+                                                className='w-full'
+                                                aria-invalid={isInvalid}
                                             >
-                                                <SelectTrigger
-                                                    id='data-type'
-                                                    className='w-full'
-                                                    aria-invalid={isInvalid}
-                                                >
-                                                    <SelectValue placeholder='Select digest type' />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {dataTypeOptions.map((option) => (
-                                                        <SelectItem
-                                                            key={option.value}
-                                                            value={option.value}
-                                                        >
-                                                            {option.label}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
+                                                <SelectValue placeholder='Select digest type' />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {dataTypeOptions.map((option) => (
+                                                    <SelectItem
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        {option.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
                                         {isInvalid && (
                                             <FieldError
                                                 errors={[
@@ -323,95 +310,73 @@ export default function UploadDigestDialog({
                                             Upload File{' '}
                                             <span className='text-destructive'>*</span>
                                         </FieldLabel>
-                                        <div
-                                            id='file-upload'
-                                            className={
-                                                isInvalid
-                                                    ? 'ring-2 ring-destructive ring-opacity-50 rounded'
-                                                    : ''
-                                            }
-                                        >
-                                            <FileUpload
-                                                value={files}
-                                                onValueChange={onChange}
-                                                maxFiles={1}
+                                        {hasFile ? (
+                                            files.map((file: File) => (
+                                                <Attachment
+                                                    key={file.name + file.lastModified}
+                                                    state={
+                                                        isUploading
+                                                            ? 'uploading'
+                                                            : 'done'
+                                                    }
+                                                    className='w-full'
+                                                >
+                                                    <AttachmentMedia>
+                                                        <FileIcon />
+                                                    </AttachmentMedia>
+                                                    <AttachmentContent>
+                                                        <AttachmentTitle>
+                                                            {file.name}
+                                                        </AttachmentTitle>
+                                                        <AttachmentDescription>
+                                                            {formatFileSize(file.size)}
+                                                        </AttachmentDescription>
+                                                    </AttachmentContent>
+                                                    <AttachmentActions>
+                                                        <AttachmentAction
+                                                            onClick={() =>
+                                                                onChange(
+                                                                    files.filter(
+                                                                        (f: File) =>
+                                                                            f !== file,
+                                                                    ),
+                                                                )
+                                                            }
+                                                            disabled={isUploading}
+                                                            aria-label={`Remove ${file.name}`}
+                                                        >
+                                                            <XIcon weight='bold' />
+                                                        </AttachmentAction>
+                                                    </AttachmentActions>
+                                                </Attachment>
+                                            ))
+                                        ) : (
+                                            <FileDropzone
+                                                inputId='file-upload'
+                                                onFile={(file) => onChange([file])}
                                                 disabled={isUploading}
+                                                invalid={isInvalid}
+                                                className='min-h-[100px]'
                                             >
-                                                {/* Only show dropzone if no file selected */}
-                                                {!hasFile && (
-                                                    <FileUploadDropzone className='min-h-[100px]'>
-                                                        <div className='flex flex-col items-center gap-2 text-center'>
-                                                            <CloudArrowUpIcon
-                                                                className='h-6 w-6 text-muted-foreground'
-                                                                weight='bold'
-                                                            />
-                                                            <div className='text-sm text-muted-foreground'>
-                                                                <span className='font-medium text-foreground'>
-                                                                    Drop file here
-                                                                </span>{' '}
-                                                                or click to browse
-                                                            </div>
-                                                            <FileUploadTrigger asChild>
-                                                                <Button
-                                                                    type='button'
-                                                                    variant='outline'
-                                                                    size='sm'
-                                                                >
-                                                                    Select File
-                                                                </Button>
-                                                            </FileUploadTrigger>
-                                                        </div>
-                                                    </FileUploadDropzone>
-                                                )}
-
-                                                {/* Show selected file */}
-                                                {files.map((file: File) => (
-                                                    <Attachment
-                                                        key={
-                                                            file.name +
-                                                            file.lastModified
-                                                        }
-                                                        state={
-                                                            isUploading
-                                                                ? 'uploading'
-                                                                : 'done'
-                                                        }
-                                                        className='w-full'
-                                                    >
-                                                        <AttachmentMedia>
-                                                            <FileIcon />
-                                                        </AttachmentMedia>
-                                                        <AttachmentContent>
-                                                            <AttachmentTitle>
-                                                                {file.name}
-                                                            </AttachmentTitle>
-                                                            <AttachmentDescription>
-                                                                {formatFileSize(
-                                                                    file.size,
-                                                                )}
-                                                            </AttachmentDescription>
-                                                        </AttachmentContent>
-                                                        <AttachmentActions>
-                                                            <AttachmentAction
-                                                                onClick={() =>
-                                                                    onChange(
-                                                                        files.filter(
-                                                                            (f: File) =>
-                                                                                f !==
-                                                                                file,
-                                                                        ),
-                                                                    )
-                                                                }
-                                                                disabled={isUploading}
-                                                                aria-label={`Remove ${file.name}`}
-                                                            >
-                                                                <XIcon weight='bold' />
-                                                            </AttachmentAction>
-                                                        </AttachmentActions>
-                                                    </Attachment>
-                                                ))}
-                                            </FileUpload>
-                                        </div>
+                                                <CloudArrowUpIcon
+                                                    className='h-6 w-6 text-muted-foreground'
+                                                    weight='bold'
+                                                />
+                                                <div className='text-sm text-muted-foreground'>
+                                                    <span className='font-medium text-foreground'>
+                                                        Drop file here
+                                                    </span>{' '}
+                                                    or click to browse
+                                                </div>
+                                                <Button
+                                                    type='button'
+                                                    variant='outline'
+                                                    size='sm'
+                                                >
+                                                    Select File
+                                                </Button>
+                                            </FileDropzone>
+                                        )}
                                         {isInvalid && (
                                             <FieldError
                                                 errors={[
@@ -446,73 +411,53 @@ export default function UploadDigestDialog({
                                         <FieldLabel htmlFor='associated-entries'>
                                             Associated Entries
                                         </FieldLabel>
-                                        <div
-                                            id='associated-entries'
-                                            className={
-                                                isInvalid
-                                                    ? 'ring-2 ring-red-500 ring-opacity-50 rounded'
-                                                    : ''
+                                        <MultiCombobox
+                                            inputProps={{
+                                                id: 'associated-entries',
+                                                'aria-invalid': isInvalid,
+                                            }}
+                                            value={(associatedEntries ?? []).map(
+                                                (e) => ({
+                                                    value: String(e.value),
+                                                    label: e.label,
+                                                }),
+                                            )}
+                                            placeholder={
+                                                dataType?.inferEntities
+                                                    ? 'Select entries (auto-inferred)'
+                                                    : 'Select entries'
                                             }
-                                        >
-                                            <MultipleSelector
-                                                value={
-                                                    (associatedEntries?.map((e) => ({
-                                                        value: String(e.value),
-                                                        label: e.label,
-                                                    })) || []) as Option[]
-                                                }
-                                                defaultOptions={[]}
-                                                placeholder={
-                                                    dataType?.inferEntities
-                                                        ? 'Select entries (auto-inferred)'
-                                                        : 'Select entries'
-                                                }
-                                                disabled={Boolean(
-                                                    dataType?.inferEntities,
-                                                )}
-                                                onSearch={async (query) => {
-                                                    const { data, error } =
-                                                        await fetchClient.GET(
-                                                            '/query/',
-                                                            {
-                                                                params: {
-                                                                    query: {
-                                                                        name: [query],
-                                                                        type: 'entity',
-                                                                    },
-                                                                },
+                                            disabled={Boolean(dataType?.inferEntities)}
+                                            onSearch={async (query) => {
+                                                const { data, error } =
+                                                    await fetchClient.GET('/query/', {
+                                                        params: {
+                                                            query: {
+                                                                name: [query],
+                                                                type: 'entity',
                                                             },
-                                                        );
-                                                    if (error) return [];
-                                                    const results = data?.results;
-                                                    if (results) {
-                                                        return results.map((entry) => ({
-                                                            value: String(entry.id!),
-                                                            label: `${entry.subtype}:${entry.name}`,
-                                                        }));
-                                                    }
-                                                    return [];
-                                                }}
-                                                onChange={(options) => {
-                                                    onChange(
-                                                        options.map((o) => ({
-                                                            value: Number(o.value),
-                                                            label: o.label,
-                                                        })),
-                                                    );
-                                                }}
-                                                emptyIndicator={
-                                                    <Empty className='min-h-0 border-0 p-4 shadow-none'>
-                                                        <EmptyHeader className='max-w-none gap-0'>
-                                                            <EmptyDescription>
-                                                                No entries found
-                                                            </EmptyDescription>
-                                                        </EmptyHeader>
-                                                    </Empty>
+                                                        },
+                                                    });
+                                                if (error) return [];
+                                                const results = data?.results;
+                                                if (results) {
+                                                    return results.map((entry) => ({
+                                                        value: String(entry.id!),
+                                                        label: `${entry.subtype}:${entry.name}`,
+                                                    }));
                                                 }
-                                                className='w-full'
-                                            />
-                                        </div>
+                                                return [];
+                                            }}
+                                            onChange={(options) => {
+                                                onChange(
+                                                    options.map((o) => ({
+                                                        value: Number(o.value),
+                                                        label: o.label,
+                                                    })),
+                                                );
+                                            }}
+                                            emptyText='No entries found'
+                                        />
                                         {isInvalid && (
                                             <FieldError
                                                 errors={[

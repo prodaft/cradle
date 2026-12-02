@@ -14,6 +14,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,17 +25,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -44,7 +42,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -168,6 +165,29 @@ export default function EntitiesList() {
         () => [
             selectColumn<EntityRow>(),
             {
+                accessorKey: 'name',
+                id: 'name',
+                meta: { label: 'Name' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Name' />
+                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='flex max-w-80 flex-col'>
+                            <div className='flex h-4 items-center gap-2'>
+                                <span className='truncate font-medium'>
+                                    {item.name}
+                                </span>
+                            </div>
+                            <span className='truncate text-muted-foreground'>
+                                {item.description || 'No description'}
+                            </span>
+                        </div>
+                    );
+                },
+            },
+            {
                 accessorKey: 'subtype',
                 id: 'subtype',
                 meta: { label: 'Type' },
@@ -178,33 +198,6 @@ export default function EntitiesList() {
                     const item = row.original;
                     return <Badge variant='outline'>{item.subtype || 'unknown'}</Badge>;
                 },
-            },
-            {
-                accessorKey: 'name',
-                id: 'name',
-                meta: { label: 'Name' },
-                header: ({ column }) => (
-                    <DataTableColumnHeader column={column} label='Name' />
-                ),
-                cell: ({ row }) => {
-                    const item = row.original;
-                    return <div className='font-medium'>{item.name}</div>;
-                },
-            },
-            {
-                accessorKey: 'description',
-                id: 'description',
-                meta: { label: 'Description' },
-                header: 'Description',
-                cell: ({ row }) => {
-                    const item = row.original;
-                    return (
-                        <div className='text-muted-foreground max-w-md truncate'>
-                            {item.description || '-'}
-                        </div>
-                    );
-                },
-                enableSorting: false,
             },
             {
                 accessorKey: 'is_public',
@@ -225,6 +218,18 @@ export default function EntitiesList() {
                 enableSorting: false,
             },
             {
+                accessorKey: 'created_at',
+                id: 'created_at',
+                meta: { label: 'Created At' },
+                header: 'Created At',
+                cell: ({ row }) => (
+                    <div className='w-36'>
+                        {formatDateTime(row.original.created_at, '-')}
+                    </div>
+                ),
+                enableSorting: false,
+            },
+            {
                 id: 'actions',
                 header: '',
                 size: 40,
@@ -241,12 +246,10 @@ export default function EntitiesList() {
                             {isAdmin && (
                                 <>
                                     <DropdownMenuItem
-                                        onClick={() =>
-                                            openSettings(item.id, 'activity')
-                                        }
+                                        onClick={() => openSettings(item.id, 'history')}
                                     >
                                         <ClockCounterClockwiseIcon weight='bold' />
-                                        Activity
+                                        History
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
@@ -268,26 +271,19 @@ export default function EntitiesList() {
         [isAdmin, openSettings, confirmDelete],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
-        enableSorting: false,
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        manualPagination: true,
         pageCount: totalPages,
         rowCount: entitiesPage?.count,
     });
@@ -323,15 +319,12 @@ export default function EntitiesList() {
                     description='Manage entities and their properties'
                     actions={
                         isAdmin ? (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={<Button onClick={openAddDialog} />}
-                                >
+                            <TooltipHint label='Create a new entity'>
+                                <Button onClick={openAddDialog}>
                                     <Plus />
                                     Add Entity
-                                </TooltipTrigger>
-                                <TooltipContent>Create a new entity</TooltipContent>
-                            </Tooltip>
+                                </Button>
+                            </TooltipHint>
                         ) : undefined
                     }
                 />

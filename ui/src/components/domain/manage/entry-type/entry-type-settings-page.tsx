@@ -1,8 +1,9 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
-import ActivityList from '@/components/domain/activity/activity-list';
+import HistoryTable from '@/components/domain/history/history-table';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
+import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { ClockCounterClockwiseIcon, GearIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -25,12 +26,14 @@ const ENTRY_TYPE_SETTINGS_ITEMS = [
         label: 'Settings',
         icon: GearIcon,
         description: 'Manage entry type configuration',
+        adminOnly: false,
     },
     {
-        id: 'activity',
-        label: 'Activity',
+        id: 'history',
+        label: 'History',
         icon: ClockCounterClockwiseIcon,
-        description: 'View entry type activity and logs',
+        description: 'View entry type history',
+        adminOnly: true,
     },
 ];
 
@@ -46,6 +49,10 @@ export default function EntryTypeSettingsPage() {
     const search = useSearch({ strict: false });
     const tab = (search as any)?.tab ?? defaultEntryTypeSettingsTabId;
     const queryClient = useQueryClient();
+    const { isAdmin } = useAuthState();
+    const items = ENTRY_TYPE_SETTINGS_ITEMS.filter(
+        (item) => isAdmin || !item.adminOnly,
+    );
 
     const {
         data: entryType,
@@ -88,10 +95,8 @@ export default function EntryTypeSettingsPage() {
     };
 
     const currentTab =
-        ENTRY_TYPE_SETTINGS_ITEMS.find((item) => item.id === tab) ??
-        ENTRY_TYPE_SETTINGS_ITEMS.find(
-            (item) => item.id === defaultEntryTypeSettingsTabId,
-        );
+        items.find((item) => item.id === tab) ??
+        items.find((item) => item.id === defaultEntryTypeSettingsTabId);
     const currentDescription = currentTab?.description ?? '';
 
     if (isLoading) {
@@ -114,16 +119,16 @@ export default function EntryTypeSettingsPage() {
         <SettingsPageLayout
             title={entryType?.subtype || subtype}
             description={currentDescription || 'Manage entry type'}
-            tabs={ENTRY_TYPE_SETTINGS_ITEMS}
-            tab={tab}
+            tabs={items}
+            tab={currentTab?.id}
             onTabChange={changeTab}
             section={{
                 title: currentTab?.label || 'Settings',
                 description: currentDescription,
             }}
         >
-            {tab === 'activity' ? (
-                <ActivityList contentType='entryclass' objectId={subtype} />
+            {currentTab?.id === 'history' ? (
+                <HistoryTable contentType='entryclass' objectId={subtype} />
             ) : (
                 <EntryTypeForm
                     id={subtype}

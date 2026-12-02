@@ -12,28 +12,18 @@ import { Badge } from '@/components/custom/badge';
 import { Checkbox } from '@/components/custom/checkbox';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
-import {
-    Stepper,
-    StepperDescription,
-    StepperIndicator,
-    StepperItem,
-    StepperList,
-    StepperSeparator,
-    StepperTitle,
-    StepperTrigger,
-} from '@/components/custom/stepper';
 import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNdjsonQuery } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
 import {
     type DataTableColumnDef,
-    dataTableFeatures,
     type DataTableFeatures,
     type DataTableRow,
-    serverPaginationChange,
 } from '@/lib/data-table';
 import type {
     QualifierSpec,
@@ -41,7 +31,12 @@ import type {
     SearchState,
 } from '@/lib/search-query/search-schema';
 import { createDashboardLink } from '@/utils/dashboard';
-import { CaretDownIcon, CopyIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import {
+    CaretDownIcon,
+    CheckIcon,
+    CopyIcon,
+    WarningCircleIcon,
+} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -50,7 +45,6 @@ import {
     type Cell,
     type ColumnVisibilityState,
     type ExpandedState,
-    useTable,
 } from '@tanstack/react-table';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -198,13 +192,15 @@ function ExpandedRowContent({
                             <div className='pt-4 border-t flex flex-col gap-2'>
                                 <div className='flex items-center gap-2'>
                                     <Badge
-                                        variant='secondary'
+                                        variant={
+                                            activeStep.color ? 'default' : 'secondary'
+                                        }
                                         size='sm'
-                                        style={{
-                                            backgroundColor: activeStep.color
-                                                ? activeStep.color
-                                                : undefined,
-                                        }}
+                                        style={
+                                            activeStep.color
+                                                ? { backgroundColor: activeStep.color }
+                                                : undefined
+                                        }
                                     >
                                         {activeStep.subtype}
                                     </Badge>
@@ -228,6 +224,7 @@ function ExpandedRowContent({
     );
 }
 
+/** The steps of a path, each one a button that selects it. Steps before the selected one show a check. */
 function PathStepper({
     steps,
     value,
@@ -237,36 +234,58 @@ function PathStepper({
     value: string;
     onStepClick: (id: string) => void;
 }) {
+    const activeIndex = steps.findIndex((step) => step.id === value);
     return (
-        <Stepper
-            value={value}
-            onValueChange={onStepClick}
-            orientation='horizontal'
-            key={value}
-        >
-            <StepperList>
-                {steps.map((step) => (
-                    <StepperItem key={step.id} value={step.id}>
-                        <StepperTrigger className='p-0'>
-                            <StepperIndicator />
-                            <StepperTitle
-                                className='max-w-[120px] truncate'
+        <ol className='flex w-full items-center'>
+            {steps.map((step, index) => {
+                const state =
+                    index < activeIndex
+                        ? 'completed'
+                        : index === activeIndex
+                          ? 'active'
+                          : 'inactive';
+                return (
+                    <li key={step.id} className='flex items-center not-last:flex-1'>
+                        <button
+                            type='button'
+                            aria-current={state === 'active' ? 'step' : undefined}
+                            onClick={() => onStepClick(step.id)}
+                            className='inline-flex items-center gap-3 rounded-full text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
+                        >
+                            <span
+                                data-state={state}
+                                className='flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-muted bg-background text-sm font-medium text-muted-foreground transition-colors data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=completed]:border-primary data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground'
+                            >
+                                {state === 'completed' ? (
+                                    <CheckIcon className='size-4' weight='bold' />
+                                ) : (
+                                    index + 1
+                                )}
+                            </span>
+                            <span
+                                className='max-w-[120px] truncate text-sm font-medium'
                                 title={step.title}
                             >
                                 {step.title}
-                            </StepperTitle>
-                            <StepperDescription
-                                className='max-w-[120px] truncate'
+                            </span>
+                            <span
+                                className='max-w-[120px] truncate text-xs text-muted-foreground'
                                 title={step.description}
                             >
                                 {step.description}
-                            </StepperDescription>
-                        </StepperTrigger>
-                        <StepperSeparator />
-                    </StepperItem>
-                ))}
-            </StepperList>
-        </Stepper>
+                            </span>
+                        </button>
+                        {index < steps.length - 1 && (
+                            <div
+                                aria-hidden='true'
+                                data-state={state}
+                                className='h-px flex-1 bg-border transition-colors data-[state=completed]:bg-primary'
+                            />
+                        )}
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -289,8 +308,7 @@ export default function Relations({ obj }: RelationsProps) {
     const [depthValue, setDepthValue] = useState<string>();
     const depth = depthValue ? Number(depthValue) : DEFAULT_DEPTH;
     const [types, setTypes] = useState<string[]>([]);
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    const { page, pageSize, onPageChange: setPage, onPageSizeChange } = usePaging(10);
 
     const { rowSelection, setRowSelection } = usePageRowSelection([
         obj.id,
@@ -402,12 +420,15 @@ export default function Relations({ obj }: RelationsProps) {
 
     const hasInaccessible = inaccessibleIds.length > 0;
 
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-        setTypes(state.values.type ?? []);
-        setDepthValue(state.values.depth?.[0]);
-        setPage(1);
-    }, []);
+    const applySearch = useCallback(
+        (state: SearchState) => {
+            setAppliedSearch(state.q ?? '');
+            setTypes(state.values.type ?? []);
+            setDepthValue(state.values.depth?.[0]);
+            setPage(1);
+        },
+        [setPage],
+    );
 
     const totalPages = hasNextPage ? page + 1 : page;
 
@@ -447,7 +468,7 @@ export default function Relations({ obj }: RelationsProps) {
                 meta: { label: 'Type' },
                 cell: ({ row }) => (
                     <Badge
-                        className={`rounded-full ${!row.original.color ? 'bg-muted' : ''}`}
+                        variant={row.original.color ? 'default' : 'secondary'}
                         style={
                             row.original.color
                                 ? { backgroundColor: row.original.color }
@@ -508,18 +529,13 @@ export default function Relations({ obj }: RelationsProps) {
         [obj.id],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: results,
         columns,
         state: {
             rowSelection,
             columnVisibility,
             expanded,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) =>
             row.id !== undefined ? String(row.id) : String(index),
@@ -527,17 +543,10 @@ export default function Relations({ obj }: RelationsProps) {
         onColumnVisibilityChange: setColumnVisibility,
         onExpandedChange: setExpanded,
         autoResetExpanded: false,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            {
-                onPageChange: setPage,
-                onPageSizeChange: (size) => {
-                    setPageSize(size);
-                    setPage(1);
-                },
-            },
-        ),
-        manualPagination: true,
+        page,
+        pageSize,
+        onPageChange: setPage,
+        onPageSizeChange,
         pageCount: totalPages,
         enableRowSelection: true,
     });

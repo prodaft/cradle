@@ -4,7 +4,6 @@ from typing import List, Optional
 
 from celery import chain
 from celery.canvas import Signature
-from diff_match_patch import diff_match_patch
 from django.db import transaction
 from django.utils import timezone
 
@@ -19,6 +18,7 @@ from ..exceptions import (
     MaxLengthExceededException,
 )
 from ..models import Note
+from ..revisions import record_revision, revision_details
 from ..tasks import note_processing_failed_task
 from .base_task import BaseTask
 
@@ -41,6 +41,7 @@ class TaskScheduler:
         update_acvec: bool = True,
         allow_invalid: bool = False,
         queue_tasks: bool = True,
+        merge_revision: bool = True,
     ):
         """Perform checks for creating a note and build referenced entries list.
 
@@ -56,6 +57,9 @@ class TaskScheduler:
         With ``queue_tasks=False``, the processing tasks are left in ``tasks_to_run`` for the caller to run
         instead of being queued on commit.
 
+        Content changes are recorded as a note revision; ``merge_revision=False`` keeps the edit out of
+        the user's current revision (see ``record_revision``).
+
         Returns:
             A list of all referenced entries. Their id fields are populated to
             correspond to the ids of persisted entries.
@@ -68,18 +72,18 @@ class TaskScheduler:
             NoAccessToEntriesException: When the user does not have access to
             the referenced entities.
         """
-        dmp = diff_match_patch()
-        patches = None
+        created = note is None
         with transaction.atomic():
-            if not note:
+            if created:
                 note = Note.objects.create(author=self.user, **self.kwargs)
+                content_changed = True
             else:
-                patches = dmp.patch_make(note.content, self.kwargs.get("content", note.content))
+                content_changed = self.kwargs.get("content", note.content) != note.content
 
                 for i in self.kwargs:
                     setattr(note, i, self.kwargs[i])
 
-                if patches:
+                if content_changed:
                     note.editor = self.user
                     note.updated_at = timezone.now()
 
@@ -122,12 +126,12 @@ class TaskScheduler:
                 note.set_status(NoteStatus.PROCESSING)
                 note.metadata = None
             note.save()
+            revision, joined = record_revision(note, self.user, merge=merge_revision)
 
-        if patches is None:
-            patches = dmp.patch_make("", note.content)
-
-            note.log_create(self.user, dmp.patch_toText(patches) if patches else None)
-        elif len(patches) > 0:
-            note.log_edit(self.user, dmp.patch_toText(patches))
+        # One event per user per revision; later saves merged into it are not logged again.
+        if created:
+            note.log_create(self.user, revision_details(revision))
+        elif joined and content_changed:
+            note.log_edit(self.user, revision_details(revision))
 
         return note

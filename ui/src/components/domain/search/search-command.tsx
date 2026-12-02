@@ -287,7 +287,7 @@ export default function SearchDialog({
                                         if (v !== null) changePageSize(Number(v));
                                     }}
                                 >
-                                    <SelectTrigger className='h-4 w-auto gap-0.5 border-0 px-1 text-[10px] shadow-none focus:ring-0 dark:bg-transparent dark:hover:bg-transparent'>
+                                    <SelectTrigger className='h-4 w-auto gap-0.5 border-0 px-1 text-[0.625rem] shadow-none focus:ring-0 dark:bg-transparent dark:hover:bg-transparent'>
                                         <SelectValue>
                                             {(v: string | null) => `${v} / page`}
                                         </SelectValue>
@@ -322,7 +322,7 @@ export default function SearchDialog({
                                         >
                                             <ChevronLeft className='size-2.5' />
                                         </Button>
-                                        <span className='tabular-nums text-[10px] px-0.5'>
+                                        <span className='tabular-nums text-[0.625rem] px-0.5'>
                                             {page}/{totalPages}
                                         </span>
                                         <Button

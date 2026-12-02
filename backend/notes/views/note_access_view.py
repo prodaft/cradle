@@ -5,7 +5,6 @@ from uuid import UUID
 
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,7 +40,6 @@ class RequestNoteAccess(APIView):
     """Request access to the entities of a restricted note; notifies users who can grant it."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         """Request access to a restricted note's entities. See schema."""

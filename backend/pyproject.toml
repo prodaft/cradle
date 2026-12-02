@@ -9,7 +9,6 @@ dependencies = [
     "django-cors-headers==4.9.0",
     "djangorestframework-simplejwt==5.5.1",
     "django-stubs-ext==6.0.9",
-    "django-model-utils==5.0.0",
     "django-extensions==4.1",
     "mistune==3.3.4",
     "drf-spectacular==0.30.0",
@@ -21,7 +20,7 @@ dependencies = [
     # kombu[redis] (via celery[redis]) requires redis<6.5.
     "redis==6.4.0",
     "python-redis-lock==4.0.1",
-    "diff-match-patch==20241021",
+    "pygit2==1.20.1",
     "xeger==0.4.0",
     "bleach==6.4.0",
     "psycopg2-binary==2.9.12",

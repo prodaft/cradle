@@ -6,7 +6,6 @@ from django.http import Http404
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,13 +14,13 @@ from core.exceptions import CoreErrorCodes
 from core.openapi import (
     get_common_error_responses,
     get_error_responses,
+    pagination_parameters,
 )
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
 from core.utils import validate_order_by
 from core.validators import validate_choice_param
 from notes.models import Note
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 
 from ..exceptions import (
     ExportFormatNotFoundException,
@@ -58,19 +57,7 @@ from ..tasks import generate_report
                     "also matches that report's ID."
                 ),
             ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of reports to return per page. Max 200.",
-                default=10,
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="order_by",
                 type=str,
@@ -119,8 +106,6 @@ class ReportListAPIView(generics.ListAPIView):
     """List published reports (search, filter, ordering) or create one from selected notes."""
 
     serializer_class = ReportListSerializer
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     def get_queryset(self):
@@ -235,9 +220,6 @@ class ReportListAPIView(generics.ListAPIView):
 class ReportRetryAPIView(APIView):
     """Retry failed report generation by re-queuing the Celery task."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def post(self, request: Request, report_id: UUID) -> Response:
         """Reset report status, re-queue generation task, and return updated report."""
         try:
@@ -297,8 +279,6 @@ class ReportDetailAPIView(generics.RetrieveDestroyAPIView):
     """Retrieve or delete a specific report belonging to the authenticated user."""
 
     serializer_class = ReportDetailSerializer
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     lookup_url_kwarg = "report_id"
 
     def retrieve(self, request: Request, *args, **kwargs) -> Response:

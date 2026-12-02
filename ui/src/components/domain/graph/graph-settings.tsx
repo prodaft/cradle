@@ -1,10 +1,10 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { Field, FieldContent, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { InfoIcon } from '@phosphor-icons/react';
 
 interface GraphConfig {
@@ -240,21 +240,15 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                                     <FieldLabel className='text-xs'>
                                                         {label}
                                                     </FieldLabel>
-                                                    <Tooltip>
-                                                        <TooltipTrigger
-                                                            render={
-                                                                <InfoIcon
-                                                                    className='size-3 text-muted-foreground cursor-help'
-                                                                    weight='bold'
-                                                                />
-                                                            }
+                                                    <TooltipHint
+                                                        label={description}
+                                                        side='right'
+                                                    >
+                                                        <InfoIcon
+                                                            className='size-3 text-muted-foreground cursor-help'
+                                                            weight='bold'
                                                         />
-                                                        <TooltipContent side='right'>
-                                                            <p className='text-xs'>
-                                                                {description}
-                                                            </p>
-                                                        </TooltipContent>
-                                                    </Tooltip>
+                                                    </TooltipHint>
                                                 </div>
                                                 <span className='text-xs text-muted-foreground tabular-nums w-12 text-right'>
                                                     {typeof value === 'number' &&
@@ -295,21 +289,15 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                         <FieldLabel className='text-xs'>
                                             Cluster Separation
                                         </FieldLabel>
-                                        <Tooltip>
-                                            <TooltipTrigger
-                                                render={
-                                                    <InfoIcon
-                                                        className='size-3 text-muted-foreground cursor-help'
-                                                        weight='bold'
-                                                    />
-                                                }
+                                        <TooltipHint
+                                            label='Force separating node clusters'
+                                            side='right'
+                                        >
+                                            <InfoIcon
+                                                className='size-3 text-muted-foreground cursor-help'
+                                                weight='bold'
                                             />
-                                            <TooltipContent side='right'>
-                                                <p className='text-xs'>
-                                                    Force separating node clusters
-                                                </p>
-                                            </TooltipContent>
-                                        </Tooltip>
+                                        </TooltipHint>
                                     </div>
                                     <span className='text-xs text-muted-foreground tabular-nums'>
                                         {config.simulationCluster.toFixed(2)}

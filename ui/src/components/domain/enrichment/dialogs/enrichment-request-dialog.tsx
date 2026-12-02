@@ -1,5 +1,6 @@
 import { Checkbox } from '@/components/custom/checkbox';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { MultiCombobox, type ComboboxOption } from '@/components/custom/combobox';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -10,7 +11,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import {
     Field,
     FieldDescription,
@@ -24,7 +24,6 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -145,7 +144,7 @@ export default function EnrichmentRequestDialog({
         },
     );
 
-    const enricherTypes: Option[] = (enrichers ?? [])
+    const enricherTypes: ComboboxOption[] = (enrichers ?? [])
         .filter((enricher) => enricher.enabled)
         .map((enricher) => ({
             value: enricher.class_name,
@@ -286,17 +285,17 @@ export default function EnrichmentRequestDialog({
         }));
     };
 
-    const updateEnrichers = (options?: Option[]) => {
-        const enricherNames = (options ?? []).map((opt) => String(opt.value));
+    const updateEnrichers = (options: ComboboxOption[]) => {
+        const enricherNames = options.map((opt) => opt.value);
         setForm((prev) => ({
             ...prev,
             enricherNames,
         }));
     };
 
-    const updateEntities = (options?: Option[]) => {
+    const updateEntities = (options: ComboboxOption[]) => {
         setSelectedEntities(
-            (options ?? []).map((o) => ({
+            options.map((o) => ({
                 value: Number(o.value),
                 label: o.label,
             })),
@@ -467,7 +466,7 @@ export default function EnrichmentRequestDialog({
                     )}
 
                     <FieldGroup className='gap-4'>
-                        {/* Native fields: FieldLabel + htmlFor. Multi-select: FieldTitle + combobox aria-* (cmdk overwrites input id / aria-labelledby). */}
+                        {/* Native fields: FieldLabel + htmlFor. Multi-selects: FieldTitle + aria-* on the combobox input. */}
                         {/* Title */}
                         <Field>
                             <FieldLabel htmlFor='title'>
@@ -496,7 +495,7 @@ export default function EnrichmentRequestDialog({
                                     Loading enrichment techniques...
                                 </div>
                             ) : null}
-                            <MultipleSelector
+                            <MultiCombobox
                                 inputProps={{
                                     'aria-label': 'Enrichment Techniques',
                                     'aria-describedby': enrichmentTechniquesDescId,
@@ -505,19 +504,11 @@ export default function EnrichmentRequestDialog({
                                 value={enricherTypes.filter((e) =>
                                     form.enricherNames.includes(e.value),
                                 )}
-                                defaultOptions={enricherTypes}
+                                options={enricherTypes}
                                 placeholder='Select enrichment techniques...'
                                 disabled={isLoading}
                                 onChange={updateEnrichers}
-                                emptyIndicator={
-                                    <Empty className='min-h-0 border-0 p-4 shadow-none'>
-                                        <EmptyHeader className='max-w-none gap-0'>
-                                            <EmptyDescription>
-                                                No enrichment techniques found
-                                            </EmptyDescription>
-                                        </EmptyHeader>
-                                    </Empty>
-                                }
+                                emptyText='No enrichment techniques found'
                             />
                             <FieldDescription id={enrichmentTechniquesDescId}>
                                 Select one or more enrichment techniques to apply
@@ -527,47 +518,33 @@ export default function EnrichmentRequestDialog({
                         {/* Entities - access scope for who can see this request */}
                         <Field>
                             <FieldTitle>Entities</FieldTitle>
-                            <Tooltip>
-                                <TooltipTrigger render={<div className='w-full' />}>
-                                    <MultipleSelector
+                            <TooltipHint
+                                label='Entities are filled from the selected notes'
+                                disabled={checkedIds.size === 0}
+                            >
+                                <div className='w-full'>
+                                    <MultiCombobox
                                         inputProps={{
                                             'aria-label': 'Entities',
                                             'aria-describedby': entitiesDescId,
                                         }}
-                                        value={
-                                            selectedEntities.map((e) => ({
-                                                value: String(e.value),
-                                                label: e.label,
-                                            })) as Option[]
-                                        }
-                                        defaultOptions={
-                                            ((allEntities ?? [])
-                                                .filter((e) => typeof e.id === 'number')
-                                                .map((e) => ({
-                                                    value: String(e.id),
-                                                    label: e.name,
-                                                })) as Option[]) || []
-                                        }
+                                        value={selectedEntities.map((e) => ({
+                                            value: String(e.value),
+                                            label: e.label,
+                                        }))}
+                                        options={(allEntities ?? [])
+                                            .filter((e) => typeof e.id === 'number')
+                                            .map((e) => ({
+                                                value: String(e.id),
+                                                label: e.name,
+                                            }))}
                                         placeholder='Select entities for access scope...'
                                         disabled={checkedIds.size > 0}
                                         onChange={updateEntities}
-                                        emptyIndicator={
-                                            <Empty className='min-h-0 border-0 p-4 shadow-none'>
-                                                <EmptyHeader className='max-w-none gap-0'>
-                                                    <EmptyDescription>
-                                                        No entities found
-                                                    </EmptyDescription>
-                                                </EmptyHeader>
-                                            </Empty>
-                                        }
+                                        emptyText='No entities found'
                                     />
-                                </TooltipTrigger>
-                                {checkedIds.size > 0 && (
-                                    <TooltipContent>
-                                        Entities are filled from the selected notes
-                                    </TooltipContent>
-                                )}
-                            </Tooltip>
+                                </div>
+                            </TooltipHint>
                             <FieldDescription id={entitiesDescId}>
                                 Leave empty to keep the request visible only to you
                                 (unless you attach entities for shared access).

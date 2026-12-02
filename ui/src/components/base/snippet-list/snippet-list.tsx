@@ -1,4 +1,5 @@
 import MarkdownEditorDialog from '@/components/base/markdown-editor-dialog/markdown-editor-dialog';
+import { TooltipHint } from '@/components/custom/tooltip';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -229,34 +230,38 @@ const SnippetList = forwardRef<SnippetListRef, SnippetListProps>(
                                         {snippet.name}
                                     </div>
                                     <div className='flex items-center gap-1'>
-                                        <Button
-                                            onClick={(e) =>
-                                                handleEditSnippet(snippet, e)
-                                            }
-                                            variant='ghost'
-                                            size='icon-sm'
-                                            className='hover:bg-muted'
-                                            title='Edit snippet'
-                                        >
-                                            <PencilIcon
-                                                className='text-primary'
-                                                weight='bold'
-                                            />
-                                        </Button>
-                                        <Button
-                                            onClick={(e) =>
-                                                handleDeleteSnippet(snippet, e)
-                                            }
-                                            variant='ghost'
-                                            size='icon-sm'
-                                            className='hover:bg-destructive/10'
-                                            title='Delete snippet'
-                                        >
-                                            <TrashIcon
-                                                className='text-destructive'
-                                                weight='bold'
-                                            />
-                                        </Button>
+                                        <TooltipHint label='Edit snippet'>
+                                            <Button
+                                                onClick={(e) =>
+                                                    handleEditSnippet(snippet, e)
+                                                }
+                                                variant='ghost'
+                                                size='icon-sm'
+                                                className='hover:bg-muted'
+                                                aria-label='Edit snippet'
+                                            >
+                                                <PencilIcon
+                                                    className='text-primary'
+                                                    weight='bold'
+                                                />
+                                            </Button>
+                                        </TooltipHint>
+                                        <TooltipHint label='Delete snippet'>
+                                            <Button
+                                                onClick={(e) =>
+                                                    handleDeleteSnippet(snippet, e)
+                                                }
+                                                variant='ghost'
+                                                size='icon-sm'
+                                                className='hover:bg-destructive/10'
+                                                aria-label='Delete snippet'
+                                            >
+                                                <TrashIcon
+                                                    className='text-destructive'
+                                                    weight='bold'
+                                                />
+                                            </Button>
+                                        </TooltipHint>
                                     </div>
                                 </div>
                             ))}

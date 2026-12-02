@@ -1,3 +1,5 @@
+import { PasswordInput } from '@/components/custom/password-input';
+import { TooltipHint } from '@/components/custom/tooltip';
 import PasswordConfirmField from '@/components/domain/user/password-confirm-field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -20,19 +22,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
+import { InputGroupButton } from '@/components/ui/input-group';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
-import {
-    CopyIcon,
-    EyeIcon,
-    EyeSlashIcon,
-    WarningCircleIcon,
-} from '@phosphor-icons/react';
+import { CopyIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
@@ -172,51 +164,38 @@ export default function ApiKeyGenerateDialog({
                     {apiKey ? (
                         <Field>
                             <FieldLabel htmlFor={keyId}>Your new API key</FieldLabel>
-                            <InputGroup>
-                                <InputGroupInput
-                                    id={keyId}
-                                    name='api-key-value'
-                                    autoComplete='off'
-                                    type={isRevealed ? 'text' : 'password'}
-                                    value={apiKey}
-                                    readOnly
-                                    className='font-mono'
-                                />
-                                <InputGroupAddon align='inline-end' className='gap-1'>
-                                    <InputGroupButton
-                                        type='button'
-                                        onClick={() => setIsRevealed(!isRevealed)}
-                                        aria-label={
-                                            isRevealed ? 'Hide API key' : 'Show API key'
-                                        }
-                                        title={
-                                            isRevealed ? 'Hide API key' : 'Show API key'
-                                        }
-                                    >
-                                        {isRevealed ? (
-                                            <EyeSlashIcon
+                            <PasswordInput
+                                id={keyId}
+                                name='api-key-value'
+                                autoComplete='off'
+                                value={apiKey}
+                                readOnly
+                                className='font-mono'
+                                subject='API key'
+                                visible={isRevealed}
+                                onVisibleChange={setIsRevealed}
+                                actions={
+                                    <TooltipHint label='Copy API key'>
+                                        <InputGroupButton
+                                            type='button'
+                                            onClick={async () => {
+                                                await navigator.clipboard.writeText(
+                                                    apiKey,
+                                                );
+                                                toast.success(
+                                                    'API key copied to clipboard!',
+                                                );
+                                            }}
+                                            aria-label='Copy API key'
+                                        >
+                                            <CopyIcon
                                                 className='size-4'
                                                 weight='bold'
                                             />
-                                        ) : (
-                                            <EyeIcon className='size-4' weight='bold' />
-                                        )}
-                                    </InputGroupButton>
-                                    <InputGroupButton
-                                        type='button'
-                                        onClick={async () => {
-                                            await navigator.clipboard.writeText(apiKey);
-                                            toast.success(
-                                                'API key copied to clipboard!',
-                                            );
-                                        }}
-                                        aria-label='Copy API key'
-                                        title='Copy API key'
-                                    >
-                                        <CopyIcon className='size-4' weight='bold' />
-                                    </InputGroupButton>
-                                </InputGroupAddon>
-                            </InputGroup>
+                                        </InputGroupButton>
+                                    </TooltipHint>
+                                }
+                            />
                         </Field>
                     ) : null}
 

@@ -1,3 +1,4 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Spinner } from '@/components/ui/spinner';
@@ -622,6 +623,9 @@ function GraphControls() {
     } = useCamera({ duration: 200, factor: 1.5 });
     const { toggle: toggleFullScreen, isFullScreen } = useFullScreen();
 
+    // These controls live inside the Sigma container, which is the element made
+    // fullscreen. Tooltips portal to <body> and would not show there, so these keep a
+    // native title.
     return (
         <>
             <ButtonGroup aria-label='Zoom' orientation='vertical'>
@@ -632,6 +636,7 @@ function GraphControls() {
                     className='text-foreground'
                     onClick={() => zoomIn()}
                     title='Zoom in'
+                    aria-label='Zoom in'
                 >
                     <AiOutlineZoomIn />
                 </Button>
@@ -642,6 +647,7 @@ function GraphControls() {
                     className='text-foreground'
                     onClick={() => zoomOut()}
                     title='Zoom out'
+                    aria-label='Zoom out'
                 >
                     <AiOutlineZoomOut />
                 </Button>
@@ -654,6 +660,7 @@ function GraphControls() {
                     className='text-foreground'
                     onClick={() => resetCamera()}
                     title='See whole graph'
+                    aria-label='See whole graph'
                 >
                     <MdFilterCenterFocus />
                 </Button>
@@ -665,6 +672,9 @@ function GraphControls() {
                         className='text-foreground'
                         onClick={toggleFullScreen}
                         title={isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                        aria-label={
+                            isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'
+                        }
                     >
                         {isFullScreen ? (
                             <AiOutlineFullscreenExit />
@@ -682,6 +692,7 @@ function GraphControls() {
                         layout?.isRunning ? layout.stop() : layout?.start()
                     }
                     title={layout?.isRunning ? 'Stop layout' : 'Start layout'}
+                    aria-label={layout?.isRunning ? 'Stop layout' : 'Start layout'}
                 >
                     {layout?.isRunning ? <AiFillPauseCircle /> : <AiFillPlayCircle />}
                 </Button>
@@ -884,48 +895,54 @@ export default function GraphViewer({
                     <div className='absolute top-2 left-2 z-10 flex flex-col gap-1'>
                         {onTogglePanel && (
                             <>
-                                <Button
-                                    type='button'
-                                    variant='outline'
-                                    size='icon'
-                                    className={
-                                        activePanel === 'explorer'
-                                            ? 'border-primary'
-                                            : undefined
-                                    }
-                                    title='Toggle explorer panel'
-                                    onClick={() => onTogglePanel('explorer')}
-                                >
-                                    <MagnifyingGlassIcon weight='bold' />
-                                </Button>
-                                <Button
-                                    type='button'
-                                    variant='outline'
-                                    size='icon'
-                                    className={
-                                        activePanel === 'display'
-                                            ? 'border-primary'
-                                            : undefined
-                                    }
-                                    title='Toggle display panel'
-                                    onClick={() => onTogglePanel('display')}
-                                >
-                                    <GearIcon weight='bold' />
-                                </Button>
-                                <Button
-                                    type='button'
-                                    variant='outline'
-                                    size='icon'
-                                    className={
-                                        activePanel === 'filters'
-                                            ? 'border-primary'
-                                            : undefined
-                                    }
-                                    title='Toggle filters panel'
-                                    onClick={() => onTogglePanel('filters')}
-                                >
-                                    <FunnelIcon weight='bold' />
-                                </Button>
+                                <TooltipHint label='Toggle explorer panel'>
+                                    <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='icon'
+                                        className={
+                                            activePanel === 'explorer'
+                                                ? 'border-primary'
+                                                : undefined
+                                        }
+                                        aria-label='Toggle explorer panel'
+                                        onClick={() => onTogglePanel('explorer')}
+                                    >
+                                        <MagnifyingGlassIcon weight='bold' />
+                                    </Button>
+                                </TooltipHint>
+                                <TooltipHint label='Toggle display panel'>
+                                    <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='icon'
+                                        className={
+                                            activePanel === 'display'
+                                                ? 'border-primary'
+                                                : undefined
+                                        }
+                                        aria-label='Toggle display panel'
+                                        onClick={() => onTogglePanel('display')}
+                                    >
+                                        <GearIcon weight='bold' />
+                                    </Button>
+                                </TooltipHint>
+                                <TooltipHint label='Toggle filters panel'>
+                                    <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='icon'
+                                        className={
+                                            activePanel === 'filters'
+                                                ? 'border-primary'
+                                                : undefined
+                                        }
+                                        aria-label='Toggle filters panel'
+                                        onClick={() => onTogglePanel('filters')}
+                                    >
+                                        <FunnelIcon weight='bold' />
+                                    </Button>
+                                </TooltipHint>
                             </>
                         )}
                     </div>

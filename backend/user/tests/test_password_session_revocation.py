@@ -1,10 +1,9 @@
 import json
-from datetime import timedelta
 
 from django.urls import reverse
-from django.utils import timezone
 
 from user.testing import login_tokens
+from user.utils.link_tokens import password_reset_tokens
 
 from ..models import BlacklistedToken, CradleUser, UserSession
 from .utils import UserTestCase
@@ -36,13 +35,11 @@ class PasswordSessionRevocationTest(UserTestCase):
         self.assertFalse(BlacklistedToken.is_blacklisted(self.current[0]["jti"]))
 
     def test_reset_password_revokes_all_sessions(self):
-        self.user.password_reset_token = "reset-token"
-        self.user.password_reset_token_expires_at = timezone.now() + timedelta(hours=1)
-        self.user.save()
+        token = password_reset_tokens.make_link_token(self.user)
 
         response = self.client.post(
             reverse("auth_password_reset_confirm"),
-            data=json.dumps({"token": "reset-token", "password": NEW_PASSWORD}),
+            data=json.dumps({"token": token, "password": NEW_PASSWORD}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)

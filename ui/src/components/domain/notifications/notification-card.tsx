@@ -1,6 +1,6 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query';
 import {
     notificationDestructive,
@@ -178,7 +178,7 @@ export default function NotificationCard({
         : 'N/A';
 
     const isActionable = !!(
-        notification.type === 'request_access_notification' ||
+        notification.type === 'access_request_notification' ||
         notification.type === 'new_user_notification' ||
         notification.type === 'note_shared_notification' ||
         notification.type === 'report_render_notification' ||
@@ -195,39 +195,28 @@ export default function NotificationCard({
 
             <AlertTitle className='flex items-center gap-2 pr-6'>
                 <span className='truncate'>{title}</span>
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <span className='shrink-0 text-xs font-normal text-muted-foreground' />
-                        }
-                    >
+                <TooltipHint label={absoluteTime}>
+                    <span className='shrink-0 text-xs font-normal text-muted-foreground'>
                         {relativeTime}
-                    </TooltipTrigger>
-                    <TooltipContent>{absoluteTime}</TooltipContent>
-                </Tooltip>
+                    </span>
+                </TooltipHint>
             </AlertTitle>
 
             <div className='absolute top-1.5 right-1.5'>
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <Button
-                                variant='ghost'
-                                size='icon-xs'
-                                onClick={toggleUnread}
-                            />
-                        }
+                <TooltipHint label={unreadStatus ? 'Mark as read' : 'Mark as unread'}>
+                    <Button
+                        aria-label={unreadStatus ? 'Mark as read' : 'Mark as unread'}
+                        variant='ghost'
+                        size='icon-xs'
+                        onClick={toggleUnread}
                     >
                         {unreadStatus ? (
                             <EnvelopeIcon weight='bold' data-testid='mark-read' />
                         ) : (
                             <EnvelopeOpenIcon weight='bold' data-testid='mark-unread' />
                         )}
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        {unreadStatus ? 'Mark as read' : 'Mark as unread'}
-                    </TooltipContent>
-                </Tooltip>
+                    </Button>
+                </TooltipHint>
             </div>
 
             <AlertDescription>
@@ -235,7 +224,7 @@ export default function NotificationCard({
 
                 {isActionable && (
                     <div className='-mt-1 flex flex-wrap gap-2'>
-                        {notification.type === 'request_access_notification' && (
+                        {notification.type === 'access_request_notification' && (
                             <>
                                 <Button size='xs' onClick={grantAccess('read')}>
                                     Read

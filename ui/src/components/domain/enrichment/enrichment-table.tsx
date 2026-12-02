@@ -1,5 +1,5 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
+import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
     ActionBarClose,
@@ -13,18 +13,14 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import { truncateText } from '@/utils/dashboard';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { SEARCH_SCHEMA } from './enrichment-list-search-schema';
 
@@ -100,7 +96,7 @@ export default function EnrichmentTable({
                     const item = row.original;
                     return (
                         <div
-                            className='truncate max-w-xs cursor-pointer'
+                            className='flex max-w-xs min-w-0 cursor-pointer items-center gap-2'
                             title={item.title}
                             onClick={(event) => {
                                 event.stopPropagation();
@@ -112,17 +108,13 @@ export default function EnrichmentTable({
                                 }
                             }}
                         >
-                            <div className='flex items-center gap-2 min-w-0'>
-                                <span className='inline-flex items-center flex-shrink-0'>
-                                    <StatusIconTooltip
-                                        status={item.status}
-                                        detail={statusDetail(item)}
-                                    />
-                                </span>
-                                <span className='truncate'>
-                                    {truncateText(item.title, 50)}
-                                </span>
-                            </div>
+                            <span className='truncate'>
+                                {truncateText(item.title, 50)}
+                            </span>
+                            <StatusTag
+                                status={item.status}
+                                detail={statusDetail(item)}
+                            />
                         </div>
                     );
                 },
@@ -165,26 +157,19 @@ export default function EnrichmentTable({
         setIsDeleteOpen(true);
     }, [checkedIds]);
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize: pageSize || 20,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page: page, pageSize: pageSize || 20 },
-            { onPageChange: onPageChange, onPageSizeChange: onPageSizeChange },
-        ),
+        page,
+        pageSize: pageSize || 20,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: totalCount,
     });

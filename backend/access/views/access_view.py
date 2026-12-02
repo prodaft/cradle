@@ -5,7 +5,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from entries.exceptions import EntriesErrorCodes
 from entries.models import Entry
@@ -25,20 +25,7 @@ from ..serializers import AccessEntitySerializer, AccessUserSerializer
         summary="Get user access privileges",
         description="Returns a list of all entities with their access types for a specific user. Only available to admin users.",  # noqa: E501
         parameters=[
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page size",
-                required=False,
-            ),
+            *pagination_parameters(),
             OpenApiParameter(
                 name="search",
                 type=str,
@@ -101,20 +88,7 @@ class UserAccessList(ListAPIView):
                 ),
                 required=False,
             ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page size",
-                required=False,
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(AccessUserSerializer),

@@ -14,6 +14,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,17 +25,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -44,19 +42,13 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import AddEntryTypeForm from './add-entry-type-form';
 
 type EntryClass = components['schemas']['EntryClass'];
-
-interface EntryTypeRow {
-    id: string;
-    subtype: string;
-    count?: number;
-}
+type EntryTypeRow = components['schemas']['EntryClassSerializerCount'] & { id: string };
 
 function countLabel(count?: number): string {
     if (count === undefined || count < 0) return '0';
@@ -108,11 +100,7 @@ export default function EntryTypesList() {
 
     const rows = useMemo<EntryTypeRow[]>(() => {
         const results = entryClasses?.results ?? [];
-        return results.map((c) => ({
-            id: c.subtype,
-            subtype: c.subtype,
-            count: c.count,
-        }));
+        return results.map((c) => ({ ...c, id: c.subtype }));
     }, [entryClasses?.results]);
 
     const openSettings = useCallback(
@@ -198,8 +186,34 @@ export default function EntryTypesList() {
                 ),
                 cell: ({ row }) => {
                     const item = row.original;
-                    return <div className='font-medium'>{item.subtype}</div>;
+                    return (
+                        <div className='flex max-w-80 flex-col'>
+                            <div className='flex h-4 items-center gap-2'>
+                                <span className='truncate font-medium'>
+                                    {item.subtype}
+                                </span>
+                            </div>
+                            <span className='truncate text-muted-foreground'>
+                                {item.description || 'No description'}
+                            </span>
+                        </div>
+                    );
                 },
+            },
+            {
+                accessorKey: 'type',
+                id: 'type',
+                meta: { label: 'Type' },
+                size: 28,
+                minSize: 28,
+                maxSize: 28,
+                header: 'Type',
+                cell: ({ row }) => (
+                    <Badge variant='outline' className='capitalize'>
+                        {row.original.type}
+                    </Badge>
+                ),
+                enableSorting: false,
             },
             {
                 accessorKey: 'count',
@@ -213,6 +227,18 @@ export default function EntryTypesList() {
                     const item = row.original;
                     return <Badge variant='secondary'>{countLabel(item.count)}</Badge>;
                 },
+                enableSorting: false,
+            },
+            {
+                accessorKey: 'created_at',
+                id: 'created_at',
+                meta: { label: 'Created At' },
+                header: 'Created At',
+                cell: ({ row }) => (
+                    <div className='w-36'>
+                        {formatDateTime(row.original.created_at, '-')}
+                    </div>
+                ),
                 enableSorting: false,
             },
             {
@@ -235,11 +261,11 @@ export default function EntryTypesList() {
                                 <>
                                     <DropdownMenuItem
                                         onClick={() =>
-                                            openSettings(item.subtype, 'activity')
+                                            openSettings(item.subtype, 'history')
                                         }
                                     >
                                         <ClockCounterClockwiseIcon weight='bold' />
-                                        Activity
+                                        History
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
@@ -261,26 +287,19 @@ export default function EntryTypesList() {
         [isAdmin, openSettings, confirmDelete],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
-        enableSorting: false,
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        manualPagination: true,
         pageCount: totalPages,
         rowCount: entryClasses?.count,
     });
@@ -305,15 +324,12 @@ export default function EntryTypesList() {
                     description='Manage entry type classifications'
                     actions={
                         isAdmin ? (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={<Button onClick={openAddDialog} />}
-                                >
+                            <TooltipHint label='Create a new entry type'>
+                                <Button onClick={openAddDialog}>
                                     <Plus />
                                     Add Entry
-                                </TooltipTrigger>
-                                <TooltipContent>Create a new entry type</TooltipContent>
-                            </Tooltip>
+                                </Button>
+                            </TooltipHint>
                         ) : undefined
                     }
                 />

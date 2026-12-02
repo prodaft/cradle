@@ -1,6 +1,6 @@
 import PageHeader from '@/components/base/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
+import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
     ActionBarClose,
@@ -25,11 +25,8 @@ import {
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    dataTableFeatures,
-    serverPaginationChange,
-    type DataTableColumnDef,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     sortFromUrl,
     sortToOrderBy,
@@ -49,7 +46,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import startCase from 'lodash/startCase';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -322,17 +318,15 @@ export default function ReportsList() {
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='flex items-center gap-2 min-w-0'>
-                            <span className='inline-flex items-center flex-shrink-0'>
-                                <StatusIconTooltip
-                                    status={item.status}
-                                    detail={item.error_message}
-                                    side='right'
-                                />
-                            </span>
+                        <div className='flex min-w-0 items-center gap-2'>
                             <span className='truncate'>
                                 {truncateText(item.title, 50)}
                             </span>
+                            <StatusTag
+                                status={item.status}
+                                detail={item.error_message}
+                                side='right'
+                            />
                         </div>
                     );
                 },
@@ -404,7 +398,7 @@ export default function ReportsList() {
                                                 variant='ghost'
                                                 size='icon-sm'
                                                 className='text-muted-foreground hover:text-foreground'
-                                                title='Actions'
+                                                aria-label='Actions'
                                             />
                                         }
                                     >
@@ -446,26 +440,19 @@ export default function ReportsList() {
         [download, confirmDelete, retry],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: reports?.count,
     });

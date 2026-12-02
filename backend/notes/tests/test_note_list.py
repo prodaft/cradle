@@ -231,6 +231,13 @@ class NoteListTimestampTest(NotesTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([row["id"] for row in response.json()["results"]], [str(self.newer.id)])
 
+    def test_date_filters_accept_only_iso_8601(self):
+        for value in ("03/01/2026 00:00", "03/01/2026"):
+            with self.subTest(value=value):
+                response = self.client.get(reverse("note_list"), {"created_at_gte": value}, **self.headers)
+
+                self.assertEqual(response.status_code, 400, response.content)
+
     def test_order_by_created_at(self):
         response = self.client.get(reverse("note_list"), {"order_by": "created_at"}, **self.headers)
 

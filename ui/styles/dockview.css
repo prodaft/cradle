@@ -30,6 +30,8 @@
     );
     --dv-sash-color: transparent;
     --dv-active-sash-color: var(--ring);
+    --dv-tabs-and-actions-container-height: 2.1875rem;
+    --dv-tabs-and-actions-container-font-size: 0.8125rem;
 }
 
 .cradle-dockview .dv-groupview > .dv-content-container {
@@ -109,22 +111,21 @@
 .cradle-dockview-header-actions {
     display: flex;
     height: 100%;
-    gap: 2px;
-    padding-right: 4px;
+    gap: 0.125rem;
+    padding-right: 0.25rem;
 }
 
 .cradle-dockview-header-actions .dockview-header-toolbar-btn {
     display: flex;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
     padding: 0;
     color: var(--dv-activegroup-visiblepanel-tab-color);
-    border-radius: 2px;
     opacity: 0.8;
 }
 
@@ -164,14 +165,14 @@
     height: 100%;
     min-width: 0;
     align-items: center;
-    gap: 6px;
+    gap: 0.375rem;
     padding: 0.25rem 0.5rem;
     color: inherit;
 }
 
 .cradle-dockview-tab-title-icon {
-    width: 14px;
-    height: 14px;
+    width: 0.875rem;
+    height: 0.875rem;
     flex-shrink: 0;
     color: currentColor;
     opacity: 0.8;
@@ -186,12 +187,11 @@
 
 .cradle-dockview-tab-title-close {
     display: flex;
-    width: 18px;
-    height: 18px;
+    width: 1.125rem;
+    height: 1.125rem;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: 2px;
     color: inherit;
     opacity: 0.7;
     visibility: hidden;

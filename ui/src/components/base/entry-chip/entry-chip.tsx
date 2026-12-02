@@ -11,7 +11,7 @@ export function EntryChip({ entry }: { entry?: EntrySerializerMinimal | null }) 
     return (
         <div className='flex min-w-0 items-center gap-2'>
             <Badge
-                className={`rounded-full flex-shrink-0 ${entry.color ? '' : 'bg-muted'}`}
+                variant={entry.color ? 'default' : 'secondary'}
                 style={entry.color ? { backgroundColor: entry.color } : undefined}
             >
                 {entry.subtype}

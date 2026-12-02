@@ -19,6 +19,7 @@ import * as z from 'zod';
 import { validateSearchSchema as digestsValidateSearchSchema } from '@/components/domain/digests/digests-list-search-schema';
 import { validateSearchSchema as enrichmentValidateSearchSchema } from '@/components/domain/enrichment/enrichment-list-search-schema';
 import { validateSearchSchema as filesValidateSearchSchema } from '@/components/domain/files/files-list-search-schema';
+import { noteSearchSchema } from '@/components/domain/notes/note-search-schema';
 import {
     dashboardValidateSearchSchema,
     validateSearchSchema as notesValidateSearchSchema,
@@ -86,13 +87,6 @@ const tabSearch = z.object({
     tab: z.string().optional(),
 });
 
-const noteSearch = z.object({
-    heading: z.string().optional(),
-    view: z.enum(['content', 'graph', 'history']).optional().catch(undefined),
-    source: z.boolean().optional(),
-    share: z.string().optional(),
-});
-
 const accountSettingsSearch = z.object({
     tab: z.string().optional(),
     sessions_page: z.coerce.number().optional(),
@@ -122,6 +116,12 @@ const entryTypesSearch = z.object({
     entry_types_page: z.coerce.number().optional(),
     entry_types_pagesize: z.coerce.number().optional(),
     entry_types_search: z.string().optional(),
+});
+
+const reportTemplatesSearch = z.object({
+    templates_page: z.coerce.number().optional(),
+    templates_pagesize: z.coerce.number().optional(),
+    templates_search: z.string().optional(),
 });
 
 const rootRoute = createRootRoute({
@@ -158,7 +158,7 @@ const notesIndexRoute = createRoute({
 const noteRoute = createRoute({
     getParentRoute: () => notesRoute,
     path: '$id',
-    validateSearch: noteSearch,
+    validateSearch: noteSearchSchema,
     component: NoteViewer,
 });
 
@@ -410,6 +410,7 @@ const reportTemplatesRoute = createRoute({
 const reportTemplatesIndexRoute = createRoute({
     getParentRoute: () => reportTemplatesRoute,
     path: '/',
+    validateSearch: reportTemplatesSearch,
     component: ReportTemplatesList,
 });
 

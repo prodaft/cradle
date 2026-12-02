@@ -5,7 +5,6 @@ from typing import cast
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -48,7 +47,6 @@ class RequestAccess(APIView):
     """Request access to an entity; notifies users with read-write access."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = RequestAccessSerializer
 
     def post(self, request: Request, entity_id: int) -> Response:
@@ -104,7 +102,6 @@ class RequestEntitiesAccess(APIView):
     """Request access to several entities in one go."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = RequestEntitiesAccessSerializer
 
     def post(self, request: Request) -> Response:

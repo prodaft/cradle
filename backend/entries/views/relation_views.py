@@ -2,13 +2,12 @@
 
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_int_list_param
 from user.authentication import CookieJWTAuthentication
@@ -27,7 +26,6 @@ class RelationListView(APIView):
     """List relations between specified entries (requires 'relates' query param)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
 
     @extend_schema(
@@ -43,20 +41,7 @@ class RelationListView(APIView):
                 required=True,
                 type={"type": "array", "items": {"type": "integer"}},
             ),
-            OpenApiParameter(
-                name="page",
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-                required=False,
-                type=int,
-            ),
-            OpenApiParameter(
-                name="page_size",
-                location=OpenApiParameter.QUERY,
-                description="Number of relations to return per page",
-                required=False,
-                type=int,
-            ),
+            *pagination_parameters(),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(RelationSerializer),

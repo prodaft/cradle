@@ -1,8 +1,8 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { SettingsHeaderActionsPortal } from '@/components/base/settings-header-actions/settings-header-actions';
 import { Badge } from '@/components/custom/badge';
+import { type ComboboxOption, SingleCombobox } from '@/components/custom/combobox';
 import { DataTable } from '@/components/custom/data-table/data-table';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
 import { SelectContent } from '@/components/custom/select';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,7 +25,9 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -35,7 +37,6 @@ import { SignOutIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { $api, fetchClient } from '@services/openapi/client';
 import { type components, teamRoleEnumValues } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type Team = components['schemas']['Team'];
@@ -59,7 +60,8 @@ interface TeamMembersFormProps {
 export default function TeamMembersForm({ team }: TeamMembersFormProps) {
     const { isAdmin, userId } = useAuthState();
     const canManage = !!team.can_manage;
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
     const [appliedSearch, setAppliedSearch] = useState('');
 
     const searchState = useMemo<SearchState>(
@@ -69,17 +71,20 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
                 : EMPTY_SEARCH_STATE,
         [appliedSearch],
     );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-        setPagination((p) => ({ ...p, pageIndex: 0 }));
-    }, []);
-    const [selected, setSelected] = useState<Option[]>([]);
+    const applySearch = useCallback(
+        (state: SearchState) => {
+            setAppliedSearch(state.q ?? '');
+            setPage(1);
+        },
+        [setPage],
+    );
+    const [selected, setSelected] = useState<ComboboxOption | null>(null);
     const [newRole, setNewRole] = useState<TeamRole>('member');
     const [isAddOpen, setIsAddOpen] = useState(false);
 
     useEffect(() => {
         if (isAddOpen) return;
-        setSelected([]);
+        setSelected(null);
         setNewRole('member');
     }, [isAddOpen]);
 
@@ -91,8 +96,8 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
         params: {
             path: { team_id: team.id },
             query: {
-                page: pagination.pageIndex + 1,
-                page_size: pagination.pageSize,
+                page: paging.page,
+                page_size: paging.pageSize,
                 ...(appliedSearch ? { search: appliedSearch } : {}),
             },
         },
@@ -104,7 +109,7 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
         { queryKey: queryKeys.access.users() },
     ];
 
-    const searchCandidates = async (search: string): Promise<Option[]> => {
+    const searchCandidates = async (search: string): Promise<ComboboxOption[]> => {
         const { data } = await fetchClient.GET('/teams/{team_id}/candidates/', {
             params: {
                 path: { team_id: team.id },
@@ -119,13 +124,12 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
 
     const addMember = useMutation({
         mutationFn: async () => {
-            const user = selected[0];
-            if (!user) return;
+            if (!selected) return;
             const { error, response } = await fetchClient.POST(
                 '/teams/{team_id}/members/',
                 {
                     params: { path: { team_id: team.id } },
-                    body: { user_id: user.value, role: newRole },
+                    body: { user_id: selected.value, role: newRole },
                 },
             );
             if (error) throw { response, error };
@@ -274,13 +278,10 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
         [isAdmin, canManage, userId, changeRole, removeMember],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: membersPage?.results ?? [],
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: Math.max(1, membersPage?.total_pages ?? 1),
         rowCount: membersPage?.count,
         getRowId: (row) => row.user.id as string,
@@ -311,19 +312,12 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
                                     User
                                     <span className='text-destructive ml-1'>*</span>
                                 </FieldLabel>
-                                <MultipleSelector
-                                    inlineDropdown
+                                <SingleCombobox
                                     value={selected}
                                     onChange={setSelected}
-                                    maxSelected={1}
                                     onSearch={searchCandidates}
-                                    triggerSearchOnFocus
                                     placeholder='Search users...'
-                                    emptyIndicator={
-                                        <p className='text-center text-sm text-muted-foreground'>
-                                            No users found
-                                        </p>
-                                    }
+                                    emptyText='No users found'
                                 />
                             </FieldContent>
                         </Field>
@@ -373,7 +367,7 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
                             Cancel
                         </DialogClose>
                         <Button
-                            disabled={selected.length === 0 || addMember.isPending}
+                            disabled={!selected || addMember.isPending}
                             onClick={() => addMember.mutate()}
                         >
                             {addMember.isPending ? (

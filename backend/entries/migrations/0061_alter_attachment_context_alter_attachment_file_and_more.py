@@ -3,9 +3,9 @@
 import django.contrib.gis.db.models.fields
 import django.db.models.deletion
 import django.utils.timezone
-import entries.models
-import file_transfer.storage
 from django.db import migrations, models
+
+from entries.migrations._removed_attachment import RelationStorage, attachment_upload_path
 
 
 class Migration(migrations.Migration):
@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='attachment',
             name='file',
-            field=models.FileField(help_text='Stored file path', storage=file_transfer.storage.RelationStorage, upload_to=entries.models.attachment_upload_path),
+            field=models.FileField(help_text='Stored file path', storage=RelationStorage, upload_to=attachment_upload_path),
         ),
         migrations.AlterField(
             model_name='attachment',

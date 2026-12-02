@@ -8,7 +8,6 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -115,7 +114,6 @@ def _fetch_identity(provider: str, code: str, redirect_uri: str) -> tuple[str, s
 )
 class OAuthConnectView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         serializer = OAuthConnectSerializer(data=request.data)
@@ -245,7 +243,6 @@ class OAuthLoginView(APIView):
 )
 class OAuthDisconnectView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def delete(self, request: Request, provider: str) -> Response:
         ExternalIdentity.objects.filter(user=request.user, provider=provider).delete()

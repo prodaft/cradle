@@ -1,12 +1,14 @@
 """Notification models for user-facing alerts (access, reports, enrichments)."""
 
 import logging
+import operator
 import uuid
 from collections.abc import Callable, Iterable
+from functools import reduce
 
 from django.db import models, transaction
-from django.db.models import QuerySet
-from django_lifecycle import AFTER_CREATE, LifecycleModel, hook
+from django.db.models import Q, QuerySet
+from django_lifecycle import AFTER_CREATE, BEFORE_CREATE, LifecycleModel, hook
 
 from access.enums import AccessType
 from access.models import Access
@@ -29,16 +31,108 @@ from .realtime import broadcast_notification
 logger = logging.getLogger(__name__)
 
 
+REQUIRED_LINKS: dict[str, tuple[str, ...]] = {
+    "message_notification": (),
+    "access_granted_notification": ("entity",),
+    "access_request_notification": ("requesting_user", "entity"),
+    "team_membership_notification": ("team",),
+    "note_shared_notification": ("note",),
+    "new_user_notification": ("new_user",),
+    "report_render_notification": ("published_report",),
+    "report_processing_error_notification": ("published_report",),
+    "enrichment_complete_notification": ("enrichment_request",),
+    "enrichment_error_notification": ("enrichment_request",),
+    "digest_complete_notification": ("digest",),
+    "digest_error_notification": ("digest",),
+}
+
+
 class MessageNotification(LifecycleModel):
-    """Base notification model. Dispatches email on creation via get_mail."""
+    """A notification. Each type is a proxy class of this one, picked by ``type`` when a row is loaded.
+
+    Dispatches email on creation via get_mail.
+    """
 
     notification_type = "message_notification"
 
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    type: models.CharField = models.CharField(
+        max_length=64,
+        default=notification_type,
+        editable=False,
+        help_text="Type of notification: the notification_type of its class.",
+    )
+    message: models.CharField = models.CharField(help_text="Human-readable notification text.")
+    error_message: models.TextField = models.TextField(
+        blank=True, null=True, help_text="Error details, for notifications of a failure."
+    )
     user: models.ForeignKey = models.ForeignKey(
         CradleUser, on_delete=models.CASCADE, help_text="Recipient of the notification."
     )
-    message: models.CharField = models.CharField(help_text="Human-readable notification text.")
+    entity: models.ForeignKey = models.ForeignKey(
+        Entry,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Entity access was granted or requested for.",
+    )
+    requesting_user: models.ForeignKey = models.ForeignKey(
+        CradleUser,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="User who requested access.",
+    )
+    team: models.ForeignKey = models.ForeignKey(
+        "teams.Team",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Team the recipient was added to.",
+    )
+    note: models.ForeignKey = models.ForeignKey(
+        "notes.Note",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Fleeting note shared with the recipient.",
+    )
+    new_user: models.ForeignKey = models.ForeignKey(
+        CradleUser,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Newly registered user.",
+    )
+    published_report: models.ForeignKey = models.ForeignKey(
+        "publish.PublishedReport",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Report that finished rendering or failed to process.",
+    )
+    enrichment_request: models.ForeignKey = models.ForeignKey(
+        "intelio.EnrichmentRequest",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Enrichment request that completed or failed.",
+    )
+    digest: models.ForeignKey = models.ForeignKey(
+        "intelio.BaseDigest",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Digest that finished or failed.",
+    )
     is_unread: models.BooleanField = models.BooleanField(
         default=True, help_text="Whether the notification has been read."
     )
@@ -51,6 +145,31 @@ class MessageNotification(LifecycleModel):
     )
 
     objects = NotificationManager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=reduce(
+                    operator.or_,
+                    (
+                        Q(type=notification_type, **{f"{link}__isnull": False for link in links})
+                        for notification_type, links in REQUIRED_LINKS.items()
+                    ),
+                ),
+                name="notification_type_has_its_links",
+            )
+        ]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        """Load a row as the class of its ``type``."""
+        if cls is MessageNotification and "type" in field_names:
+            cls = NOTIFICATION_CLASSES.get(values[field_names.index("type")], cls)
+        return super(MessageNotification, cls).from_db(db, field_names, values)
+
+    @hook(BEFORE_CREATE)
+    def set_type(self):
+        self.type = self.notification_type
 
     @property
     def shows_as_unread(self) -> bool:
@@ -86,9 +205,8 @@ class AccessGrantedNotification(MessageNotification):
 
     notification_type = "access_granted_notification"
 
-    entity: models.ForeignKey = models.ForeignKey(
-        Entry, on_delete=models.CASCADE, help_text="Entity access was granted for."
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -99,14 +217,10 @@ class AccessGrantedNotification(MessageNotification):
 class AccessRequestNotification(MessageNotification):
     """Notification when another user requests access to an entity."""
 
-    notification_type = "request_access_notification"
+    notification_type = "access_request_notification"
 
-    requesting_user: models.ForeignKey = models.ForeignKey(
-        CradleUser, on_delete=models.CASCADE, help_text="User who requested access."
-    )
-    entity: models.ForeignKey = models.ForeignKey(
-        Entry, on_delete=models.CASCADE, help_text="Entity access was requested for."
-    )
+    class Meta:
+        proxy = True
 
     @classmethod
     def request_access(
@@ -148,9 +262,8 @@ class TeamMembershipNotification(MessageNotification):
 
     notification_type = "team_membership_notification"
 
-    team: models.ForeignKey = models.ForeignKey(
-        "teams.Team", on_delete=models.CASCADE, help_text="Team the recipient was added to."
-    )
+    class Meta:
+        proxy = True
 
 
 class NoteSharedNotification(MessageNotification):
@@ -158,9 +271,8 @@ class NoteSharedNotification(MessageNotification):
 
     notification_type = "note_shared_notification"
 
-    note: models.ForeignKey = models.ForeignKey(
-        "notes.Note", on_delete=models.CASCADE, help_text="Fleeting note shared with the recipient."
-    )
+    class Meta:
+        proxy = True
 
 
 class NewUserNotification(MessageNotification):
@@ -168,9 +280,8 @@ class NewUserNotification(MessageNotification):
 
     notification_type = "new_user_notification"
 
-    new_user: models.ForeignKey = models.ForeignKey(
-        CradleUser, on_delete=models.CASCADE, help_text="Newly registered user."
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -183,12 +294,8 @@ class ReportRenderNotification(MessageNotification):
 
     notification_type = "report_render_notification"
 
-    published_report: models.ForeignKey = models.ForeignKey(
-        "publish.PublishedReport",
-        on_delete=models.CASCADE,
-        related_name="render_notifications",
-        help_text="Report that finished rendering.",
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -201,15 +308,8 @@ class ReportProcessingErrorNotification(MessageNotification):
 
     notification_type = "report_processing_error_notification"
 
-    published_report: models.ForeignKey = models.ForeignKey(
-        "publish.PublishedReport",
-        on_delete=models.CASCADE,
-        related_name="processing_error_notifications",
-        help_text="Report that failed to process.",
-    )
-    error_message: models.TextField = models.TextField(
-        blank=True, null=True, help_text="Error details from the processing failure."
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -222,12 +322,8 @@ class EnrichmentCompleteNotification(MessageNotification):
 
     notification_type = "enrichment_complete_notification"
 
-    enrichment_request: models.ForeignKey = models.ForeignKey(
-        "intelio.EnrichmentRequest",
-        on_delete=models.CASCADE,
-        related_name="complete_notifications",
-        help_text="Enrichment request that completed.",
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -240,15 +336,8 @@ class EnrichmentErrorNotification(MessageNotification):
 
     notification_type = "enrichment_error_notification"
 
-    enrichment_request: models.ForeignKey = models.ForeignKey(
-        "intelio.EnrichmentRequest",
-        on_delete=models.CASCADE,
-        related_name="error_notifications",
-        help_text="Enrichment request that failed.",
-    )
-    error_message: models.TextField = models.TextField(
-        blank=True, null=True, help_text="Error details from the enrichment failure."
-    )
+    class Meta:
+        proxy = True
 
     @property
     def get_mail(self):
@@ -261,12 +350,8 @@ class DigestCompleteNotification(MessageNotification):
 
     notification_type = "digest_complete_notification"
 
-    digest: models.ForeignKey = models.ForeignKey(
-        "intelio.BaseDigest",
-        on_delete=models.CASCADE,
-        related_name="complete_notifications",
-        help_text="Digest that finished.",
-    )
+    class Meta:
+        proxy = True
 
 
 class DigestErrorNotification(MessageNotification):
@@ -274,9 +359,10 @@ class DigestErrorNotification(MessageNotification):
 
     notification_type = "digest_error_notification"
 
-    digest: models.ForeignKey = models.ForeignKey(
-        "intelio.BaseDigest",
-        on_delete=models.CASCADE,
-        related_name="error_notifications",
-        help_text="Digest that failed.",
-    )
+    class Meta:
+        proxy = True
+
+
+NOTIFICATION_CLASSES: dict[str, type[MessageNotification]] = {
+    cls.notification_type: cls for cls in (MessageNotification, *MessageNotification.__subclasses__())
+}

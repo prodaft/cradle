@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
+import { Badge } from '@/components/custom/badge';
 import { NavMain } from '@/components/layout/sidebar/nav-main';
 import { NavUser } from '@/components/layout/sidebar/nav-user';
 import {
@@ -243,21 +244,20 @@ export function AppSidebar({
                             <span className='relative inline-flex size-4 shrink-0 items-center justify-center'>
                                 <Bell aria-hidden />
                                 {hasUnreadNotifications && isCollapsed ? (
-                                    <span
-                                        className={cn(
-                                            'pointer-events-none absolute right-0 top-0 z-10 flex h-4 min-w-4 translate-x-[58%] -translate-y-[58%] items-center justify-center rounded-full border-2 border-sidebar bg-primary px-0.5 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums',
-                                        )}
+                                    <Badge
+                                        size='sm'
+                                        className='pointer-events-none absolute right-0 top-0 z-10 min-w-4 translate-x-[58%] -translate-y-[58%] border-2 border-sidebar px-0.5 font-semibold tabular-nums'
                                         aria-label={`${unreadNotificationsCount} unread notifications`}
                                     >
                                         {unreadCountLabel}
-                                    </span>
+                                    </Badge>
                                 ) : null}
                             </span>
                             <span>Notifications</span>
                             {hasUnreadNotifications && !isCollapsed ? (
-                                <span className='ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums'>
+                                <Badge className='ml-auto tabular-nums'>
                                     {unreadCountLabel}
-                                </span>
+                                </Badge>
                             ) : null}
                         </SidebarMenuButton>
                     </SidebarMenuItem>

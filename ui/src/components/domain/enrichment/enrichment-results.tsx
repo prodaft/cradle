@@ -4,6 +4,7 @@ import { StatusIcon } from '@/components/base/status-icon/status-icon';
 import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
+import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
@@ -13,11 +14,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
 import { queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    type DataTableRow,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { type SearchSchema } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
@@ -34,7 +32,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { type ColumnVisibilityState, useTable } from '@tanstack/react-table';
+import { type ColumnVisibilityState } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -148,7 +146,7 @@ export default function EnrichmentResults() {
     const queryClient = useQueryClient();
 
     const [tab, setTab] = useState<ResultsTab>('relations');
-    const { page, pageSize, pagination, onPaginationChange, applied, applySearch } =
+    const { page, pageSize, onPageChange, onPageSizeChange, applied, applySearch } =
         usePagedSearch();
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const [isDownloading, setIsDownloading] = useState(false);
@@ -310,18 +308,19 @@ export default function EnrichmentResults() {
         [enricherLabel],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: relationsPage?.results ?? [],
         columns,
         getRowId: (row, index) => row.id ?? String(index),
         getRowCanExpand: (row) =>
             !!row.original.details && Object.keys(row.original.details).length > 0,
         autoResetExpanded: false,
-        state: { pagination, columnVisibility },
-        onPaginationChange,
+        state: { columnVisibility },
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
         onColumnVisibilityChange: setColumnVisibility,
-        manualPagination: true,
         pageCount: relationsPage?.total_pages ?? 1,
         rowCount: relationsCount,
     });
@@ -338,7 +337,7 @@ export default function EnrichmentResults() {
                     enableClipboard={true}
                     style={{
                         backgroundColor: 'transparent',
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         ...cradleJsonTheme,
                     }}
                 />
@@ -424,20 +423,22 @@ export default function EnrichmentResults() {
                     <h1 className='text-2xl font-medium break-all text-foreground'>
                         {request.title || `Enrichment Request #${id}`}
                     </h1>
-                    <Button
-                        variant='outline'
-                        size='icon'
-                        className='shrink-0'
-                        onClick={download}
-                        disabled={!relationsCount || isDownloading}
-                        title='Download all matching results as JSON'
-                    >
-                        {isDownloading ? (
-                            <Spinner />
-                        ) : (
-                            <DownloadSimpleIcon weight='bold' />
-                        )}
-                    </Button>
+                    <TooltipHint label='Download all matching results as JSON'>
+                        <Button
+                            variant='outline'
+                            size='icon'
+                            className='shrink-0'
+                            onClick={download}
+                            disabled={!relationsCount || isDownloading}
+                            aria-label='Download all matching results as JSON'
+                        >
+                            {isDownloading ? (
+                                <Spinner />
+                            ) : (
+                                <DownloadSimpleIcon weight='bold' />
+                            )}
+                        </Button>
+                    </TooltipHint>
                 </div>
                 <div className='h-px bg-card mb-2' />
                 <div className='flex flex-wrap items-center gap-4 text-xs text-muted-foreground'>

@@ -1,3 +1,4 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,17 +12,11 @@ import {
     FieldSeparator,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/utils/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
@@ -72,8 +67,6 @@ const signupSchema = z
  * On success, redirects to login. On error, displays an error message.
  */
 export default function Signup() {
-    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-    const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
     const [alert, setAlert] = useState<{
         show: boolean;
         message: string;
@@ -348,51 +341,14 @@ export default function Signup() {
                                     <FieldLabel htmlFor={field.name}>
                                         Password
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isPasswordVisible ? 'text' : 'password'
-                                            }
-                                            aria-invalid={fieldState.invalid}
-                                            autoComplete='new-password'
-                                            required
-                                            disabled={isRegistrationClosed}
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsPasswordVisible(
-                                                        !isPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        aria-invalid={fieldState.invalid}
+                                        autoComplete='new-password'
+                                        required
+                                        disabled={isRegistrationClosed}
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}
@@ -409,53 +365,14 @@ export default function Signup() {
                                     <FieldLabel htmlFor={field.name}>
                                         Confirm Password
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isConfirmPasswordVisible
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
-                                            aria-invalid={fieldState.invalid}
-                                            autoComplete='new-password'
-                                            required
-                                            disabled={isRegistrationClosed}
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsConfirmPasswordVisible(
-                                                        !isConfirmPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isConfirmPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        aria-invalid={fieldState.invalid}
+                                        autoComplete='new-password'
+                                        required
+                                        disabled={isRegistrationClosed}
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}

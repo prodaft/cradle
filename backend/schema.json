@@ -1305,9 +1305,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -1316,7 +1317,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of digests to return per page. Max 200."
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -1920,9 +1921,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -1931,7 +1933,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of results to return per page. Max 100."
+                        "description": "Number of results per page. Max 100."
                     },
                     {
                         "in": "query",
@@ -2130,9 +2132,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -2141,7 +2144,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of results to return per page. Max 100."
+                        "description": "Number of results per page. Max 100."
                     },
                     {
                         "in": "query",
@@ -3202,9 +3205,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -3213,7 +3217,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of enrichment requests to return per page. Max 100."
+                        "description": "Number of results per page. Max 100."
                     },
                     {
                         "in": "query",
@@ -3866,9 +3870,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -3877,7 +3882,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of relations to return per page. Max 100."
+                        "description": "Number of results per page. Max 100."
                     },
                     {
                         "in": "query",
@@ -4279,7 +4284,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -4287,9 +4293,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of results per page"
+                        "description": "Number of results per page. Max 200."
                     }
                 ],
                 "tags": [
@@ -5579,7 +5586,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -5587,9 +5595,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -6778,7 +6787,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -6786,9 +6796,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of results per page"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -7813,9 +7824,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -7824,7 +7836,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of files to return per page. Max 200."
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -8467,17 +8479,19 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of entries to return per page"
+                        "description": "Number of results per page. Max 200."
                     }
                 ],
                 "tags": [
@@ -9206,6 +9220,266 @@
                 }
             }
         },
+        "/history/": {
+            "get": {
+                "operationId": "history_list",
+                "description": "Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.",
+                "summary": "List history",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "content_type",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Content type model name (e.g. note, entry)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Events on or after this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Events on or before this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "object_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "ID of the content object."
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost."
+                    },
+                    {
+                        "in": "query",
+                        "name": "source",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "linked",
+                                "own"
+                            ]
+                        },
+                        "description": "own: events recorded on the object itself; linked: events propagated from linked objects.\n\n* `own` - The object's own events\n* `linked` - Events of objects linked to it"
+                    },
+                    {
+                        "in": "query",
+                        "name": "type",
+                        "schema": {
+                            "$ref": "#/components/schemas/EventTypeEnum"
+                        },
+                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish). A copy on a linked object matches by its source event's type.\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish"
+                    },
+                    {
+                        "in": "query",
+                        "name": "user",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Filter by username."
+                    }
+                ],
+                "tags": [
+                    "history"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedHistoryEventSerializerResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INVALIDPAGESIZE": {
+                                        "value": {
+                                            "type": "/errors/invalid-page-size",
+                                            "title": "Invalid Page Size",
+                                            "status": 400,
+                                            "detail": "Invalid Page Size",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PAGE_SIZE"
+                                        },
+                                        "summary": "INVALID_PAGE_SIZE"
+                                    },
+                                    "PAGESIZETOOLARGE": {
+                                        "value": {
+                                            "type": "/errors/page-size-too-large",
+                                            "title": "Page Size Too Large",
+                                            "status": 400,
+                                            "detail": "Page Size Too Large",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PAGE_SIZE_TOO_LARGE"
+                                        },
+                                        "summary": "PAGE_SIZE_TOO_LARGE"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ENTRYNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/entry-not-found",
+                                            "title": "Entry Not Found",
+                                            "status": 404,
+                                            "detail": "Entry Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ENTRY_NOT_FOUND"
+                                        },
+                                        "summary": "ENTRY_NOT_FOUND"
+                                    },
+                                    "NOTENOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/note-not-found",
+                                            "title": "Note Not Found",
+                                            "status": 404,
+                                            "detail": "Note Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTE_NOT_FOUND"
+                                        },
+                                        "summary": "NOTE_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ENTRY_NOT_FOUND; NOTE_NOT_FOUND"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
         "/knowledge-graph/": {
             "get": {
                 "operationId": "knowledge_graph_retrieve",
@@ -9525,7 +9799,7 @@
                             "type": "integer",
                             "default": 200
                         },
-                        "description": "Number of results per page"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -9919,218 +10193,6 @@
                             }
                         },
                         "description": "ENTRY_NOT_FOUND"
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
-                    },
-                    "500": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "INTERNALSERVERERROR": {
-                                        "value": {
-                                            "type": "/errors/internal-server-error",
-                                            "title": "Internal Server Error",
-                                            "status": 500,
-                                            "detail": "Internal Server Error",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "INTERNAL_SERVER_ERROR"
-                                        },
-                                        "summary": "INTERNAL_SERVER_ERROR"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "INTERNAL_SERVER_ERROR"
-                    }
-                }
-            }
-        },
-        "/logs/": {
-            "get": {
-                "operationId": "logs_list",
-                "description": "Returns a paginated and filtered list of event logs. Only available to admin users. Omits log rows that are the ``src_log`` of another row (propagation source only); the propagated copy is listed instead.",
-                "summary": "List event logs",
-                "parameters": [
-                    {
-                        "in": "query",
-                        "name": "content_type",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Content type model name (e.g. note, entry)."
-                    },
-                    {
-                        "in": "query",
-                        "name": "created_at_gte",
-                        "schema": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "description": "Events on or after this datetime."
-                    },
-                    {
-                        "in": "query",
-                        "name": "created_at_lte",
-                        "schema": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "description": "Events on or before this datetime."
-                    },
-                    {
-                        "in": "query",
-                        "name": "object_id",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "ID of the content object."
-                    },
-                    {
-                        "name": "page",
-                        "required": false,
-                        "in": "query",
-                        "description": "A page number within the paginated result set.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "page_size",
-                        "required": false,
-                        "in": "query",
-                        "description": "Number of results to return per page.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Search object id, content type, event type and details. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost."
-                    },
-                    {
-                        "in": "query",
-                        "name": "type",
-                        "schema": {
-                            "$ref": "#/components/schemas/EventTypeEnum"
-                        },
-                        "description": "Event type (create, edit, delete, fetch, login).\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login"
-                    },
-                    {
-                        "in": "query",
-                        "name": "user",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Filter by username."
-                    }
-                ],
-                "tags": [
-                    "logs"
-                ],
-                "security": [
-                    {
-                        "CookieJWT": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/PaginatedEventLogSerializerResponse"
-                                }
-                            }
-                        },
-                        "description": ""
-                    },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "INVALIDPAGESIZE": {
-                                        "value": {
-                                            "type": "/errors/invalid-page-size",
-                                            "title": "Invalid Page Size",
-                                            "status": 400,
-                                            "detail": "Invalid Page Size",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "INVALID_PAGE_SIZE"
-                                        },
-                                        "summary": "INVALID_PAGE_SIZE"
-                                    },
-                                    "PAGESIZETOOLARGE": {
-                                        "value": {
-                                            "type": "/errors/page-size-too-large",
-                                            "title": "Page Size Too Large",
-                                            "status": 400,
-                                            "detail": "Page Size Too Large",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PAGE_SIZE_TOO_LARGE"
-                                        },
-                                        "summary": "PAGE_SIZE_TOO_LARGE"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
                     },
                     "401": {
                         "content": {
@@ -12286,9 +12348,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -12297,7 +12360,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of notes to return per page. Max 200."
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -13402,30 +13465,12 @@
                 }
             }
         },
-        "/notes/{note_id}/history/": {
-            "get": {
-                "operationId": "notes_history_list",
-                "description": "Returns the paginated event log (create and edit events) of a single note. Available to any user with read access to the note. Unlike ``/logs/``, rows that were propagated to linked entries are still listed.",
-                "summary": "List note history",
+        "/notes/{note_id}/open/": {
+            "post": {
+                "operationId": "notes_open_create",
+                "description": "Called when the user opens a published note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded one, and opening a draft, record nothing.",
+                "summary": "Record that a note was opened",
                 "parameters": [
-                    {
-                        "in": "query",
-                        "name": "created_at_gte",
-                        "schema": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "description": "Events on or after this datetime."
-                    },
-                    {
-                        "in": "query",
-                        "name": "created_at_lte",
-                        "schema": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "description": "Events on or before this datetime."
-                    },
                     {
                         "in": "path",
                         "name": "note_id",
@@ -13435,48 +13480,6 @@
                         },
                         "required": true,
                         "description": "Note ID."
-                    },
-                    {
-                        "name": "page",
-                        "required": false,
-                        "in": "query",
-                        "description": "A page number within the paginated result set.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "page_size",
-                        "required": false,
-                        "in": "query",
-                        "description": "Number of results to return per page.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Search object id, content type, event type and details. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost."
-                    },
-                    {
-                        "in": "query",
-                        "name": "type",
-                        "schema": {
-                            "$ref": "#/components/schemas/EventTypeEnum"
-                        },
-                        "description": "Event type (create, edit, delete, fetch, login).\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login"
-                    },
-                    {
-                        "in": "query",
-                        "name": "user",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Filter by username."
                     }
                 ],
                 "tags": [
@@ -13488,15 +13491,8 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/PaginatedEventLogSerializerResponse"
-                                }
-                            }
-                        },
-                        "description": ""
+                    "204": {
+                        "description": "No response body"
                     },
                     "404": {
                         "content": {
@@ -13521,42 +13517,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FOUND"
-                    },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "INVALIDPAGESIZE": {
-                                        "value": {
-                                            "type": "/errors/invalid-page-size",
-                                            "title": "Invalid Page Size",
-                                            "status": 400,
-                                            "detail": "Invalid Page Size",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "INVALID_PAGE_SIZE"
-                                        },
-                                        "summary": "INVALID_PAGE_SIZE"
-                                    },
-                                    "PAGESIZETOOLARGE": {
-                                        "value": {
-                                            "type": "/errors/page-size-too-large",
-                                            "title": "Page Size Too Large",
-                                            "status": 400,
-                                            "detail": "Page Size Too Large",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PAGE_SIZE_TOO_LARGE"
-                                        },
-                                        "summary": "PAGE_SIZE_TOO_LARGE"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
                     },
                     "401": {
                         "content": {
@@ -13873,6 +13833,781 @@
                             }
                         },
                         "description": "PERMISSION_DENIED"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/notes/{note_id}/revisions/": {
+            "get": {
+                "operationId": "notes_revisions_list",
+                "description": "Returns the versions of a note, newest first, optionally filtered by author, draft state, save date or content. Saves close together are merged into one revision, which lists everyone whose saves it holds. Revisions that linked entities the user cannot access, and other users' draft revisions of a published note, are left out.",
+                "summary": "List note revisions",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "author",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Username of one of the version's authors (exact)."
+                    },
+                    {
+                        "in": "path",
+                        "name": "note_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note ID."
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search the versions' content. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "draft",
+                                "published"
+                            ]
+                        },
+                        "description": "Draft or published versions.\n\n* `draft` - Draft\n* `published` - Published"
+                    },
+                    {
+                        "in": "query",
+                        "name": "updated_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Versions last saved on or after this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "updated_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Versions last saved on or before this datetime."
+                    }
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedNoteRevisionSerializerResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTENOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/note-not-found",
+                                            "title": "Note Not Found",
+                                            "status": 404,
+                                            "detail": "Note Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTE_NOT_FOUND"
+                                        },
+                                        "summary": "NOTE_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTE_NOT_FOUND"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INVALIDPAGESIZE": {
+                                        "value": {
+                                            "type": "/errors/invalid-page-size",
+                                            "title": "Invalid Page Size",
+                                            "status": 400,
+                                            "detail": "Invalid Page Size",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PAGE_SIZE"
+                                        },
+                                        "summary": "INVALID_PAGE_SIZE"
+                                    },
+                                    "PAGESIZETOOLARGE": {
+                                        "value": {
+                                            "type": "/errors/page-size-too-large",
+                                            "title": "Page Size Too Large",
+                                            "status": 400,
+                                            "detail": "Page Size Too Large",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PAGE_SIZE_TOO_LARGE"
+                                        },
+                                        "summary": "PAGE_SIZE_TOO_LARGE"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/notes/{note_id}/revisions/{revision_id}/": {
+            "get": {
+                "operationId": "notes_revisions_retrieve",
+                "description": "Returns one version of a note with its full content.",
+                "summary": "Get a note revision",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "note_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note ID."
+                    },
+                    {
+                        "in": "path",
+                        "name": "revision_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note revision ID."
+                    }
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NoteRevisionDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTENOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/note-not-found",
+                                            "title": "Note Not Found",
+                                            "status": 404,
+                                            "detail": "Note Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTE_NOT_FOUND"
+                                        },
+                                        "summary": "NOTE_NOT_FOUND"
+                                    },
+                                    "REVISIONNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/revision-not-found",
+                                            "title": "Revision Not Found",
+                                            "status": 404,
+                                            "detail": "Revision Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "REVISION_NOT_FOUND"
+                                        },
+                                        "summary": "REVISION_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTE_NOT_FOUND; REVISION_NOT_FOUND"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/notes/{note_id}/revisions/{revision_id}/diff/": {
+            "get": {
+                "operationId": "notes_revisions_diff_retrieve",
+                "description": "Returns a unified diff (git format) leading to the revision. Without ``base``, it starts from the previous revision the user can see, or from an empty note if there is none.",
+                "summary": "Diff a note revision",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "base",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Revision to diff from instead of the previous one"
+                    },
+                    {
+                        "in": "path",
+                        "name": "note_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note ID."
+                    },
+                    {
+                        "in": "path",
+                        "name": "revision_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note revision ID."
+                    }
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NoteRevisionDiff"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTENOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/note-not-found",
+                                            "title": "Note Not Found",
+                                            "status": 404,
+                                            "detail": "Note Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTE_NOT_FOUND"
+                                        },
+                                        "summary": "NOTE_NOT_FOUND"
+                                    },
+                                    "REVISIONNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/revision-not-found",
+                                            "title": "Revision Not Found",
+                                            "status": 404,
+                                            "detail": "Revision Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "REVISION_NOT_FOUND"
+                                        },
+                                        "summary": "REVISION_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTE_NOT_FOUND; REVISION_NOT_FOUND"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/notes/{note_id}/revisions/{revision_id}/restore/": {
+            "post": {
+                "operationId": "notes_revisions_restore_create",
+                "description": "Replaces the note's content with the revision's, as a regular edit by the user that starts a new revision. Requires note write permission. Published notes are reprocessed as on any edit.",
+                "summary": "Restore a note revision",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "note_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note ID."
+                    },
+                    {
+                        "in": "path",
+                        "name": "revision_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Note revision ID."
+                    }
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NoteRetrieve"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTENOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/note-not-found",
+                                            "title": "Note Not Found",
+                                            "status": 404,
+                                            "detail": "Note Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTE_NOT_FOUND"
+                                        },
+                                        "summary": "NOTE_NOT_FOUND"
+                                    },
+                                    "REVISIONNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/revision-not-found",
+                                            "title": "Revision Not Found",
+                                            "status": 404,
+                                            "detail": "Revision Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "REVISION_NOT_FOUND"
+                                        },
+                                        "summary": "REVISION_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTE_NOT_FOUND; REVISION_NOT_FOUND"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -16249,9 +16984,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -16260,7 +16996,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of notifications to return per page. Max 200."
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -16798,22 +17534,22 @@
                         }
                     },
                     {
-                        "name": "page",
-                        "required": false,
                         "in": "query",
-                        "description": "A page number within the paginated result set.",
+                        "name": "page",
                         "schema": {
-                            "type": "integer"
-                        }
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
                     },
                     {
-                        "name": "page_size",
-                        "required": false,
                         "in": "query",
-                        "description": "Number of results to return per page.",
+                        "name": "page_size",
                         "schema": {
-                            "type": "integer"
-                        }
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -16992,17 +17728,19 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Pagination page number"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of results per page"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -17191,17 +17929,19 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of relations to return per page"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -17388,9 +18128,10 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
-                        "description": "Page number for pagination"
+                        "description": "Page number"
                     },
                     {
                         "in": "query",
@@ -17399,7 +18140,7 @@
                             "type": "integer",
                             "default": 10
                         },
-                        "description": "Number of reports to return per page. Max 200."
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -18297,8 +19038,36 @@
         "/reports/templates/": {
             "get": {
                 "operationId": "reports_templates_list",
-                "description": "Returns every report template: the built-in one, read-only system packs installed on the server, then templates managed in the app.",
+                "description": "Returns a page of report templates: the built-in one, read-only system packs installed on the server, then templates managed in the app.",
                 "summary": "List report templates",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search by name or description. Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact and * wildcards."
+                    }
+                ],
                 "tags": [
                     "reports"
                 ],
@@ -18315,14 +19084,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/ReportTemplateSummary"
-                                    }
+                                    "$ref": "#/components/schemas/PaginatedReportTemplateSummarySerializerResponse"
                                 }
                             }
                         },
                         "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INVALIDPAGESIZE": {
+                                        "value": {
+                                            "type": "/errors/invalid-page-size",
+                                            "title": "Invalid Page Size",
+                                            "status": 400,
+                                            "detail": "Invalid Page Size",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PAGE_SIZE"
+                                        },
+                                        "summary": "INVALID_PAGE_SIZE"
+                                    },
+                                    "PAGESIZETOOLARGE": {
+                                        "value": {
+                                            "type": "/errors/page-size-too-large",
+                                            "title": "Page Size Too Large",
+                                            "status": 400,
+                                            "detail": "Page Size Too Large",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PAGE_SIZE_TOO_LARGE"
+                                        },
+                                        "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -19685,7 +20507,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -19693,9 +20516,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -20494,7 +21318,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -20502,9 +21327,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -20688,7 +21514,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -20696,9 +21523,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -20882,7 +21710,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -20890,9 +21719,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -21637,7 +22467,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -21645,9 +22476,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Number of results per page"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -22465,7 +23297,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -22473,9 +23306,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -23839,7 +24673,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -23847,9 +24682,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -26463,7 +27299,8 @@
                         "in": "query",
                         "name": "page",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 1
                         },
                         "description": "Page number"
                     },
@@ -26471,9 +27308,10 @@
                         "in": "query",
                         "name": "page_size",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "default": 10
                         },
-                        "description": "Page size"
+                        "description": "Number of results per page. Max 200."
                     },
                     {
                         "in": "query",
@@ -28025,7 +28863,7 @@
                     "error_message": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Error details from the enrichment failure."
+                        "description": "Error details, for notifications of a failure."
                     },
                     "created_at": {
                         "type": "string",
@@ -28522,6 +29360,12 @@
                         "nullable": true,
                         "description": "Team that owns this entity"
                     },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "Creation timestamp"
+                    },
                     "type": {
                         "allOf": [
                             {
@@ -28703,6 +29547,12 @@
                         "description": "Display name, validated by entry_class rules",
                         "maxLength": 1024
                     },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "Creation timestamp"
+                    },
                     "type": {
                         "allOf": [
                             {
@@ -28836,6 +29686,12 @@
                         },
                         "readOnly": true,
                         "description": "Teams this entity type is reserved for, limited to the teams the requester may see"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When this class was created"
                     },
                     "is_team": {
                         "type": "boolean",
@@ -29006,6 +29862,12 @@
                         },
                         "readOnly": true,
                         "description": "Teams this entity type is reserved for, limited to the teams the requester may see"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When this class was created"
                     },
                     "is_team": {
                         "type": "boolean",
@@ -29465,6 +30327,12 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "Creation timestamp"
+                    },
                     "type": {
                         "allOf": [
                             {
@@ -29679,63 +30547,6 @@
                 },
                 "required": [
                     "username"
-                ]
-            },
-            "EventLog": {
-                "type": "object",
-                "description": "Serializer for EventLog list/detail API responses.",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "readOnly": true,
-                        "description": "Unique identifier for the log entry."
-                    },
-                    "type": {
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/EventTypeEnum"
-                            }
-                        ],
-                        "description": "Event type (create, edit, delete, fetch, login)\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login"
-                    },
-                    "details": {
-                        "type": "string",
-                        "nullable": true,
-                        "description": "Optional extra context: a diff-match-patch patch for note create/edit events, otherwise free text (some events store a JSON string)"
-                    },
-                    "src_log": {
-                        "type": "object",
-                        "additionalProperties": {},
-                        "nullable": true,
-                        "readOnly": true
-                    },
-                    "content_type": {
-                        "type": "string",
-                        "readOnly": true
-                    },
-                    "object_id": {
-                        "type": "string",
-                        "readOnly": true,
-                        "description": "Primary key of the content object"
-                    },
-                    "user": {
-                        "$ref": "#/components/schemas/EssentialUserRetrieve"
-                    },
-                    "created_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "readOnly": true,
-                        "description": "When the event was recorded"
-                    },
-                    "object_repr": {
-                        "type": "string",
-                        "readOnly": true
-                    }
-                },
-                "required": [
-                    "type",
-                    "user"
                 ]
             },
             "FileDetail": {
@@ -30149,6 +30960,100 @@
                 },
                 "required": [
                     "inaccessible_ids"
+                ]
+            },
+            "HistoryChanges": {
+                "type": "object",
+                "description": "Size of the note revision an event points at.",
+                "properties": {
+                    "added": {
+                        "type": "integer",
+                        "description": "Lines added"
+                    },
+                    "removed": {
+                        "type": "integer",
+                        "description": "Lines removed"
+                    }
+                },
+                "required": [
+                    "added",
+                    "removed"
+                ]
+            },
+            "HistoryEvent": {
+                "type": "object",
+                "description": "Serializer for HistoryEvent list/detail API responses.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "Unique identifier for the history event."
+                    },
+                    "type": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EventTypeEnum"
+                            }
+                        ],
+                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish)\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish"
+                    },
+                    "details": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Optional extra context. Note create/edit events store {\"revision\": \"<id>\"} (older ones a diff-match-patch patch); other events store free text or a JSON string"
+                    },
+                    "src_event": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "content_type": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "object_id": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Primary key of the content object"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/EssentialUserRetrieve"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the event was recorded"
+                    },
+                    "object_repr": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "object_label": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "revision": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "changes": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/HistoryChanges"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "type",
+                    "user"
                 ]
             },
             "LazyPaginatedEntryWithDepthSerializerResponse": {
@@ -30664,6 +31569,149 @@
                     "files"
                 ]
             },
+            "NoteRevision": {
+                "type": "object",
+                "description": "A version of a note, without its content.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "Unique identifier for the revision."
+                    },
+                    "content_hash": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "SHA-256 of the content."
+                    },
+                    "fleeting": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Whether the note was a draft when this revision was saved."
+                    },
+                    "parent": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Previous revision of the note; null for the first one.",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "authors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EssentialUserRetrieve"
+                        },
+                        "readOnly": true,
+                        "description": "Users whose saves make up the revision; empty for system edits"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the first save in this revision happened."
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the last save merged into this revision happened."
+                    },
+                    "lines_added": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Lines added relative to the parent revision."
+                    },
+                    "lines_removed": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Lines removed relative to the parent revision."
+                    }
+                }
+            },
+            "NoteRevisionDetail": {
+                "type": "object",
+                "description": "A version of a note, with its full content.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "Unique identifier for the revision."
+                    },
+                    "content": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Full note content at this revision."
+                    },
+                    "content_hash": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "SHA-256 of the content."
+                    },
+                    "fleeting": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Whether the note was a draft when this revision was saved."
+                    },
+                    "parent": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Previous revision of the note; null for the first one.",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "authors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EssentialUserRetrieve"
+                        },
+                        "readOnly": true,
+                        "description": "Users whose saves make up the revision; empty for system edits"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the first save in this revision happened."
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the last save merged into this revision happened."
+                    },
+                    "lines_added": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Lines added relative to the parent revision."
+                    },
+                    "lines_removed": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Lines removed relative to the parent revision."
+                    }
+                }
+            },
+            "NoteRevisionDiff": {
+                "type": "object",
+                "description": "Unified diff between two versions of a note.",
+                "properties": {
+                    "base": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "Revision the diff starts from; null if there is no earlier visible revision"
+                    },
+                    "diff": {
+                        "type": "string",
+                        "description": "Unified diff (git format) from base to revision; empty if they match"
+                    }
+                },
+                "required": [
+                    "base",
+                    "diff"
+                ]
+            },
             "NoteShare": {
                 "type": "object",
                 "description": "A user a fleeting note is shared with.",
@@ -31009,7 +32057,7 @@
                         "message_notification": "#/components/schemas/MessageNotification",
                         "access_granted_notification": "#/components/schemas/AccessGrantedNotification",
                         "new_user_notification": "#/components/schemas/NewUserNotification",
-                        "request_access_notification": "#/components/schemas/AccessRequestNotification",
+                        "access_request_notification": "#/components/schemas/AccessRequestNotification",
                         "team_membership_notification": "#/components/schemas/TeamMembershipNotification",
                         "note_shared_notification": "#/components/schemas/NoteSharedNotification",
                         "report_render_notification": "#/components/schemas/ReportRenderNotification",
@@ -31395,35 +32443,6 @@
                     "total_pages"
                 ]
             },
-            "PaginatedEventLogSerializerResponse": {
-                "type": "object",
-                "properties": {
-                    "page": {
-                        "type": "integer",
-                        "description": "Current page number"
-                    },
-                    "count": {
-                        "type": "integer",
-                        "description": "Total number of items"
-                    },
-                    "total_pages": {
-                        "type": "integer",
-                        "description": "Total number of pages"
-                    },
-                    "results": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/EventLog"
-                        }
-                    }
-                },
-                "required": [
-                    "count",
-                    "page",
-                    "results",
-                    "total_pages"
-                ]
-            },
             "PaginatedFileReferenceWithNoteSerializerResponse": {
                 "type": "object",
                 "properties": {
@@ -31453,6 +32472,35 @@
                     "total_pages"
                 ]
             },
+            "PaginatedHistoryEventSerializerResponse": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HistoryEvent"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "results",
+                    "total_pages"
+                ]
+            },
             "PaginatedNoteListResponseSerializerResponse": {
                 "type": "object",
                 "properties": {
@@ -31472,6 +32520,35 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/NoteListResponse"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "results",
+                    "total_pages"
+                ]
+            },
+            "PaginatedNoteRevisionSerializerResponse": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NoteRevision"
                         }
                     }
                 },
@@ -31668,7 +32745,7 @@
                     "results"
                 ]
             },
-            "PaginatedPaginatedEventLogSerializerResponseList": {
+            "PaginatedPaginatedHistoryEventSerializerResponseList": {
                 "type": "object",
                 "properties": {
                     "page": {
@@ -31689,7 +32766,39 @@
                     "results": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/PaginatedEventLogSerializerResponse"
+                            "$ref": "#/components/schemas/PaginatedHistoryEventSerializerResponse"
+                        }
+                    }
+                },
+                "required": [
+                    "page",
+                    "count",
+                    "total_pages",
+                    "results"
+                ]
+            },
+            "PaginatedPaginatedNoteRevisionSerializerResponseList": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "example": 1,
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "example": 100,
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "example": 10,
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PaginatedNoteRevisionSerializerResponse"
                         }
                     }
                 },
@@ -31919,6 +33028,35 @@
                     "count",
                     "total_pages",
                     "results"
+                ]
+            },
+            "PaginatedReportTemplateSummarySerializerResponse": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportTemplateSummary"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "results",
+                    "total_pages"
                 ]
             },
             "PaginatedTeamAccessSerializerResponse": {
@@ -32769,7 +33907,7 @@
                     "error_message": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Error details from the processing failure."
+                        "description": "Error details, for notifications of a failure."
                     },
                     "created_at": {
                         "type": "string",
@@ -33946,6 +35084,19 @@
                     "vim_mode": {
                         "type": "boolean",
                         "description": "Whether to enable Vim keybindings in the editor"
+                    },
+                    "date_joined": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "description": "When the account was created"
+                    },
+                    "last_active_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "When the user last signed in, renewed a session or used their API key"
                     }
                 },
                 "required": [
@@ -34197,7 +35348,9 @@
                     "delete",
                     "edit",
                     "fetch",
-                    "login"
+                    "login",
+                    "publish",
+                    "unpublish"
                 ]
             },
             "MappingFieldTypeEnum": {
@@ -34360,6 +35513,7 @@
                     "REPORT_TEMPLATE_ASSET_NOT_FOUND",
                     "REPORT_TEMPLATE_NOT_FOUND",
                     "REPORT_TEMPLATE_READ_ONLY",
+                    "REVISION_NOT_FOUND",
                     "SESSION_NOT_FOUND",
                     "SESSION_RENEWAL_FAILED",
                     "SHARE_LINK_NOT_FOUND",

@@ -4,7 +4,6 @@ from django.db import transaction
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,7 +39,6 @@ from ..utils.step_up import require_step_up, validate_step_up
 )
 class Enable2FAView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         if request.user.two_factor_enabled:
@@ -73,7 +71,6 @@ class Enable2FAView(APIView):
 )
 class Verify2FASetupView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         serializer = Verify2FASerializer(data=request.data)
@@ -116,7 +113,6 @@ class Verify2FASetupView(APIView):
 )
 class Disable2FAView(APIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         if not request.user.two_factor_enabled:

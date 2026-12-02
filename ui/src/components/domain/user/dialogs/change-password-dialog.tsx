@@ -1,3 +1,4 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,17 +16,9 @@ import {
     FieldGroup,
     FieldLabel,
 } from '@/components/ui/field';
-import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-    InputGroupInput,
-} from '@/components/ui/input-group';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -68,10 +61,6 @@ export default function ChangePasswordDialog({
     open,
     onOpenChange,
 }: ChangePasswordDialogProps) {
-    const [isOldPasswordVisible, setIsOldPasswordVisible] = useState(false);
-    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-    const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
-
     const changePassword = useMutation({
         mutationFn: async (data: { oldPassword: string; newPassword: string }) => {
             const { error, response } = await fetchClient.POST('/users/me/password/', {
@@ -126,53 +115,14 @@ export default function ChangePasswordDialog({
                                         Current Password{' '}
                                         <span className='text-destructive'>*</span>
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isOldPasswordVisible
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
-                                            placeholder='Enter current password'
-                                            aria-invalid={fieldState.invalid}
-                                            disabled={changePassword.isPending}
-                                            required
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsOldPasswordVisible(
-                                                        !isOldPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isOldPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isOldPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isOldPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        placeholder='Enter current password'
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={changePassword.isPending}
+                                        required
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}
@@ -189,51 +139,14 @@ export default function ChangePasswordDialog({
                                         New Password{' '}
                                         <span className='text-destructive'>*</span>
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isPasswordVisible ? 'text' : 'password'
-                                            }
-                                            placeholder='Enter new password'
-                                            aria-invalid={fieldState.invalid}
-                                            disabled={changePassword.isPending}
-                                            required
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsPasswordVisible(
-                                                        !isPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        placeholder='Enter new password'
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={changePassword.isPending}
+                                        required
+                                    />
                                     <FieldDescription>
                                         Must be at least 12 characters and contain at
                                         least one uppercase letter, one lowercase
@@ -255,53 +168,14 @@ export default function ChangePasswordDialog({
                                         Confirm New Password{' '}
                                         <span className='text-destructive'>*</span>
                                     </FieldLabel>
-                                    <InputGroup>
-                                        <InputGroupInput
-                                            {...field}
-                                            id={field.name}
-                                            type={
-                                                isConfirmPasswordVisible
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
-                                            placeholder='Re-enter new password'
-                                            aria-invalid={fieldState.invalid}
-                                            disabled={changePassword.isPending}
-                                            required
-                                        />
-                                        <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={() =>
-                                                    setIsConfirmPasswordVisible(
-                                                        !isConfirmPasswordVisible,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                title={
-                                                    isConfirmPasswordVisible
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                            >
-                                                {isConfirmPasswordVisible ? (
-                                                    <EyeSlashIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                ) : (
-                                                    <EyeIcon
-                                                        className='size-4'
-                                                        weight='bold'
-                                                    />
-                                                )}
-                                            </InputGroupButton>
-                                        </InputGroupAddon>
-                                    </InputGroup>
+                                    <PasswordInput
+                                        {...field}
+                                        id={field.name}
+                                        placeholder='Re-enter new password'
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={changePassword.isPending}
+                                        required
+                                    />
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}

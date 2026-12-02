@@ -9,8 +9,8 @@ from rest_framework.test import APIClient
 
 from access.models import Access
 from entries.models import Entry, calculate_acvec
-from logs.enums import EventType
-from logs.models import EventLog
+from history.enums import EventType
+from history.models import HistoryEvent
 from management.models import Setting
 from notifications.models import AccessRequestNotification
 from user.models import CradleUser, UserRoles
@@ -149,13 +149,13 @@ class RestrictedNoteSearchTest(NotesTestCase):
     def test_logged_against_user_not_note(self):
         self.enable()
         self.search("1.1.1.1")
-        log = EventLog.objects.get(user=self.user, type=EventType.FETCH)
+        log = HistoryEvent.objects.get(user=self.user, type=EventType.FETCH)
         self.assertEqual(log.content_type, ContentType.objects.get_for_model(CradleUser))
         self.assertEqual(log.object_id, str(self.user.id))
         self.assertEqual(
             json.loads(log.details), {"reason": "restricted_note_search", "notes": [str(self.closed_note.id)]}
         )
-        self.assertFalse(EventLog.objects.filter(object_id=str(self.closed_note.id)).exists())
+        self.assertFalse(HistoryEvent.objects.filter(object_id=str(self.closed_note.id)).exists())
 
     def detail(self, note_id):
         return self.client.get(reverse("note_detail", kwargs={"note_id": note_id}))

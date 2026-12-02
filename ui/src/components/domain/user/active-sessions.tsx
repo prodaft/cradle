@@ -17,11 +17,8 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import {
-    dataTableFeatures,
-    serverPaginationChange,
-    type DataTableColumnDef,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     sortToOrderBy,
@@ -35,7 +32,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -346,26 +342,19 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         [confirmRevoke],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => row.id ?? String(index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goTo, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goTo,
+        onPageSizeChange: changePageSize,
         enableRowSelection: true,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: sessions?.count,
     });

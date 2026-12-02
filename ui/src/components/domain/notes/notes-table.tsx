@@ -1,7 +1,8 @@
 import { ActionBarButton } from '@/components/base/action-bar-controls/action-bar-controls';
 import PreviewTip from '@/components/base/preview/preview-tip';
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { StatusIcon, type StatusType } from '@/components/base/status-icon/status-icon';
+import type { StatusType } from '@/components/base/status-icon/status-icon';
+import { StatusTag, Tag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
     ActionBarClose,
@@ -10,11 +11,11 @@ import {
     ActionBarSelection,
     ActionBarSeparator,
 } from '@/components/custom/action-bar';
-import { Badge } from '@/components/custom/badge';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
@@ -26,18 +27,12 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    type DataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-table';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
@@ -58,8 +53,7 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
-import { type CellContext, flexRender, useTable } from '@tanstack/react-table';
-import startCase from 'lodash/startCase';
+import { type CellContext, flexRender } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { NotePreviewContent } from './note-preview-content';
@@ -76,17 +70,15 @@ type NoteMetadata = { title?: string; description?: string };
 
 const RESTRICTED_VISIBLE_COLUMNS = new Set(['created_at', 'updated_at']);
 
-function RestrictedStatusBadge() {
+function RestrictedTitle() {
     return (
-        <Tooltip>
-            <TooltipTrigger
-                render={<Badge variant='outline' className='text-muted-foreground' />}
-            >
-                <LockIcon data-icon='inline-start' />
-                <span>Restricted</span>
-            </TooltipTrigger>
-            <TooltipContent>You don&apos;t have access to this note</TooltipContent>
-        </Tooltip>
+        <div className='flex items-center gap-2'>
+            <CensoredValue />
+            <Tag tone='neutral' detail="You don't have access to this note">
+                <LockIcon aria-hidden='true' className='size-3' />
+                Restricted
+            </Tag>
+        </div>
     );
 }
 
@@ -104,7 +96,7 @@ function RestrictedNoteActions({ noteId }: { noteId: string }) {
                             variant='ghost'
                             size='icon-sm'
                             className='text-muted-foreground hover:text-foreground'
-                            title='Actions'
+                            aria-label='Actions'
                         />
                     }
                 >
@@ -128,12 +120,13 @@ function RestrictedNoteActions({ noteId }: { noteId: string }) {
 
 function CensoredValue() {
     return (
-        <span
-            role='img'
-            aria-label='Hidden'
-            title="Hidden: you don't have access to this note"
-            className='inline-block h-3 w-20 rounded-sm bg-muted-foreground/25 align-middle'
-        />
+        <TooltipHint label="Hidden: you don't have access to this note">
+            <span
+                role='img'
+                aria-label='Hidden'
+                className='inline-block h-3 w-20 rounded-sm bg-muted-foreground/25 align-middle'
+            />
+        </TooltipHint>
     );
 }
 type OptimizedEntryResponse = components['schemas']['OptimizedEntryResponse'];
@@ -393,42 +386,14 @@ export default function NotesTable({
         () => [
             selectColumn<NoteRow>(),
             {
-                id: 'status',
-                header: 'Status',
-                cell: ({ row }) => {
-                    const item = row.original;
-                    const status = item.fleeting ? 'fleeting' : item.status;
-                    if (!status) return null;
-                    const label = item.fleeting ? 'Fleeting' : startCase(status);
-                    return (
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={
-                                    <Badge
-                                        variant='outline'
-                                        className='pl-1.5 capitalize'
-                                    />
-                                }
-                            >
-                                <StatusIcon status={status as StatusType} />
-                                <span>{label}</span>
-                            </TooltipTrigger>
-                            {item.status_message && (
-                                <TooltipContent>{item.status_message}</TooltipContent>
-                            )}
-                        </Tooltip>
-                    );
-                },
-                enableSorting: false,
-                enableHiding: false,
-            },
-            {
                 accessorKey: 'title',
                 id: 'title',
-                meta: { label: 'Title' },
-                header: 'Title',
+                meta: { label: 'Note' },
+                header: 'Note',
                 cell: ({ row }) => {
                     const item = row.original;
+                    const meta = item.metadata as NoteMetadata;
+                    const description = parseMarkdownInline(meta?.description);
                     return (
                         <PreviewTip
                             content={renderPreview(item)}
@@ -439,7 +404,7 @@ export default function NotesTable({
                             openDelay={800}
                         >
                             <div
-                                className='truncate w-64 cursor-pointer'
+                                className='flex w-md max-w-full cursor-pointer flex-col gap-0.5'
                                 onClick={() => {
                                     if (item.id) {
                                         router.navigate({
@@ -449,37 +414,28 @@ export default function NotesTable({
                                     }
                                 }}
                             >
-                                <span className='truncate'>
-                                    {truncateText(
-                                        parseMarkdownInline(
-                                            (item.metadata as NoteMetadata)?.title ||
-                                                '',
-                                        ),
-                                        64,
-                                    )}
-                                </span>
+                                <div className='flex min-w-0 items-center gap-2'>
+                                    <span className='truncate font-medium'>
+                                        {parseMarkdownInline(meta?.title) || '-'}
+                                    </span>
+                                    <StatusTag
+                                        status={
+                                            (item.fleeting
+                                                ? 'fleeting'
+                                                : item.status) as StatusType
+                                        }
+                                        detail={item.status_message}
+                                    />
+                                </div>
+                                {description && (
+                                    <span className='truncate text-xs text-muted-foreground'>
+                                        {description}
+                                    </span>
+                                )}
                             </div>
                         </PreviewTip>
                     );
                 },
-            },
-            {
-                accessorKey: 'description',
-                id: 'description',
-                meta: { label: 'Description' },
-                header: 'Description',
-                cell: ({ row }) => {
-                    const item = row.original;
-                    const meta = item.metadata as NoteMetadata;
-                    return (
-                        <div className='truncate max-w-xs'>
-                            {meta?.description
-                                ? parseMarkdownInline(meta.description ?? '')
-                                : '-'}
-                        </div>
-                    );
-                },
-                enableSorting: false,
             },
             {
                 accessorKey: 'created_by',
@@ -564,7 +520,7 @@ export default function NotesTable({
                                                 variant='ghost'
                                                 size='icon-sm'
                                                 className='text-muted-foreground hover:text-foreground'
-                                                title='Actions'
+                                                aria-label='Actions'
                                             />
                                         }
                                     >
@@ -672,7 +628,7 @@ export default function NotesTable({
                             ? flexRender(column.cell, noteContext)
                             : context.renderValue();
                     }
-                    if (columnId === 'status') return <RestrictedStatusBadge />;
+                    if (columnId === 'title') return <RestrictedTitle />;
                     if (columnId === 'actions') {
                         return (
                             <RestrictedNoteActions noteId={context.row.original.id} />
@@ -685,16 +641,11 @@ export default function NotesTable({
         [columns],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns: tableColumns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
             columnPinning: {
                 start: [],
                 end: ['actions'],
@@ -702,13 +653,11 @@ export default function NotesTable({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: (row) => row.original.accessible,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: notesData?.count,
     });
@@ -778,15 +727,8 @@ export default function NotesTable({
                         <div className='flex min-w-0 flex-1 items-center gap-2'>
                             {onCreateNote && hideActionBar && (
                                 <ActionBarButton
-                                    tooltip={
-                                        <>
-                                            Create new note{' '}
-                                            <KbdGroup>
-                                                <Kbd>Ctrl</Kbd>
-                                                <Kbd>N</Kbd>
-                                            </KbdGroup>
-                                        </>
-                                    }
+                                    tooltip='Create new note'
+                                    shortcut='Ctrl+N'
                                     variant='circle'
                                     icon={<PlusCircleIcon width={18} height={18} />}
                                     iconActive={true}

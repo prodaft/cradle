@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useFileDownload } from '@/components/domain/files/use-file-download';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +23,6 @@ import {
     InputGroupInput,
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query/query-keys';
 import { cn } from '@/lib/utils';
 import type { FileReferenceWithNote } from '@/types/models';
@@ -228,16 +228,17 @@ export default function FilesOutline({
                         <InputGroupAddon>
                             <MagnifyingGlassIcon aria-hidden='true' />
                         </InputGroupAddon>
-                        <InputGroupInput
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Escape') setQuery('');
-                            }}
-                            placeholder='Filter files…'
-                            title='Matches name, type, hashes and entities'
-                            aria-label='Filter files'
-                        />
+                        <TooltipHint label='Matches name, type, hashes and entities'>
+                            <InputGroupInput
+                                value={query}
+                                onChange={(event) => setQuery(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Escape') setQuery('');
+                                }}
+                                placeholder='Filter files…'
+                                aria-label='Filter files'
+                            />
+                        </TooltipHint>
                         {query && (
                             <InputGroupAddon align='inline-end'>
                                 <InputGroupButton
@@ -399,7 +400,7 @@ function FileRow({
                 {file.name}
             </span>
             {references.length > 1 && (
-                <span className='shrink-0 bg-muted px-1 font-mono text-[10px] text-muted-foreground'>
+                <span className='shrink-0 bg-muted px-1 font-mono text-[0.625rem] text-muted-foreground'>
                     ×{references.length}
                 </span>
             )}
@@ -421,7 +422,7 @@ function FileRow({
                     />
                 )}
                 {file.size != null && (
-                    <span className='font-mono text-[11px] text-muted-foreground'>
+                    <span className='font-mono text-[0.6875rem] text-muted-foreground'>
                         {formatFileSize(file.size)}
                     </span>
                 )}
@@ -434,37 +435,27 @@ function FileRow({
                 )}
             >
                 {canEdit && (
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    aria-label='Insert into editor'
-                                    onClick={onInsert}
-                                />
-                            }
+                    <TooltipHint label='Insert into editor'>
+                        <Button
+                            variant='ghost'
+                            size='icon-xs'
+                            aria-label='Insert into editor'
+                            onClick={onInsert}
                         >
                             <TextboxIcon weight='bold' />
-                        </TooltipTrigger>
-                        <TooltipContent>Insert into editor</TooltipContent>
-                    </Tooltip>
+                        </Button>
+                    </TooltipHint>
                 )}
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <Button
-                                variant='ghost'
-                                size='icon-xs'
-                                aria-label='Download'
-                                onClick={onDownload}
-                            />
-                        }
+                <TooltipHint label='Download'>
+                    <Button
+                        variant='ghost'
+                        size='icon-xs'
+                        aria-label='Download'
+                        onClick={onDownload}
                     >
                         <DownloadSimpleIcon weight='bold' />
-                    </TooltipTrigger>
-                    <TooltipContent>Download</TooltipContent>
-                </Tooltip>
+                    </Button>
+                </TooltipHint>
                 <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                     <DropdownMenuTrigger
                         render={
@@ -552,7 +543,7 @@ function UploadRow({ upload, onRetry, onDismiss }: UploadRowProps) {
                 {file.name}
             </span>
             {!failed && (
-                <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>
+                <span className='shrink-0 font-mono text-[0.6875rem] text-muted-foreground'>
                     {status === 'uploading'
                         ? `${Math.round(progress)}%`
                         : 'finalizing…'}
@@ -560,36 +551,26 @@ function UploadRow({ upload, onRetry, onDismiss }: UploadRowProps) {
             )}
             {failed && (
                 <>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    aria-label={`Retry uploading ${file.name}`}
-                                    onClick={onRetry}
-                                />
-                            }
+                    <TooltipHint label='Retry'>
+                        <Button
+                            variant='ghost'
+                            size='icon-xs'
+                            aria-label={`Retry uploading ${file.name}`}
+                            onClick={onRetry}
                         >
                             <ArrowClockwiseIcon weight='bold' />
-                        </TooltipTrigger>
-                        <TooltipContent>Retry</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    aria-label={`Dismiss ${file.name}`}
-                                    onClick={onDismiss}
-                                />
-                            }
+                        </Button>
+                    </TooltipHint>
+                    <TooltipHint label='Dismiss'>
+                        <Button
+                            variant='ghost'
+                            size='icon-xs'
+                            aria-label={`Dismiss ${file.name}`}
+                            onClick={onDismiss}
                         >
                             <XIcon weight='bold' />
-                        </TooltipTrigger>
-                        <TooltipContent>Dismiss</TooltipContent>
-                    </Tooltip>
+                        </Button>
+                    </TooltipHint>
                 </>
             )}
             {status === 'uploading' && (

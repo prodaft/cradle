@@ -1,9 +1,8 @@
 import PageHeader from '@/components/base/page-header';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { queryKeys } from '@/hooks/query/query-keys';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { fetchClient } from '@services/openapi/client';
@@ -106,15 +105,11 @@ export default function NotesList({
                     title='All Notes'
                     description='Search & Manage Your Notes'
                     actions={
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={
-                                    <Button
-                                        onClick={() => createNote.mutate()}
-                                        variant='default'
-                                        disabled={isCreating}
-                                    />
-                                }
+                        <TooltipHint label='Create new note' shortcut='Ctrl+N'>
+                            <Button
+                                onClick={() => createNote.mutate()}
+                                variant='default'
+                                disabled={isCreating}
                             >
                                 {isCreating ? (
                                     <>
@@ -127,16 +122,8 @@ export default function NotesList({
                                         New Note
                                     </>
                                 )}
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Create new note{' '}
-                                <KbdGroup>
-                                    <Kbd>Ctrl</Kbd>
-                                    <span>+</span>
-                                    <Kbd>N</Kbd>
-                                </KbdGroup>
-                            </TooltipContent>
-                        </Tooltip>
+                            </Button>
+                        </TooltipHint>
                     }
                 />
             )}

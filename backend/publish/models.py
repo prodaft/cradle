@@ -5,7 +5,7 @@ import uuid
 from django.db import models
 
 from file_transfer.storage import ReportStorage
-from logs.models import EventLog, LoggableModelMixin
+from history.models import HistoryEvent, LoggableModelMixin
 from notes.models import Note
 from user.models import CradleUser
 
@@ -158,8 +158,8 @@ class PublishedReport(models.Model, LoggableModelMixin):
         self.error_message = message
         return self.save_fields("status", "error_message")
 
-    def propagate_from(self, log: EventLog) -> None:
-        """Propagate log context; no-op for PublishedReport (reports do not create event logs)."""
+    def propagate_from(self, log: HistoryEvent) -> None:
+        """No-op: reports do not record propagated history events."""
         pass
 
 

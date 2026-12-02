@@ -1,9 +1,8 @@
+import { TooltipHint } from '@/components/custom/tooltip';
 import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { invalidate, queryKeys } from '@/hooks/query';
 import {
     sortFromUrl,
@@ -254,27 +253,18 @@ export default function EnrichmentList({
                         </p>
                     </div>
                     <div className='flex gap-2'>
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={
-                                    <Button
-                                        onClick={() => setIsCreateOpen(true)}
-                                        variant='default'
-                                    />
-                                }
+                        <TooltipHint
+                            label='Create a new enrichment request'
+                            shortcut='Ctrl+E'
+                        >
+                            <Button
+                                onClick={() => setIsCreateOpen(true)}
+                                variant='default'
                             >
                                 <Sparkles />
                                 New Request
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                Create a new enrichment request{' '}
-                                <KbdGroup>
-                                    <Kbd>Ctrl</Kbd>
-                                    <span>+</span>
-                                    <Kbd>E</Kbd>
-                                </KbdGroup>
-                            </TooltipContent>
-                        </Tooltip>
+                            </Button>
+                        </TooltipHint>
                     </div>
                 </div>
             )}

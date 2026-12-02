@@ -24,7 +24,7 @@ export function DataTableRowActions({ children }: { children: ReactNode }) {
                             variant='ghost'
                             size='icon-sm'
                             className='text-muted-foreground hover:text-foreground'
-                            title='Actions'
+                            aria-label='Actions'
                         />
                     }
                 >

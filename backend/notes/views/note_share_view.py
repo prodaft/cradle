@@ -6,7 +6,6 @@ from uuid import UUID
 from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -64,7 +63,6 @@ class NoteShareList(APIView):
     """List the shares of a fleeting note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, note_id: UUID) -> Response:
         note = get_shareable_note(cast(CradleUser, request.user), note_id)
@@ -100,7 +98,6 @@ class NoteShareLinkList(APIView):
     """List or create the share links of a fleeting note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = NoteShareLinkSerializer
 
     def get(self, request: Request, note_id: UUID) -> Response:
@@ -136,7 +133,6 @@ class NoteShareLinkDetail(APIView):
     """Revoke a share link of a fleeting note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def delete(self, request: Request, note_id: UUID, link_id: UUID) -> Response:
         note = get_shareable_note(cast(CradleUser, request.user), note_id)
@@ -166,7 +162,6 @@ class NoteShareJoin(APIView):
     """Redeem a share link of a fleeting note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = NoteShareJoinSerializer
 
     def post(self, request: Request, note_id: UUID) -> Response:
@@ -221,7 +216,6 @@ class NoteShareDetail(APIView):
     """Change or remove an existing share of a fleeting note."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = NoteShareUpdateSerializer
 
     def put(self, request: Request, note_id: UUID, user_id: UUID) -> Response:

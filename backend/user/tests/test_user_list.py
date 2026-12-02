@@ -165,6 +165,7 @@ class GetAllUsersTest(UserTestCase):
         self.assertEqual(response.status_code, 200)
         expected = UserRetrieveSerializer([self.admin, self.user], many=True).data
         self.assertCountEqual(expected, response.json()["results"])
+        self.assertTrue(all(user["date_joined"] for user in response.json()["results"]))
 
     def test_get_all_users_not_authenticated(self):
         response = self.client.get(reverse("user_list"))

@@ -11,6 +11,7 @@ import {
     WarningCircleIcon,
     type IconWeight,
 } from '@phosphor-icons/react';
+import type { components } from '@services/openapi/schema';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 
 type NotificationIcon = ComponentType<{
@@ -19,11 +20,14 @@ type NotificationIcon = ComponentType<{
     className?: string;
 }>;
 
-const NOTIFICATIONS: Record<
-    string,
-    { title: string; icon: NotificationIcon; destructive?: boolean }
-> = {
-    request_access_notification: { title: 'Access request', icon: ShieldCheckIcon },
+type NotificationDisplay = {
+    title: string;
+    icon: NotificationIcon;
+    destructive?: boolean;
+};
+
+const NOTIFICATIONS: Record<string, NotificationDisplay> = {
+    access_request_notification: { title: 'Access request', icon: ShieldCheckIcon },
     access_granted_notification: { title: 'Access granted', icon: CheckCircleIcon },
     new_user_notification: { title: 'New user', icon: UserPlusIcon },
     team_membership_notification: { title: 'Team membership', icon: UsersThreeIcon },
@@ -50,7 +54,7 @@ const NOTIFICATIONS: Record<
         destructive: true,
     },
     message_notification: { title: 'Message', icon: BellSimpleIcon },
-};
+} satisfies Record<components['schemas']['Notification']['type'], NotificationDisplay>;
 
 /** Title shown on a notification card, toast, and system notification. */
 export function notificationTitle(type: string | undefined): string {

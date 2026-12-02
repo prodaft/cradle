@@ -1,4 +1,6 @@
+import { PasswordInput } from '@/components/custom/password-input';
 import { SelectContent } from '@/components/custom/select';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -11,7 +13,6 @@ import {
 } from '@/components/ui/field';
 import {
     InputGroup,
-    InputGroupAddon,
     InputGroupButton,
     InputGroupInput,
 } from '@/components/ui/input-group';
@@ -21,12 +22,7 @@ import { Switch } from '@/components/ui/switch';
 import { USER_ROLE_OPTIONS } from '@/utils/auth';
 import { generatePassword } from '@/utils/password';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-    DiceSixIcon,
-    EyeIcon,
-    EyeSlashIcon,
-    UserPlusIcon,
-} from '@phosphor-icons/react';
+import { DiceSixIcon, UserPlusIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { type components, userRoleEnumValues } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -165,57 +161,32 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                             Password
                             <span className='text-destructive ml-1'>*</span>
                         </FieldLabel>
-                        <InputGroup>
-                            <InputGroupInput
-                                id='password'
-                                type={isPasswordVisible ? 'text' : 'password'}
-                                placeholder='Password'
-                                {...register('password')}
-                                aria-invalid={Boolean(errors.password)}
-                                required
-                            />
-                            <InputGroupAddon align='inline-end'>
-                                <InputGroupButton
-                                    type='button'
-                                    onClick={() => {
-                                        setValue('password', generatePassword(), {
-                                            shouldValidate: true,
-                                            shouldDirty: true,
-                                        });
-                                        setIsPasswordVisible(true);
-                                    }}
-                                    aria-label='Generate password'
-                                    title='Generate password'
-                                >
-                                    <DiceSixIcon className='size-4' weight='bold' />
-                                </InputGroupButton>
-                                <InputGroupButton
-                                    type='button'
-                                    onClick={() =>
-                                        setIsPasswordVisible(!isPasswordVisible)
-                                    }
-                                    aria-label={
-                                        isPasswordVisible
-                                            ? 'Hide password'
-                                            : 'Show password'
-                                    }
-                                    title={
-                                        isPasswordVisible
-                                            ? 'Hide password'
-                                            : 'Show password'
-                                    }
-                                >
-                                    {isPasswordVisible ? (
-                                        <EyeSlashIcon
-                                            className='size-4'
-                                            weight='bold'
-                                        />
-                                    ) : (
-                                        <EyeIcon className='size-4' weight='bold' />
-                                    )}
-                                </InputGroupButton>
-                            </InputGroupAddon>
-                        </InputGroup>
+                        <PasswordInput
+                            id='password'
+                            placeholder='Password'
+                            {...register('password')}
+                            aria-invalid={Boolean(errors.password)}
+                            required
+                            visible={isPasswordVisible}
+                            onVisibleChange={setIsPasswordVisible}
+                            actions={
+                                <TooltipHint label='Generate password'>
+                                    <InputGroupButton
+                                        type='button'
+                                        onClick={() => {
+                                            setValue('password', generatePassword(), {
+                                                shouldValidate: true,
+                                                shouldDirty: true,
+                                            });
+                                            setIsPasswordVisible(true);
+                                        }}
+                                        aria-label='Generate password'
+                                    >
+                                        <DiceSixIcon className='size-4' weight='bold' />
+                                    </InputGroupButton>
+                                </TooltipHint>
+                            }
+                        />
                         <FieldDescription>
                             Minimum 8 characters recommended
                         </FieldDescription>

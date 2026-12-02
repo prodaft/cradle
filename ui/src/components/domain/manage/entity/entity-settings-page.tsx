@@ -1,5 +1,5 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
-import ActivityList from '@/components/domain/activity/activity-list';
+import HistoryTable from '@/components/domain/history/history-table';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
@@ -45,10 +45,10 @@ const ENTITY_SETTINGS_ITEMS = [
         managerOnly: false,
     },
     {
-        id: 'activity',
-        label: 'Activity',
+        id: 'history',
+        label: 'History',
         icon: ClockCounterClockwiseIcon,
-        description: 'View entity activity and audit logs',
+        description: 'View entity history',
         managerOnly: true,
     },
 ];
@@ -132,8 +132,8 @@ export default function EntitySettingsPage() {
                 description: currentDescription,
             }}
         >
-            {tab === 'activity' ? (
-                <ActivityList contentType='entry' objectId={entityId} />
+            {tab === 'history' ? (
+                <HistoryTable contentType='entry' objectId={entityId} />
             ) : tab === 'teams' ? (
                 <EntityTeamsForm entityId={Number(entityId)} />
             ) : tab === 'users' ? (

@@ -1,15 +1,29 @@
 import PageHeader from '@/components/base/page-header';
+import { SearchInput } from '@/components/base/search-input/search-input';
+import {
+    ActionBar,
+    ActionBarClose,
+    ActionBarGroup,
+    ActionBarItem,
+    ActionBarSelection,
+    ActionBarSeparator,
+} from '@/components/custom/action-bar';
 import { Badge } from '@/components/custom/badge';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { invalidate, queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { queryKeys } from '@/hooks/query';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
+import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import {
     CopyIcon,
     EyeIcon,
@@ -18,11 +32,11 @@ import {
     TrashIcon,
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
-import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import CreateReportTemplateDialog from './create-report-template-dialog';
 import {
     REPORT_TEMPLATE_SOURCE_HINTS,
@@ -38,19 +52,42 @@ export default function ReportTemplatesList() {
         icon: 'manage-report-templates',
     });
     const router = useRouter();
+    const queryClient = useQueryClient();
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    const search = useSearch({ strict: false }) as any;
+    const page = Number(search?.templates_page ?? 1) || 1;
+    const pageSize = Number(search?.templates_pagesize ?? 20) || 20;
+    const applied = ((search?.templates_search ?? '') as string).trim();
+    const { goToPage, changePageSize } = useSearchParamPaging('templates');
+
     const [createOpen, setCreateOpen] = useState(false);
     const [copyFrom, setCopyFrom] = useState<ReportTemplateSummary | null>(null);
-    const [pendingDelete, setPendingDelete] = useState<ReportTemplateSummary | null>(
-        null,
-    );
+    const [pendingDelete, setPendingDelete] = useState<ReportTemplateSummary[]>([]);
+    const { rowSelection, setRowSelection, clearSelection } = usePageRowSelection([
+        page,
+        pageSize,
+        applied,
+    ]);
 
-    const { data: templates, isPending } = $api.useQuery(
+    const { data: templatesPage, isPending } = $api.useQuery(
         'get',
         '/reports/templates/',
-        undefined,
+        {
+            params: {
+                query: {
+                    page,
+                    page_size: pageSize,
+                    ...(applied ? { search: applied } : {}),
+                },
+            },
+        },
         { refetchOnWindowFocus: false },
     );
-    const rows = useMemo(() => templates ?? [], [templates]);
+    const rows = useMemo(() => templatesPage?.results ?? [], [templatesPage]);
+    const selected = useMemo(
+        () => rows.filter((row) => rowSelection[row.id]),
+        [rows, rowSelection],
+    );
 
     const openTemplate = useCallback(
         (id: string) => router.navigate({ to: reportTemplatePath(id) as any }),
@@ -59,20 +96,38 @@ export default function ReportTemplatesList() {
 
     const { mutate: makeDefault } = useMakeDefaultReportTemplate();
 
-    const deleteTemplate = useMutation({
-        mutationFn: async (id: string) => {
-            const { error, response } = await fetchClient.DELETE(
-                '/reports/templates/{template_id}/',
-                { params: { path: { template_id: id } } },
+    const deleteTemplates = useMutation({
+        mutationFn: async (ids: string[]) => {
+            await Promise.all(
+                ids.map(async (id) => {
+                    const { error, response } = await fetchClient.DELETE(
+                        '/reports/templates/{template_id}/',
+                        { params: { path: { template_id: id } } },
+                    );
+                    if (error) throw { response, error };
+                }),
             );
-            if (error) throw { response, error };
         },
-        meta: {
-            invalidateQueries: invalidate(
+        onSuccess: (_, ids) => {
+            if (page > 1 && ids.length >= rows.length) goToPage(page - 1);
+            toast.success(
+                ids.length === 1
+                    ? 'Report template deleted'
+                    : `${ids.length} report templates deleted`,
+            );
+        },
+        onSettled: (_, __, ids) => {
+            setRowSelection((prev) => {
+                const next = { ...prev };
+                for (const id of ids) delete next[id];
+                return next;
+            });
+            for (const queryKey of [
                 queryKeys.reportTemplates.list(),
                 queryKeys.reportTemplates.details(),
-            ),
-            successMessage: 'Report template deleted',
+            ]) {
+                queryClient.invalidateQueries({ queryKey });
+            }
         },
     });
 
@@ -83,6 +138,7 @@ export default function ReportTemplatesList() {
 
     const columns = useMemo<DataTableColumnDef<ReportTemplateSummary>[]>(
         () => [
+            selectColumn<ReportTemplateSummary>(),
             {
                 accessorKey: 'name',
                 id: 'name',
@@ -115,22 +171,15 @@ export default function ReportTemplatesList() {
                 size: 40,
                 header: 'Source',
                 cell: ({ row }) => (
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Badge
-                                    variant={
-                                        row.original.editable ? 'secondary' : 'outline'
-                                    }
-                                />
-                            }
+                    <TooltipHint
+                        label={REPORT_TEMPLATE_SOURCE_HINTS[row.original.source]}
+                    >
+                        <Badge
+                            variant={row.original.editable ? 'secondary' : 'outline'}
                         >
                             {REPORT_TEMPLATE_SOURCE_LABELS[row.original.source]}
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            {REPORT_TEMPLATE_SOURCE_HINTS[row.original.source]}
-                        </TooltipContent>
-                    </Tooltip>
+                        </Badge>
+                    </TooltipHint>
                 ),
                 enableSorting: false,
             },
@@ -168,7 +217,7 @@ export default function ReportTemplatesList() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                         variant='destructive'
-                                        onClick={() => setPendingDelete(item)}
+                                        onClick={() => setPendingDelete([item])}
                                     >
                                         <TrashIcon weight='bold' />
                                         Delete
@@ -185,17 +234,25 @@ export default function ReportTemplatesList() {
         [openTemplate, duplicate, makeDefault],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         getRowId: (row) => row.id,
-        enableSorting: false,
-        manualPagination: true,
-        pageCount: 1,
-        rowCount: rows.length,
-        state: { pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } },
+        state: { rowSelection },
+        onRowSelectionChange: setRowSelection,
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
+        enableRowSelection: (row) => row.original.editable,
+        pageCount: Math.max(1, templatesPage?.total_pages ?? 1),
+        rowCount: templatesPage?.count,
     });
+
+    const searchState = useMemo<SearchState>(
+        () => ({ q: applied || undefined, values: {}, dates: {} }),
+        [applied],
+    );
 
     return (
         <div className='w-full h-full'>
@@ -219,39 +276,91 @@ export default function ReportTemplatesList() {
                     <DataTable
                         table={table}
                         isLoading={isPending}
-                        showPagination={false}
                         onRowClick={(item) => openTemplate(item.id)}
                         getRowHref={(item) => reportTemplatePath(item.id)}
-                        emptyMessage='No report templates.'
-                    />
+                        emptyMessage={
+                            applied
+                                ? 'No report templates match your search'
+                                : 'No report templates.'
+                        }
+                    >
+                        <SearchInput
+                            schema={FREE_TEXT_SCHEMA}
+                            value={searchState}
+                            onApply={(state) =>
+                                router.navigate({
+                                    to: pathname as any,
+                                    search: ((prev: any) => ({
+                                        ...prev,
+                                        templates_page: 1,
+                                        templates_search: state.q || undefined,
+                                    })) as any,
+                                    replace: true,
+                                })
+                            }
+                            placeholder='Search templates...'
+                        />
+                    </DataTable>
                 </div>
             </div>
             <CreateReportTemplateDialog
                 open={createOpen}
                 onOpenChange={setCreateOpen}
-                templates={rows}
                 copyFrom={copyFrom}
                 onCreated={(template) => openTemplate(template.id)}
             />
-            <ConfirmDialog
-                open={pendingDelete !== null}
+            <ActionBar
+                open={selected.length > 0}
                 onOpenChange={(open) => {
-                    if (!open) setPendingDelete(null);
+                    if (!open) clearSelection();
                 }}
-                title='Delete report template?'
+            >
+                <ActionBarSelection>
+                    {selected.length} template{selected.length !== 1 ? 's' : ''}{' '}
+                    selected
+                </ActionBarSelection>
+                <ActionBarSeparator />
+                <ActionBarGroup>
+                    <ActionBarItem
+                        onClick={() => setPendingDelete(selected)}
+                        disabled={deleteTemplates.isPending}
+                        className='text-destructive'
+                    >
+                        <TrashIcon weight='bold' />
+                        Delete
+                    </ActionBarItem>
+                </ActionBarGroup>
+                <ActionBarSeparator />
+                <ActionBarClose className='px-2 text-sm' onClick={clearSelection}>
+                    Clear
+                </ActionBarClose>
+            </ActionBar>
+            <ConfirmDialog
+                open={pendingDelete.length > 0}
+                onOpenChange={(open) => {
+                    if (!open) setPendingDelete([]);
+                }}
+                title={
+                    pendingDelete.length > 1
+                        ? `Delete ${pendingDelete.length} report templates?`
+                        : 'Delete report template?'
+                }
                 description={
                     <>
-                        "{pendingDelete?.name}" will be deleted with its images and
-                        fonts. Existing reports keep their files; regenerating one uses
-                        the default template
-                        {pendingDelete?.is_default
+                        {pendingDelete.length > 1
+                            ? `${pendingDelete.length} templates will be deleted with their images and fonts`
+                            : `"${pendingDelete[0]?.name}" will be deleted with its images and fonts`}
+                        . Existing reports keep their files; regenerating one uses the
+                        default template
+                        {pendingDelete.some((t) => t.is_default)
                             ? ', which goes back to the built-in one'
                             : ''}
                         .
                     </>
                 }
                 onConfirm={() => {
-                    if (pendingDelete) deleteTemplate.mutate(pendingDelete.id);
+                    if (pendingDelete.length > 0)
+                        deleteTemplates.mutate(pendingDelete.map((t) => t.id));
                 }}
             />
         </div>

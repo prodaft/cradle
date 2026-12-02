@@ -1,4 +1,4 @@
-import { StatusIconTooltip } from '@/components/base/status-icon/status-icon-tooltip';
+import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
     ActionBarClose,
@@ -12,13 +12,10 @@ import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import {
-    dataTableFeatures,
-    serverPaginationChange,
-    type DataTableColumnDef,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
@@ -26,7 +23,6 @@ import { TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
@@ -77,16 +73,12 @@ export default function DigestsTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='truncate max-w-xs' title={item.title}>
-                            <div className='flex items-center gap-2 min-w-0'>
-                                <span className='inline-flex items-center flex-shrink-0'>
-                                    <StatusIconTooltip
-                                        status={item.status}
-                                        detail={(item as any).errorMessage}
-                                    />
-                                </span>
-                                <span className='truncate'>{item.title}</span>
-                            </div>
+                        <div
+                            className='flex max-w-xs min-w-0 items-center gap-2'
+                            title={item.title}
+                        >
+                            <span className='truncate'>{item.title}</span>
+                            <StatusTag status={item.status} />
                         </div>
                     );
                 },
@@ -135,20 +127,19 @@ export default function DigestsTable({
                     const warnings = (item.warnings as any[]) ?? [];
                     return (
                         <div className='w-8'>
-                            <Tooltip>
-                                <TooltipTrigger render={<Badge variant='secondary' />}>
+                            <TooltipHint
+                                label={
+                                    warnings.slice(0, 10).join('\n') +
+                                    (warnings.length > 10 ? '...' : '')
+                                }
+                                side='bottom'
+                                contentClassName='whitespace-pre-line'
+                                disabled={warnings.length === 0}
+                            >
+                                <Badge variant='secondary'>
                                     {warnings.length || 0}
-                                </TooltipTrigger>
-                                {warnings.length > 0 && (
-                                    <TooltipContent
-                                        side='bottom'
-                                        className='whitespace-pre-line'
-                                    >
-                                        {warnings.slice(0, 10).join('\n') +
-                                            (warnings.length > 10 ? '...' : '')}
-                                    </TooltipContent>
-                                )}
-                            </Tooltip>
+                                </Badge>
+                            </TooltipHint>
                         </div>
                     );
                 },
@@ -164,24 +155,19 @@ export default function DigestsTable({
                     const errors = (item.errors as any[]) ?? [];
                     return (
                         <div className='w-8'>
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <span className='inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium text-destructive-foreground shadow-sm bg-destructive' />
-                                    }
-                                >
+                            <TooltipHint
+                                label={
+                                    errors.slice(0, 10).join('\n') +
+                                    (errors.length > 10 ? '\n...' : '')
+                                }
+                                side='bottom'
+                                contentClassName='whitespace-pre-line'
+                                disabled={errors.length === 0}
+                            >
+                                <Badge variant='destructive'>
                                     {errors.length || 0}
-                                </TooltipTrigger>
-                                {errors.length > 0 && (
-                                    <TooltipContent
-                                        side='bottom'
-                                        className='whitespace-pre-line'
-                                    >
-                                        {errors.slice(0, 10).join('\n') +
-                                            (errors.length > 10 ? '\n...' : '')}
-                                    </TooltipContent>
-                                )}
-                            </Tooltip>
+                                </Badge>
+                            </TooltipHint>
                         </div>
                     );
                 },
@@ -204,26 +190,19 @@ export default function DigestsTable({
         ],
         [],
     );
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
         state: {
             rowSelection,
-            pagination: {
-                pageIndex: page - 1,
-                pageSize,
-            },
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: onPageChange, onPageSizeChange: onPageSizeChange },
-        ),
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
-        manualPagination: true,
-        enableSorting: false,
         pageCount: totalPages,
         rowCount: totalCount,
     });

@@ -13,6 +13,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,16 +24,12 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    serverPaginationChange,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import {
     ClockCounterClockwiseIcon,
@@ -44,7 +41,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -201,12 +197,10 @@ export default function TeamsList() {
                             {isAdmin && (
                                 <>
                                     <DropdownMenuItem
-                                        onClick={() =>
-                                            openSettings(item.id, 'activity')
-                                        }
+                                        onClick={() => openSettings(item.id, 'history')}
                                     >
                                         <ClockCounterClockwiseIcon weight='bold' />
-                                        Activity
+                                        History
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
@@ -228,20 +222,17 @@ export default function TeamsList() {
         [isAdmin, openSettings, confirmDelete],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
         data: rows,
         columns,
-        state: { rowSelection, pagination: { pageIndex: page - 1, pageSize } },
+        state: { rowSelection },
         getRowId: (row) => row.id,
         onRowSelectionChange: setRowSelection,
-        onPaginationChange: serverPaginationChange(
-            { page, pageSize },
-            { onPageChange: goToPage, onPageSizeChange: changePageSize },
-        ),
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
         enableRowSelection: isAdmin,
-        enableSorting: false,
-        manualPagination: true,
         pageCount: Math.max(1, teamsPage?.total_pages ?? 1),
         rowCount: teamsPage?.count,
     });
@@ -271,17 +262,12 @@ export default function TeamsList() {
                     description='Groups of users that share access to entities'
                     actions={
                         isAdmin ? (
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <Button onClick={() => setIsAddOpen(true)} />
-                                    }
-                                >
+                            <TooltipHint label='Create a new team'>
+                                <Button onClick={() => setIsAddOpen(true)}>
                                     <Plus />
                                     Add Team
-                                </TooltipTrigger>
-                                <TooltipContent>Create a new team</TooltipContent>
-                            </Tooltip>
+                                </Button>
+                            </TooltipHint>
                         ) : undefined
                     }
                 />

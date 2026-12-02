@@ -103,7 +103,7 @@ class AccessUpdateNotificationTest(AccessNotificationTestCase):
         self.set_access(AccessType.NONE)
 
         self.assertEqual(AccessGrantedNotification.objects.filter(user=self.user).count(), 1)
-        removed = MessageNotification.objects.filter(user=self.user, accessgrantednotification__isnull=True)
+        removed = MessageNotification.objects.filter(user=self.user, type=MessageNotification.notification_type)
         self.assertEqual([n.message for n in removed], ['Your access to "first" was removed.'])
         send.assert_not_called()
 

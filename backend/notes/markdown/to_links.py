@@ -9,6 +9,8 @@ import mistune
 from mistune.core import BaseRenderer, BlockState
 from mistune.plugins.table import table
 
+from core.exceptions import InvalidRequestException
+
 from .utils import ErrorBypassYAMLHandler, entry_link_plugin, footnote_plugin, parse_entry_date
 
 
@@ -471,19 +473,21 @@ def build_reference_tree(
                 if isinstance(item, str):
                     entries.add(Link(key=subtype, value=item))
                 else:
-                    raise ValueError("Each list item must be an entry name.")
+                    raise InvalidRequestException(detail="Each list item must be an entry name.")
         elif isinstance(value, dict):
             for k, v in value.items():
                 if isinstance(v, str):
                     date = parse_entry_date(v)
                     entries.add(Link(key=subtype, value=k, date=date))
                 else:
-                    raise ValueError("Each date must be given as text.")
+                    raise InvalidRequestException(detail="Each date must be given as text.")
 
         elif isinstance(value, str):
             entries.add(Link(key=subtype, value=value))
         else:
-            raise ValueError("Use a single entry name, a list of names, or names paired with dates.")
+            raise InvalidRequestException(
+                detail="Use a single entry name, a list of names, or names paired with dates."
+            )
 
     renderer = LinksRenderer(base_id=base_id, root_links=entries)
 

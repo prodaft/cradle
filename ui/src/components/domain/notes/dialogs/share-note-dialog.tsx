@@ -1,4 +1,5 @@
 import { SelectContent } from '@/components/custom/select';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatDateTime } from '@/lib/utils';
 import { CopyIcon, LinkIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -29,7 +30,7 @@ const SHARE_OPTIONS = ACCESS_OPTIONS.filter(
 const accessLabel = (access: AccessLevel) =>
     SHARE_OPTIONS.find((option) => option.value === access)?.label ?? access;
 
-export function shareLinkUrl(noteId: string, token: string): string {
+function shareLinkUrl(noteId: string, token: string): string {
     const url = new URL(`/notes/${noteId}`, window.location.origin);
     url.searchParams.set('share', token);
     return url.toString();
@@ -193,50 +194,34 @@ export default function ShareNoteDialog({
                                         {accessLabel(link.access_type ?? 'read')} link
                                         <span className='text-muted-foreground'>
                                             {' · created '}
-                                            {new Date(
-                                                link.created_at as string,
-                                            ).toLocaleString()}
+                                            {formatDateTime(link.created_at)}
                                         </span>
                                     </span>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={
-                                                <Button
-                                                    variant='ghost'
-                                                    size='icon-sm'
-                                                    onClick={() =>
-                                                        void copyLink(
-                                                            link.token as string,
-                                                        )
-                                                    }
-                                                />
+                                    <TooltipHint label='Copy link'>
+                                        <Button
+                                            aria-label='Copy link'
+                                            variant='ghost'
+                                            size='icon-sm'
+                                            onClick={() =>
+                                                void copyLink(link.token as string)
                                             }
                                         >
                                             <CopyIcon weight='bold' />
-                                        </TooltipTrigger>
-                                        <TooltipContent>Copy link</TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={
-                                                <Button
-                                                    variant='ghost'
-                                                    size='icon-sm'
-                                                    disabled={revokeLink.isPending}
-                                                    onClick={() =>
-                                                        revokeLink.mutate(
-                                                            link.id as string,
-                                                        )
-                                                    }
-                                                />
+                                        </Button>
+                                    </TooltipHint>
+                                    <TooltipHint label='Revoke link (people who joined keep access)'>
+                                        <Button
+                                            aria-label='Revoke link'
+                                            variant='ghost'
+                                            size='icon-sm'
+                                            disabled={revokeLink.isPending}
+                                            onClick={() =>
+                                                revokeLink.mutate(link.id as string)
                                             }
                                         >
                                             <TrashIcon weight='bold' />
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            Revoke link (people who joined keep access)
-                                        </TooltipContent>
-                                    </Tooltip>
+                                        </Button>
+                                    </TooltipHint>
                                 </li>
                             ))}
                         </ul>
@@ -289,27 +274,22 @@ export default function ShareNoteDialog({
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={
-                                                <Button
-                                                    variant='ghost'
-                                                    size='icon-sm'
-                                                    disabled={setShare.isPending}
-                                                    onClick={() =>
-                                                        setShare.mutate({
-                                                            userId: item.user
-                                                                .id as string,
-                                                            accessType: 'none',
-                                                        })
-                                                    }
-                                                />
+                                    <TooltipHint label='Stop sharing'>
+                                        <Button
+                                            aria-label='Stop sharing'
+                                            variant='ghost'
+                                            size='icon-sm'
+                                            disabled={setShare.isPending}
+                                            onClick={() =>
+                                                setShare.mutate({
+                                                    userId: item.user.id as string,
+                                                    accessType: 'none',
+                                                })
                                             }
                                         >
                                             <TrashIcon weight='bold' />
-                                        </TooltipTrigger>
-                                        <TooltipContent>Stop sharing</TooltipContent>
-                                    </Tooltip>
+                                        </Button>
+                                    </TooltipHint>
                                 </li>
                             ))}
                         </ul>

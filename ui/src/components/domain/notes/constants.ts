@@ -5,4 +5,11 @@ export enum ViewMode {
 }
 
 /** Sections the note sidebar can show. */
-export type SidebarSection = 'outline' | 'files';
+export const SIDEBAR_SECTIONS = ['outline', 'files', 'references'] as const;
+export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number];
+
+export const SIDEBAR_SECTION_TITLES: Record<SidebarSection, string> = {
+    outline: 'Outline',
+    files: 'Files',
+    references: 'References',
+};

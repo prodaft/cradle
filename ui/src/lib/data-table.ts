@@ -19,6 +19,8 @@ import {
 
 interface DataTableColumnMeta {
     label?: string;
+    /** Take the table's spare width: the column gets no width of its own, so `size` does not apply. */
+    grow?: boolean;
 }
 
 /**
@@ -54,6 +56,10 @@ export type DataTableColumnDef<TData extends object, TValue = unknown> = ColumnD
 >;
 export type DataTableRow<TData extends object> = Row<DataTableFeatures, TData>;
 
+/**
+ * Position of a header or body cell of a possibly pinned column. Pinned cells are sticky and
+ * need an opaque background of their own (`bg-table-header`), or scrolled cells show through.
+ */
 export function getCommonPinningStyles<TData extends object>({
     column,
 }: {
@@ -67,8 +73,7 @@ export function getCommonPinningStyles<TData extends object>({
         insetInlineEnd: isPinned === 'end' ? `${column.getAfter('end')}px` : undefined,
         opacity: isPinned ? 0.97 : 1,
         position: isPinned ? 'sticky' : 'relative',
-        background: isPinned ? 'var(--background)' : 'var(--background)',
-        width: column.getSize(),
+        width: column.columnDef.meta?.grow ? undefined : column.getSize(),
         zIndex: isPinned ? 1 : undefined,
     };
 }

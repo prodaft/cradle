@@ -1,10 +1,10 @@
-import type { Option } from '@/components/custom/multi-select';
+import type { ComboboxOption } from '@/components/custom/combobox';
 import { $api } from '@services/openapi/client';
 
 import { useMemo } from 'react';
 
-/** Teams as multi-select options, for reserving an entity type to them. */
-export function useTeamOptions(): Option[] {
+/** Teams as combobox options, for reserving an entity type to them. */
+export function useTeamOptions(): ComboboxOption[] {
     const { data: teamsPage } = $api.useQuery('get', '/teams/', {
         params: { query: { page: 1, page_size: 200 } },
     });

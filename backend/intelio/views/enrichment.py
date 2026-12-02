@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.query_lang import matches_text, parse_search, search_q
 from core.utils import validate_order_by
@@ -22,7 +22,6 @@ from core.validators import validate_choice_param, validate_optional_int_param
 from entries.models import Entry
 from query.exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from query.utils import parse_query
-from user.authentication import APIKeyAuthentication, CookieJWTAuthentication
 from user.permissions import HasAdminRole
 
 from ..constants import (
@@ -104,9 +103,6 @@ class EnrichmentRequestObjectMixin:
 class EnrichmentSubclassesAPIView(APIView):
     """DRF API view that returns all BaseEnricher subclasses with their names."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request, *args, **kwargs) -> Response:
         subclasses = BaseEnricher.__subclasses__()
 
@@ -156,7 +152,6 @@ class EnrichmentSubclassesAPIView(APIView):
 class EnrichmentSettingsAPIView(GenericAPIView):
     """Get, create and update enrichment settings."""
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
     serializer_class = EnrichmentSettingsSerializer
 
@@ -210,13 +205,6 @@ class EnrichmentSettingsAPIView(GenericAPIView):
                 required=False,
             ),
             OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of enrichment requests to return per page. Max 100.",
-                default=10,
-            ),
-            OpenApiParameter(
                 name="status",
                 type=str,
                 location=OpenApiParameter.QUERY,
@@ -224,12 +212,7 @@ class EnrichmentSettingsAPIView(GenericAPIView):
                 enum=list(map(lambda x: x[0], EnrichmentStatus.choices)),
                 required=False,
             ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(max_page_size=100),
             OpenApiParameter(
                 name="entry_id",
                 type=str,
@@ -279,8 +262,6 @@ class EnrichmentAPIView(APIView):
     POST: Create a new enrichment request (optional entity IDs for access scope).
     """
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = EnrichmentRequestSerializer
     pagination_class = TotalPagesPagination
 
@@ -389,9 +370,6 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
     DELETE: Delete an enrichment request.
     """
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
-
     def get(self, request: Request, enrichment_id: uuid.UUID) -> Response:
         """Retrieve enrichment request details."""
         enrichment_request = self.get_enrichment_request(enrichment_id, request.user)
@@ -434,8 +412,6 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
     POST: Restart an enrichment request.
     """
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = EnrichmentRequestDetailSerializer
 
     def post(self, request: Request, enrichment_id: uuid.UUID) -> Response:
@@ -485,19 +461,7 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
                 description="Only relations created by these enricher types (repeat to give several)",
                 required=False,
             ),
-            OpenApiParameter(
-                name="page_size",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Number of relations to return per page. Max 100.",
-                default=10,
-            ),
-            OpenApiParameter(
-                name="page",
-                type=int,
-                location=OpenApiParameter.QUERY,
-                description="Page number for pagination",
-            ),
+            *pagination_parameters(max_page_size=100),
             OpenApiParameter(
                 name="entry_id",
                 type=int,
@@ -553,8 +517,6 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
     GET: Retrieve relations from all enrichers of the request, optionally limited to some of them.
     """
 
-    authentication_classes = [CookieJWTAuthentication, APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
     pagination_class = TotalPagesPagination
     enrichment_prefetch = ("enrichers_settings",)
 

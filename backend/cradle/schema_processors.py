@@ -22,6 +22,7 @@ PATH_PARAMETER_DESCRIPTIONS = {
     "provider": "OAuth provider name, as configured on the server.",
     "relation_id": "Relation ID.",
     "report_id": "Report ID.",
+    "revision_id": "Note revision ID.",
     "session_id": "Session ID.",
     "snippet_id": "Snippet ID.",
     "team_id": "Team ID.",
@@ -51,8 +52,8 @@ def schema_enum_values() -> dict[str, list[str]]:
     from access.enums import AccessType
     from core.utils import FORM_FIELD_TYPES
     from entries.enums import EntryType, EntryTypeFormat, RelationReason
+    from history.enums import EventType
     from intelio.enums import DigestStatus, EnrichmentStatus
-    from logs.enums import EventType
     from notes.enums import NoteListStatus, NoteStatus
     from publish.models import DownloadStrategies, ReportStatus
     from teams.enums import TeamRole
@@ -176,7 +177,7 @@ def postprocess_schema_pagination_refs(result, generator, request, public):
         "PaginatedReportListPaginatedResponseList": "ReportListPaginatedResponse",
         "PaginatedEntryQueryPaginatedResponseList": "EntryQueryPaginatedResponse",
         "PaginatedAdvancedQueryPaginatedResponseList": "AdvancedQueryPaginatedResponse",
-        "PaginatedPaginatedEventLogSerializerResponseList": "PaginatedEventLogSerializerResponse",
+        "PaginatedPaginatedHistoryEventSerializerResponseList": "PaginatedHistoryEventSerializerResponse",
         "PaginatedPaginatedAccessUserSerializerResponseList": "PaginatedAccessUserSerializerResponse",
         "PaginatedPaginatedAccessEntitySerializerResponseList": "PaginatedAccessEntitySerializerResponse",
         "PaginatedPaginatedUserRetrieveSerializerResponseList": "PaginatedUserRetrieveSerializerResponse",
@@ -186,6 +187,7 @@ def postprocess_schema_pagination_refs(result, generator, request, public):
         "PaginatedPaginatedTeamMemberSerializerResponseList": "PaginatedTeamMemberSerializerResponse",
         "PaginatedPaginatedTeamAccessSerializerResponseList": "PaginatedTeamAccessSerializerResponse",
         "PaginatedPaginatedTeamCandidateSerializerResponseList": "PaginatedTeamCandidateSerializerResponse",
+        "PaginatedPaginatedNoteRevisionSerializerResponseList": "PaginatedNoteRevisionSerializerResponse",
     }
     _update_schema_refs(result, pagination_ref_fixes)
     return result

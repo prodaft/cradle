@@ -1,4 +1,5 @@
 import { Badge } from '@/components/custom/badge';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import {
@@ -234,43 +235,48 @@ function EntryCard({
                     </div>
                 </div>
                 {onClear && (
-                    <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        onClick={onClear}
-                        title='Clear selection'
-                        aria-label='Clear selection'
-                    >
-                        <XIcon />
-                    </Button>
+                    <TooltipHint label='Clear selection'>
+                        <Button
+                            variant='ghost'
+                            size='icon-xs'
+                            onClick={onClear}
+                            aria-label='Clear selection'
+                        >
+                            <XIcon />
+                        </Button>
+                    </TooltipHint>
                 )}
             </div>
 
             <ButtonGroup className='w-full'>
                 {onFocus && (
-                    <Button
-                        variant='outline'
-                        size='xs'
-                        className='flex-1'
-                        onClick={() => onFocus(node)}
-                        title='Zoom the graph to this entry'
-                    >
-                        <CrosshairIcon />
-                        Focus
-                    </Button>
+                    <TooltipHint label='Zoom the graph to this entry'>
+                        <Button
+                            variant='outline'
+                            size='xs'
+                            className='flex-1'
+                            onClick={() => onFocus(node)}
+                        >
+                            <CrosshairIcon />
+                            Focus
+                        </Button>
+                    </TooltipHint>
                 )}
                 {href && (
-                    <Button
-                        variant='outline'
-                        size='xs'
-                        className='flex-1'
-                        nativeButton={false}
-                        render={<Link to={href as any} />}
-                        title={node.noteId ? 'Open the note' : 'Open the dashboard'}
+                    <TooltipHint
+                        label={node.noteId ? 'Open the note' : 'Open the dashboard'}
                     >
-                        <ArrowSquareOutIcon />
-                        Open
-                    </Button>
+                        <Button
+                            variant='outline'
+                            size='xs'
+                            className='flex-1'
+                            nativeButton={false}
+                            render={<Link to={href as any} />}
+                        >
+                            <ArrowSquareOutIcon />
+                            Open
+                        </Button>
+                    </TooltipHint>
                 )}
             </ButtonGroup>
 

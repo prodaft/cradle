@@ -57,7 +57,7 @@ const SUGGESTION_KIND_CLASS_NAME: Record<SuggestionKind, string> = {
     value: HIGHLIGHT_CLASS_NAME.phrase,
 };
 
-const BOX_CLASSES = 'h-8 pl-9 pr-14 text-xs';
+const BOX_CLASSES = 'h-10 pl-9 pr-14 text-xs';
 
 interface SearchInputProps {
     schema: SearchSchema;

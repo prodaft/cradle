@@ -118,7 +118,6 @@ export default function AccountSecurityActions({
                                 size='sm'
                                 className='self-center'
                                 onClick={() => setIsChangePasswordOpen(true)}
-                                title='Change Password'
                             >
                                 Change
                             </Button>
@@ -145,7 +144,6 @@ export default function AccountSecurityActions({
                                 size='sm'
                                 className='self-center'
                                 onClick={() => setIsApiKeyOpen(true)}
-                                title='API Key'
                             >
                                 Generate
                             </Button>

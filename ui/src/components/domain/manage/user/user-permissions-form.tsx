@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -21,7 +23,6 @@ import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTable } from '@tanstack/react-table';
 import {
     useCallback,
     useEffect,
@@ -54,10 +55,8 @@ export default function UserPermissionsForm({
     );
     const [currentAccess, setCurrentAccess] = useState<Record<number, AccessType>>({});
     const [appliedSearch, setAppliedSearch] = useState('');
-    const [pagination, setPagination] = useState({
-        pageIndex: 0,
-        pageSize: 20,
-    });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
     const queryClient = useQueryClient();
 
     const accessMapsRef = useRef({
@@ -83,8 +82,8 @@ export default function UserPermissionsForm({
             params: {
                 path: { user_id: id },
                 query: {
-                    page: pagination.pageIndex + 1,
-                    page_size: pagination.pageSize,
+                    page: paging.page,
+                    page_size: paging.pageSize,
                     ...(appliedSearch ? { search: appliedSearch } : {}),
                 },
             },
@@ -108,12 +107,12 @@ export default function UserPermissionsForm({
         setOriginalAccess({});
         setCurrentAccess({});
         setAppliedSearch('');
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [id]);
+        setPage(1);
+    }, [id, setPage]);
 
     useLayoutEffect(() => {
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [appliedSearch]);
+        setPage(1);
+    }, [appliedSearch, setPage]);
 
     useEffect(() => {
         if (isSuccess && permissions !== undefined) {
@@ -123,11 +122,9 @@ export default function UserPermissionsForm({
 
     useEffect(() => {
         if (!permissions) return;
-        const maxIndex = Math.max(0, (permissions.total_pages ?? 1) - 1);
-        setPagination((p) =>
-            p.pageIndex > maxIndex ? { ...p, pageIndex: maxIndex } : p,
-        );
-    }, [permissions?.total_pages, permissions]);
+        const lastPage = Math.max(1, permissions.total_pages ?? 1);
+        setPage((p) => Math.min(p, lastPage));
+    }, [permissions?.total_pages, permissions, setPage]);
 
     useEffect(() => {
         if (!permissions) return;
@@ -327,13 +324,10 @@ export default function UserPermissionsForm({
         [currentAccess, updateAccess, readOnly, savePermissions.isPending],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: entities,
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: totalPages,
         rowCount: permissions?.count,
         getRowId: (row) => String(row.id),

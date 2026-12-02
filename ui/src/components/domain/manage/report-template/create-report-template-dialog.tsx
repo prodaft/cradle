@@ -21,14 +21,13 @@ import type {
     ReportTemplateDetail,
     ReportTemplateSummary,
 } from './report-template-options';
+import { useReportTemplateChoices } from './use-report-template-choices';
 
 const BLANK = '__blank__';
 
 interface CreateReportTemplateDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Templates offered to start from; not needed with ``copyFrom``. */
-    templates?: ReportTemplateSummary[];
     /** Template to start from; the dialog then reads as "Duplicate". */
     copyFrom?: ReportTemplateSummary | null;
     onCreated: (template: ReportTemplateDetail) => void;
@@ -37,12 +36,12 @@ interface CreateReportTemplateDialogProps {
 export default function CreateReportTemplateDialog({
     open,
     onOpenChange,
-    templates = [],
     copyFrom,
     onCreated,
 }: CreateReportTemplateDialogProps) {
     const [name, setName] = useState('');
     const [source, setSource] = useState<string>(BLANK);
+    const { templates } = useReportTemplateChoices(open && !copyFrom);
 
     useEffect(() => {
         if (!open) return;

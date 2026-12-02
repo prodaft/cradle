@@ -1,6 +1,6 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
-import ActivityList from '@/components/domain/activity/activity-list';
+import HistoryTable from '@/components/domain/history/history-table';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
@@ -47,8 +47,8 @@ const TEAM_SETTINGS_ITEMS = [
         adminOnly: false,
     },
     {
-        id: 'activity',
-        label: 'Activity',
+        id: 'history',
+        label: 'History',
         icon: ClockCounterClockwiseIcon,
         description: 'Changes to this team',
         adminOnly: true,
@@ -143,8 +143,8 @@ export default function TeamSettingsPage() {
                 <TeamMembersForm team={teamWithId} />
             ) : currentTab?.id === 'access' ? (
                 <TeamAccessForm team={teamWithId} />
-            ) : currentTab?.id === 'activity' ? (
-                <ActivityList contentType='team' objectId={teamId} />
+            ) : currentTab?.id === 'history' ? (
+                <HistoryTable contentType='team' objectId={teamId} />
             ) : (
                 <TeamForm team={teamWithId} />
             )}

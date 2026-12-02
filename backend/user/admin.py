@@ -32,22 +32,21 @@ class CradleUserAdmin(UserAdmin):
     """Admin for CradleUser: list/filter/search, fieldsets, and custom actions."""
 
     model = CradleUser
-    list_display = ("username", "email", "role", "is_active", "email_confirmed", "last_login")
+    list_display = ("username", "email", "role", "is_active", "email_confirmed", "last_login", "last_active_at")
     list_filter = ("is_active", "email_confirmed", "is_staff", "role", "groups")
     search_fields = ("username", "email", "role")
     ordering = ("username",)
     readonly_fields = (
         "id",
         "last_login",
+        "last_active_at",
         "date_joined",
-        "password_reset_token_expires_at",
-        "email_confirmation_token_expires_at",
         "two_factor_enabled",
     )
 
     fieldsets = (
         (None, {"fields": ("id", "username", "password")}),
-        ("Personal Info", {"fields": ("first_name", "last_name", "email")}),
+        ("Personal Info", {"fields": ("email",)}),
         (
             "Status",
             {
@@ -69,18 +68,7 @@ class CradleUserAdmin(UserAdmin):
                 )
             },
         ),
-        (
-            "Tokens & Expiry",
-            {
-                "fields": (
-                    "password_reset_token",
-                    "password_reset_token_expires_at",
-                    "email_confirmation_token",
-                    "email_confirmation_token_expires_at",
-                )
-            },
-        ),
-        ("Important Dates", {"fields": ("last_login", "date_joined")}),
+        ("Important Dates", {"fields": ("last_login", "last_active_at", "date_joined")}),
     )
 
     add_fieldsets = (

@@ -43,7 +43,8 @@ export function DataTableViewOptions<TData extends object>({
                         aria-label='Toggle columns'
                         role='combobox'
                         variant='outline'
-                        className='ml-auto font-normal max-sm:w-8 max-sm:px-0'
+                        size='lg'
+                        className='ml-auto h-10 font-normal max-sm:w-10 max-sm:px-0'
                     />
                 }
             >

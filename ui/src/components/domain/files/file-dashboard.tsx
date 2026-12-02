@@ -1,21 +1,22 @@
 import { PageLoader } from '@/components/base/page-loader';
 import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
+import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/utils';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import bytes from 'bytes';
 import { FileText, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import DashboardLayout from '../dashboard/dashboard-layout';
 import NotesList from '../notes/notes-list';
@@ -37,7 +38,7 @@ const LINKED_ENTRY_COLUMNS: DataTableColumnDef<LinkedEntry>[] = [
         header: 'Type',
         cell: ({ row }) => (
             <Badge
-                className={`rounded-full ${!row.original.color ? 'bg-muted' : ''}`}
+                variant={row.original.color ? 'default' : 'secondary'}
                 style={
                     row.original.color
                         ? { backgroundColor: row.original.color }
@@ -91,13 +92,11 @@ export default function FileDashboard() {
 
     const download = useFileDownload();
 
-    const [entriesPagination, setEntriesPagination] = useState({
-        pageIndex: 0,
-        pageSize: 10,
-    });
+    const entriesPaging = usePaging(10);
+    const { onPageChange: setEntriesPage } = entriesPaging;
     useEffect(() => {
-        setEntriesPagination((p) => ({ ...p, pageIndex: 0 }));
-    }, [id]);
+        setEntriesPage(1);
+    }, [id, setEntriesPage]);
     const { data: entriesPage, isPending: entriesPending } = $api.useQuery(
         'get',
         '/files/{file_id}/entries/',
@@ -105,22 +104,19 @@ export default function FileDashboard() {
             params: {
                 path: { file_id: id ?? '' },
                 query: {
-                    page: entriesPagination.pageIndex + 1,
-                    page_size: entriesPagination.pageSize,
+                    page: entriesPaging.page,
+                    page_size: entriesPaging.pageSize,
                 },
             },
         },
         { enabled: !!file?.id && tab === 'entries' },
     );
 
-    const entriesTable = useTable({
-        features: dataTableFeatures,
+    const entriesTable = useServerTable({
+        ...entriesPaging,
         data: entriesPage?.results ?? EMPTY_ENTRIES,
         columns: LINKED_ENTRY_COLUMNS,
-        state: { pagination: entriesPagination },
-        onPaginationChange: setEntriesPagination,
         getRowId: (row, index) => String(row.id ?? index),
-        manualPagination: true,
         pageCount: Math.max(1, entriesPage?.total_pages ?? 1),
         rowCount: entriesPage?.count,
     });
@@ -164,19 +160,14 @@ export default function FileDashboard() {
                     {hashes.map(({ label, value }) => (
                         <p key={label} className='text-muted-foreground mt-1'>
                             {label}{' '}
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <span
-                                            className='font-mono break-all cursor-pointer hover:bg-muted px-1 rounded'
-                                            onClick={() => copyToClipboard(value)}
-                                        />
-                                    }
+                            <TooltipHint label='Click to copy'>
+                                <span
+                                    className='font-mono break-all cursor-pointer hover:bg-muted px-1 rounded'
+                                    onClick={() => copyToClipboard(value)}
                                 >
                                     {value}
-                                </TooltipTrigger>
-                                <TooltipContent>Click to copy</TooltipContent>
-                            </Tooltip>
+                                </span>
+                            </TooltipHint>
                         </p>
                     ))}
                 </>

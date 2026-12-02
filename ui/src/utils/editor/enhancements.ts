@@ -11,7 +11,7 @@ import type { EditorState } from '@codemirror/state';
 import type { MarkdownExtension } from '@lezer/markdown';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import dayjs from 'dayjs';
+import { format } from 'date-fns';
 import { load as loadYaml } from 'js-yaml';
 import { DynamicTrie } from './trie';
 
@@ -846,6 +846,7 @@ export class CradleEditor {
         const text: string = editor.state.doc.toString();
         const changes: Array<{ from: number; to: number; replacement: string }> = [];
         const tree = syntaxTree(editor.state);
+        const timestamp = format(timestampDate, 'dd-MM-yyyy');
 
         // First, add timestamps to existing cradle links that don't have them
         tree.iterate({
@@ -858,7 +859,6 @@ export class CradleEditor {
                         node.lastChild &&
                         node.lastChild.name !== 'CradleLinkTimestamp'
                     ) {
-                        const timestamp = dayjs(timestampDate).format('DD-MM-YYYY');
                         changes.push({
                             from: node.to,
                             to: node.to,
@@ -877,7 +877,6 @@ export class CradleEditor {
                 start,
                 end,
                 (suggestion, absoluteStart, absoluteEnd) => {
-                    const timestamp = dayjs(timestampDate).format('DD-MM-YYYY');
                     const replacement = `[[${suggestion.type}:${suggestion.match}]](${timestamp})`;
                     changes.push({
                         from: absoluteStart,

@@ -3,7 +3,7 @@ import {
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import MultipleSelector, { type Option } from '@/components/custom/multi-select';
+import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import {
     AlertDialog,
@@ -50,11 +50,6 @@ type Entry = components['schemas']['Entry'];
 
 interface EntityFormProps {
     id?: number | string | null;
-}
-
-interface AliasOption extends SelectOption<number> {
-    value: number;
-    label: string;
 }
 
 const NO_OWNER = '__none__';
@@ -286,14 +281,6 @@ export default function EntityForm({ id = null }: EntityFormProps) {
         resolver: zodResolver(entitySchema) as any,
         defaultValues: ENTITY_FORM_DEFAULTS,
     });
-
-    const fetchAliases = async (searchTerm: string): Promise<AliasOption[]> => {
-        try {
-            return await searchAliases.mutateAsync(searchTerm);
-        } catch (_error) {
-            return [];
-        }
-    };
 
     useLayoutEffect(() => {
         const values = getEntityFormFromApi(entity);
@@ -661,36 +648,33 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                                                 </FieldError>
                                             )}
                                         </FieldContent>
-                                        <div
-                                            id='entity-aliases'
-                                            className='w-64 shrink-0 self-start md:self-center'
-                                        >
-                                            <MultipleSelector
-                                                value={
-                                                    (field.value?.map((a) => ({
-                                                        value: String(a.value),
-                                                        label: a.label,
-                                                    })) || []) as Option[]
-                                                }
-                                                defaultOptions={[]}
+                                        <div className='w-64 shrink-0 self-start md:self-center'>
+                                            <MultiCombobox
+                                                value={(field.value ?? []).map((a) => ({
+                                                    value: String(a.value),
+                                                    label: a.label,
+                                                }))}
                                                 placeholder='Select aliases...'
-                                                onSearch={async (query) => {
-                                                    const results =
-                                                        await fetchAliases(query);
-                                                    return results.map((a) => ({
+                                                onSearch={async (query) =>
+                                                    (
+                                                        await searchAliases.mutateAsync(
+                                                            query,
+                                                        )
+                                                    ).map((a) => ({
                                                         value: String(a.value),
                                                         label: a.label,
-                                                    })) as unknown as Option[];
-                                                }}
-                                                onChange={(options) => {
+                                                    }))
+                                                }
+                                                onChange={(options) =>
                                                     field.onChange(
                                                         options.map((o) => ({
                                                             value: Number(o.value),
                                                             label: o.label,
                                                         })),
-                                                    );
-                                                }}
-                                                emptyIndicator={<p>No aliases found</p>}
+                                                    )
+                                                }
+                                                emptyText='No aliases found'
+                                                inputProps={{ id: 'entity-aliases' }}
                                             />
                                         </div>
                                     </Field>

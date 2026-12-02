@@ -1,3 +1,5 @@
+import warnings
+
 from django.urls import reverse
 
 from .utils import GraphTestCase
@@ -22,6 +24,21 @@ class GraphPathFindTest(GraphTestCase):
                     **self.headers,
                 )
                 self.assertEqual(response.status_code, 400, response.content)
+
+    def test_date_without_offset_is_read_as_utc(self):
+        self.link(self.src, self.dst)
+        self.refresh_edges()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)  # a naive datetime reaching the ORM warns
+            response = self.client.get(
+                reverse("graph_path_find"),
+                {"src": self.src.id, "dsts": self.dst.id, "last_seen_at_gte": "2020-01-01T00:00:00"},
+                **self.headers,
+            )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(len(response.json()["relations"]), 1)
 
     def test_path_query_count_does_not_grow_with_path_length(self):
         self.link(self.src, self.dst)

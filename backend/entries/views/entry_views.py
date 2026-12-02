@@ -7,7 +7,6 @@ from django.urls import reverse
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -49,7 +48,6 @@ from ..serializers import ArtifactSerializer, EntrySerializer
 )
 class EntryView(generics.CreateAPIView):
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
     serializer_class = ArtifactSerializer
 
     def create(self, request: Request) -> Response:
@@ -83,7 +81,6 @@ class EntryDetailView(APIView):
     """Retrieve a single entry by ID with access control."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     @extend_schema(
         summary="Retrieve entry details",

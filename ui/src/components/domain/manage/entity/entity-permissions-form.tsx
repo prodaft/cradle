@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
-import { type DataTableColumnDef, dataTableFeatures } from '@/lib/data-table';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -22,7 +24,6 @@ import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTable } from '@tanstack/react-table';
 import {
     useCallback,
     useEffect,
@@ -56,10 +57,8 @@ export default function EntityPermissionsForm({
         {},
     );
     const [currentAccess, setCurrentAccess] = useState<Record<string, AccessLevel>>({});
-    const [pagination, setPagination] = useState({
-        pageIndex: 0,
-        pageSize: 20,
-    });
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
 
     const accessMapsRef = useRef({
         original: {} as Record<string, AccessLevel>,
@@ -84,8 +83,8 @@ export default function EntityPermissionsForm({
             params: {
                 path: { entity_id: entityId },
                 query: {
-                    page: pagination.pageIndex + 1,
-                    page_size: pagination.pageSize,
+                    page: paging.page,
+                    page_size: paging.pageSize,
                     ...(appliedSearch ? { search: appliedSearch } : {}),
                 },
             },
@@ -121,12 +120,12 @@ export default function EntityPermissionsForm({
         setOriginalAccess({});
         setCurrentAccess({});
         setAppliedSearch('');
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [entityId]);
+        setPage(1);
+    }, [entityId, setPage]);
 
     useLayoutEffect(() => {
-        setPagination((p) => ({ pageIndex: 0, pageSize: p.pageSize }));
-    }, [appliedSearch]);
+        setPage(1);
+    }, [appliedSearch, setPage]);
 
     useEffect(() => {
         if (isSuccess && entityAccess !== undefined) {
@@ -136,11 +135,9 @@ export default function EntityPermissionsForm({
 
     useEffect(() => {
         if (!entityAccess) return;
-        const maxIndex = Math.max(0, (entityAccess.total_pages ?? 1) - 1);
-        setPagination((p) =>
-            p.pageIndex > maxIndex ? { ...p, pageIndex: maxIndex } : p,
-        );
-    }, [entityAccess?.total_pages, entityAccess]);
+        const lastPage = Math.max(1, entityAccess.total_pages ?? 1);
+        setPage((p) => Math.min(p, lastPage));
+    }, [entityAccess?.total_pages, entityAccess, setPage]);
 
     useEffect(() => {
         if (!entityAccess) return;
@@ -356,13 +353,10 @@ export default function EntityPermissionsForm({
         [currentAccess, updateAccess, saveAccess.isPending],
     );
 
-    const table = useTable({
-        features: dataTableFeatures,
+    const table = useServerTable({
+        ...paging,
         data: userRows,
         columns,
-        state: { pagination },
-        onPaginationChange: setPagination,
-        manualPagination: true,
         pageCount: totalPages,
         rowCount: entityAccess?.count,
         getRowId: (row) => row.userId,

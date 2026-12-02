@@ -18,5 +18,5 @@ This section covers backend architecture and development workflows.
 {{< card link="reporting" title="Reports and Publishing" icon="download" >}}
 {{< card link="background-tasks" title="Background Tasks" icon="clock" >}}
 {{< card link="testing" title="Testing" icon="beaker" >}}
-{{< card link="logging-observability" title="Logging and Observability" icon="chart-bar" >}}
+{{< card link="history" title="History" icon="chart-bar" >}}
 {{< /cards >}}

@@ -5,7 +5,6 @@ from typing import cast
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -44,7 +43,6 @@ class LspTypes(APIView):
     """Returns LSP type definitions (subtype -> type definition) for the editor."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         """Return types grouped by subtype, excluding internal types."""
@@ -85,7 +83,6 @@ class CompletionTrie(APIView):
     """Returns serialized completion tries for LSP autocomplete (entities and option-based types)."""
 
     authentication_classes = [CookieJWTAuthentication]
-    permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         """Return completion trie(s) for the given prefix and optional type filter."""

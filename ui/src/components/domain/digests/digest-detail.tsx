@@ -11,11 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
 import { queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
-import {
-    type DataTableColumnDef,
-    dataTableFeatures,
-    type DataTableRow,
-} from '@/lib/data-table';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
@@ -30,7 +27,6 @@ import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
-import { useTable } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -261,17 +257,17 @@ export default function DigestDetail() {
         [],
     );
 
-    const relationsTable = useTable({
-        features: dataTableFeatures,
+    const relationsTable = useServerTable({
         data: relationsPage?.results ?? [],
         columns: relationColumns,
         getRowId: (row, index) => row.id ?? String(index),
         getRowCanExpand: (row) =>
             !!row.original.details && Object.keys(row.original.details).length > 0,
         autoResetExpanded: false,
-        state: { pagination: relationsPaging.pagination },
-        onPaginationChange: relationsPaging.onPaginationChange,
-        manualPagination: true,
+        page: relationsPaging.page,
+        pageSize: relationsPaging.pageSize,
+        onPageChange: relationsPaging.onPageChange,
+        onPageSizeChange: relationsPaging.onPageSizeChange,
         pageCount: relationsPage?.total_pages ?? 1,
         rowCount: relationsCount,
     });
@@ -288,7 +284,7 @@ export default function DigestDetail() {
                     enableClipboard={true}
                     style={{
                         backgroundColor: 'transparent',
-                        fontSize: '12px',
+                        fontSize: '0.75rem',
                         ...cradleJsonTheme,
                     }}
                 />
@@ -348,14 +344,14 @@ export default function DigestDetail() {
         [],
     );
 
-    const notesTable = useTable({
-        features: dataTableFeatures,
+    const notesTable = useServerTable({
         data: notesPage?.results ?? [],
         columns: noteColumns,
         getRowId: (row, index) => row.id ?? String(index),
-        state: { pagination: notesPaging.pagination },
-        onPaginationChange: notesPaging.onPaginationChange,
-        manualPagination: true,
+        page: notesPaging.page,
+        pageSize: notesPaging.pageSize,
+        onPageChange: notesPaging.onPageChange,
+        onPageSizeChange: notesPaging.onPageSizeChange,
         pageCount: notesPage?.total_pages ?? 1,
         rowCount: notesCount,
     });

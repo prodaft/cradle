@@ -1,4 +1,5 @@
 import Logo from '@/components/base/logo/logo';
+import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { MoonIcon, SunIcon } from '@phosphor-icons/react';
@@ -20,25 +21,26 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
     return (
         <div className='flex min-h-svh w-full flex-col items-center bg-background px-5 pt-16 pb-6 sm:justify-center sm:p-10'>
-            <div className='flex w-full max-w-[380px] flex-1 flex-col gap-8 sm:flex-none sm:gap-[22px]'>
+            <div className='flex w-full max-w-95 flex-1 flex-col gap-8 sm:flex-none sm:gap-5.5'>
                 <div className='flex items-center justify-between gap-2'>
                     <Link to='/' className='flex items-center'>
                         <Logo text={true} height='24px' />
                     </Link>
-                    <Button
-                        onClick={() => setTheme(isDarkMode ? 'light' : 'dark')}
-                        variant='ghost'
-                        size='icon-sm'
-                        data-testid='theme-button'
-                        aria-label='Toggle theme'
-                        title='Toggle theme'
-                    >
-                        {isDarkMode ? (
-                            <SunIcon weight='bold' />
-                        ) : (
-                            <MoonIcon weight='bold' />
-                        )}
-                    </Button>
+                    <TooltipHint label='Toggle theme'>
+                        <Button
+                            onClick={() => setTheme(isDarkMode ? 'light' : 'dark')}
+                            variant='ghost'
+                            size='icon-sm'
+                            data-testid='theme-button'
+                            aria-label='Toggle theme'
+                        >
+                            {isDarkMode ? (
+                                <SunIcon weight='bold' />
+                            ) : (
+                                <MoonIcon weight='bold' />
+                            )}
+                        </Button>
+                    </TooltipHint>
                 </div>
 
                 {/* Auth forms use roomier controls than the dense app defaults */}
@@ -58,7 +60,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                     {children}
                 </div>
 
-                <p className='mt-auto text-center font-mono text-[11px] text-muted-foreground sm:mt-0'>
+                <p className='mt-auto text-center font-mono text-[0.6875rem] text-muted-foreground sm:mt-0'>
                     {__APP_VERSION_LABEL__}
                 </p>
             </div>
@@ -74,11 +76,11 @@ interface AuthHeaderProps {
 export function AuthHeader({ title, description }: AuthHeaderProps) {
     return (
         <div className='flex flex-col gap-0.5'>
-            <h1 className='text-[26px] font-semibold tracking-tight sm:text-[22px]'>
+            <h1 className='text-[1.625rem] font-semibold tracking-tight sm:text-[1.375rem]'>
                 {title}
             </h1>
             {description && (
-                <p className='text-sm text-muted-foreground sm:text-[13px]'>
+                <p className='text-sm text-muted-foreground sm:text-[0.8125rem]'>
                     {description}
                 </p>
             )}
