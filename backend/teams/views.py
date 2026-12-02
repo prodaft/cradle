@@ -21,14 +21,14 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import search_q
+from core.query_lang import apply_search
+from core.validators import validate_bool_param
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_entity
 from entries.models import EntryClass
 from notifications.models import MessageNotification, TeamMembershipNotification
-from user.authentication import CookieJWTAuthentication
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 from user.permissions import HasAdminRole
@@ -82,18 +82,11 @@ PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LA
                 description="Only teams the requester belongs to",
                 required=False,
             ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description='Search by team name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards.',
-                required=False,
-            ),
+            search_parameter("Search by team name."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamSerializer),
-            **get_error_responses(*PAGE_ERRORS),
-            **get_common_error_responses(),
+            **get_error_responses(*PAGE_ERRORS, CoreErrorCodes.INVALID_REQUEST),
         },
     ),
     post=extend_schema(
@@ -102,17 +95,13 @@ PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LA
         request=TeamSerializer,
         responses={
             201: TeamSerializer,
-            **get_error_responses(
-                TeamErrorCodes.DUPLICATE_TEAM, CoreErrorCodes.PERMISSION_DENIED, include_validation_error=True
-            ),
-            **get_common_error_responses(),
+            **get_error_responses(TeamErrorCodes.DUPLICATE_TEAM, include_validation_error=True),
         },
     ),
 )
 class TeamList(ListCreateAPIView):
     """List visible teams or create a team (admin)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamSerializer
     pagination_class = TotalPagesPagination
 
@@ -121,11 +110,9 @@ class TeamList(ListCreateAPIView):
             return Team.objects.none()
         user = cast(CradleUser, self.request.user)
         teams = Team.objects.visible_to(user).with_member_info(user)
-        if self.request.query_params.get("mine") in ("true", "1"):
+        if validate_bool_param(self.request.query_params.get("mine"), "mine"):
             teams = teams.member_of(user)
-        q = search_q(self.request.query_params.get("search"), ["name"])
-        if q is not None:
-            teams = teams.filter(q)
+        teams = apply_search(teams, self.request.query_params.get("search"), ["name"])
         return teams.order_by("name")
 
     def create(self, request: Request, *args, **kwargs) -> Response:
@@ -150,7 +137,6 @@ class TeamList(ListCreateAPIView):
         responses={
             200: TeamSerializer,
             **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -165,7 +151,6 @@ class TeamList(ListCreateAPIView):
                 TeamErrorCodes.DUPLICATE_TEAM,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -180,16 +165,13 @@ class TeamList(ListCreateAPIView):
             **get_error_responses(
                 TeamErrorCodes.TEAM_NOT_FOUND,
                 TeamErrorCodes.TEAM_RESERVES_ENTRY_TYPES,
-                CoreErrorCodes.PERMISSION_DENIED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamDetail(APIView):
     """Retrieve, update or delete a team."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamSerializer
 
     def get(self, request: Request, team_id: UUID) -> Response:
@@ -240,18 +222,11 @@ class TeamDetail(APIView):
         description="Returns the members of a team visible to the requester, leads first.",
         parameters=[
             *PAGE_PARAMS,
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description='Search members by username. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards.',
-                required=False,
-            ),
+            search_parameter("Search members by username."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamMemberSerializer),
             **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGE_ERRORS),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -270,14 +245,12 @@ class TeamDetail(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamMemberList(ListCreateAPIView):
     """List or add team members."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamMemberSerializer
     pagination_class = TotalPagesPagination
 
@@ -286,9 +259,7 @@ class TeamMemberList(ListCreateAPIView):
             return TeamMembership.objects.none()
         team = get_visible_team(cast(CradleUser, self.request.user), self.kwargs["team_id"])
         members = team.memberships.select_related("user")
-        q = search_q(self.request.query_params.get("search"), ["user__username"])
-        if q is not None:
-            members = members.filter(q)
+        members = apply_search(members, self.request.query_params.get("search"), ["user__username"])
         return members.order_by("role", "user__username")
 
     def create(self, request: Request, team_id: UUID, *args, **kwargs) -> Response:
@@ -329,25 +300,17 @@ class TeamMemberList(ListCreateAPIView):
         ),
         parameters=[
             *PAGE_PARAMS,
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="Search users by username",
-                required=False,
-            ),
+            search_parameter("Search users by username."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamCandidateSerializer),
             **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, TeamErrorCodes.TEAM_CHANGE_NOT_ALLOWED, *PAGE_ERRORS),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamMemberCandidates(ListAPIView):
     """Users a team's managers can add (user listing is otherwise admin-only)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamCandidateSerializer
     pagination_class = TotalPagesPagination
 
@@ -357,9 +320,7 @@ class TeamMemberCandidates(ListAPIView):
         user = cast(CradleUser, self.request.user)
         team = get_managed_team(user, self.kwargs["team_id"])
         users = CradleUser.objects.non_admins().exclude(team_memberships__team=team)
-        q = search_q(self.request.query_params.get("search"), ["username"])
-        if q is not None:
-            users = users.filter(q)
+        users = apply_search(users, self.request.query_params.get("search"), ["username"])
         return users.order_by("username")
 
 
@@ -376,7 +337,6 @@ class TeamMemberCandidates(ListAPIView):
                 TeamErrorCodes.TEAM_CHANGE_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -392,14 +352,12 @@ class TeamMemberCandidates(ListAPIView):
                 TeamErrorCodes.TEAM_MEMBER_NOT_FOUND,
                 TeamErrorCodes.TEAM_CHANGE_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamMemberDetail(APIView):
     """Change a member's role or remove them from a team."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamMemberUpdateSerializer
 
     def _membership(self, team: Team, user_id: UUID) -> TeamMembership:
@@ -458,14 +416,12 @@ class TeamMemberDetail(APIView):
         responses={
             200: UserTeamMembershipSerializer(many=True),
             **get_error_responses(UserErrorCodes.USER_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class UserTeamList(APIView):
     """List the teams a user belongs to (admin)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def get(self, request: Request, user_id: UUID) -> Response:
@@ -481,14 +437,11 @@ class UserTeamList(APIView):
         description="Returns every team the authenticated user belongs to, with their role in it.",
         responses={
             200: UserTeamMembershipSerializer(many=True),
-            **get_common_error_responses(),
         },
     ),
 )
 class UserMeTeamList(APIView):
     """List the teams the requesting user belongs to."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         memberships = TeamMembership.objects.filter(user=request.user).select_related("team").order_by("team__name")
@@ -501,25 +454,17 @@ class UserMeTeamList(APIView):
         description="Returns the entities a team visible to the requester can access.",
         parameters=[
             *PAGE_PARAMS,
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description='Search entities by name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards.',
-                required=False,
-            ),
+            search_parameter("Search entities by name."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamAccessSerializer),
             **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGE_ERRORS),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamAccessList(ListAPIView):
     """List a team's entity access."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamAccessSerializer
     pagination_class = TotalPagesPagination
 
@@ -528,9 +473,7 @@ class TeamAccessList(ListAPIView):
             return TeamAccess.objects.none()
         team = get_visible_team(cast(CradleUser, self.request.user), self.kwargs["team_id"])
         accesses = team.accesses.select_related("entity", "entity__entry_class")
-        q = search_q(self.request.query_params.get("search"), ["entity__name"])
-        if q is not None:
-            accesses = accesses.filter(q)
+        accesses = apply_search(accesses, self.request.query_params.get("search"), ["entity__name"])
         return accesses.order_by("entity__name")
 
 
@@ -552,14 +495,12 @@ class TeamAccessList(ListAPIView):
                 TeamErrorCodes.TEAM_ACCESS_CHANGE_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class TeamAccessUpdate(APIView):
     """Set a team's access to one entity."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = TeamAccessUpdateSerializer
 
     def put(self, request: Request, team_id: UUID, entity_id: int) -> Response:
@@ -610,14 +551,12 @@ class TeamAccessUpdate(APIView):
         responses={
             200: EntityTeamAccessSerializer(many=True),
             **get_error_responses(EntriesErrorCodes.ENTITY_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntityTeamAccessList(APIView):
     """List the teams with access to an entity."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, CanViewEntityAccess]
 
     def get(self, request: Request, entity_id: int) -> Response:
@@ -639,17 +578,14 @@ class EntityTeamAccessList(APIView):
             **get_error_responses(
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
                 TeamErrorCodes.TEAM_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntityOwner(APIView):
     """Set an entity's owning team (admin)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = EntityOwnerSerializer
 
     def put(self, request: Request, entity_id: int) -> Response:

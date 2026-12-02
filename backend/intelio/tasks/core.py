@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from entries.constants import INTERNAL_ENTRY_CLASS_DEFAULTS, SUBTYPE_DIGEST, SUBTYPE_ENRICHMENT
+from entries.constants import SUBTYPE_DIGEST, SUBTYPE_ENRICHMENT
 from entries.models import EntryClass
 
 from ..constants import INTELIO_ENRICHMENT_MESSAGE_FINISH_FAILED, INTELIO_ENRICHMENT_RESTART_AFTER
@@ -77,7 +77,7 @@ def run_enricher(enricher_id: uuid.UUID, request_id: uuid.UUID):
 @shared_task
 def start_digest(digest_id):
     """Start digest processing for the given digest ID. Runs digest.digest()."""
-    EntryClass.objects.get_or_create(subtype=SUBTYPE_DIGEST, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_DIGEST])
+    EntryClass.objects.internal(SUBTYPE_DIGEST)
     logger.debug("Starting digest %s", digest_id)
     digest = BaseDigest.objects.get(id=digest_id)
     digest.digest()
@@ -86,9 +86,7 @@ def start_digest(digest_id):
 @shared_task
 def start_enrich(enrich_id):
     """Start enrichment: run all enrichers for the request in parallel."""
-    EntryClass.objects.get_or_create(
-        subtype=SUBTYPE_ENRICHMENT, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_ENRICHMENT]
-    )
+    EntryClass.objects.internal(SUBTYPE_ENRICHMENT)
     request = EnrichmentRequest.objects.get(id=enrich_id)
     tasks = [
         run_enricher.si(settings_id, request.id)

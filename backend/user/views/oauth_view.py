@@ -13,10 +13,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from core.throttling import AuthRateThrottle
 
-from ..authentication import CookieJWTAuthentication
 from ..exceptions import (
     AccountNotActivatedException,
     AccountNotLinkedException,
@@ -108,13 +107,10 @@ def _fetch_identity(provider: str, code: str, redirect_uri: str) -> tuple[str, s
                 UserErrorCodes.OAUTH_SIGN_IN_FAILED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class OAuthConnectView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request) -> Response:
         serializer = OAuthConnectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -170,7 +166,6 @@ class OAuthConnectView(APIView):
                 UserErrorCodes.ACCOUNT_NOT_LINKED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
         tags=["auth"],
     ),
@@ -237,13 +232,10 @@ class OAuthLoginView(APIView):
         description="Remove the link between the current user and an external OAuth account.",
         responses={
             204: None,
-            **get_common_error_responses(),
         },
     ),
 )
 class OAuthDisconnectView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def delete(self, request: Request, provider: str) -> Response:
         ExternalIdentity.objects.filter(user=request.user, provider=provider).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

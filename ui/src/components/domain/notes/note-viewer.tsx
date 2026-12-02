@@ -44,7 +44,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth';
 import { apiKey, queryKeys } from '@/hooks/query';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { CradleEditor } from '@/utils/editor/enhancements';
 import extractHeaderHierarchy, { HeaderNode } from '@/utils/editor/outline';
@@ -373,7 +373,7 @@ export default function NoteViewer() {
             setMarkdownContent(linked);
             if (changes > 0) {
                 toast.success(
-                    `${changes} link${changes === 1 ? '' : 's'} ${onlyTimestamps ? 'timestamped.' : 'found in text.'}`,
+                    `${pluralize(changes, 'link')} ${onlyTimestamps ? 'timestamped.' : 'found in text.'}`,
                 );
             } else {
                 toast.info(
@@ -745,7 +745,7 @@ export default function NoteViewer() {
                 );
             else
                 toast.info(
-                    `Uploading ${selected.length} file${selected.length === 1 ? '' : 's'}. Open Files from the note menu to follow progress.`,
+                    `Uploading ${pluralize(selected.length, 'file')}. Open Files from the note menu to follow progress.`,
                 );
             startUploads(selected);
         },

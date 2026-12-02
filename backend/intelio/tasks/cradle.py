@@ -7,7 +7,6 @@ from urllib.parse import ParseResult, parse_qs, unquote, urlparse
 
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
 
 from core.safe_fetch import fetch_url
 from file_transfer.models import FileReference
@@ -87,21 +86,13 @@ def download_file_for_note(note_id, file_identifier, file_url, bucket_name, dige
         if system_settings.files.autoprocess_files:
             fr.process_file()
 
-        with transaction.atomic():
-            instance = BaseDigest.objects.select_for_update().get(pk=digest.pk)
-            instance.summary["files_downloaded"] += 1
-            instance.save(update_fields=["summary"])
-            digest = instance
+        digest = digest.locked_increment("summary", "files_downloaded")
 
     except Exception:
         digest.append_warning("A file linked from a note could not be downloaded.")
         logger.exception("Failed to download file for note %s", note_id)
 
-        with transaction.atomic():
-            instance = BaseDigest.objects.select_for_update().get(pk=digest.pk)
-            instance.summary["files_failed"] += 1
-            instance.save(update_fields=["summary"])
-            digest = instance
+        digest = digest.locked_increment("summary", "files_failed")
 
     if digest.summary["files_scheduled"] == digest.summary["files_downloaded"] + digest.summary["files_failed"]:
         digest.finalize()

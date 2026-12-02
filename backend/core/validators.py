@@ -1,8 +1,10 @@
 """Shared validation utilities for REST API.
 
-Provides validators for page, page_size, int, int list, choice,
+Provides validators for page, page_size, int, int list, bool, choice,
 and string list query parameters with consistent error handling.
 """
+
+from rest_framework.fields import BooleanField
 
 from .exceptions import (
     InvalidPageException,
@@ -163,6 +165,28 @@ def validate_int_list_param(
     return result
 
 
+_TRUE_VALUES = frozenset(str(v).lower() for v in BooleanField.TRUE_VALUES)
+_FALSE_VALUES = frozenset(str(v).lower() for v in BooleanField.FALSE_VALUES)
+
+
+def validate_bool_param(value: str | None, param_name: str = "parameter", default: bool = False) -> bool:
+    """Parse a boolean query parameter, accepting the same spellings as DRF's ``BooleanField``.
+
+    Returns *default* when the value is missing or blank.
+
+    Raises:
+        InvalidRequestException: When the value is not a recognized true/false spelling.
+    """
+    if value is None or not str(value).strip():
+        return default
+    val = str(value).strip().lower()
+    if val in _TRUE_VALUES:
+        return True
+    if val in _FALSE_VALUES:
+        return False
+    raise InvalidRequestException(detail=f'Query parameter "{param_name}" must be true or false.')
+
+
 def validate_choice_param(
     value: str | None,
     choices: list[str],
@@ -220,14 +244,8 @@ def validate_choice_list_param(
     cleaned = validate_str_list_param(values, param_name=param_name, max_length=max_length)
     if not cleaned:
         return []
-    seen: set[str] = set()
-    out: list[str] = []
-    for item in cleaned:
-        v = validate_choice_param(item, choices, param_name=param_name, allow_none=False)
-        if v not in seen:
-            seen.add(v)
-            out.append(v)
-    return out
+    validated = (validate_choice_param(item, choices, param_name=param_name, allow_none=False) for item in cleaned)
+    return list(dict.fromkeys(validated))
 
 
 def validate_str_list_param(

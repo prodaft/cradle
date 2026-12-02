@@ -11,9 +11,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from access.enums import AccessType
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from notifications.models import NoteSharedNotification
-from user.authentication import CookieJWTAuthentication
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 
@@ -55,14 +54,11 @@ def get_shareable_note(user: CradleUser, note_id: UUID, lock: bool = False) -> N
         responses={
             200: NoteShareSerializer(many=True),
             **get_error_responses(*SHARE_ERRORS),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteShareList(APIView):
     """List the shares of a fleeting note."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request, note_id: UUID) -> Response:
         note = get_shareable_note(cast(CradleUser, request.user), note_id)
@@ -77,7 +73,6 @@ class NoteShareList(APIView):
         responses={
             200: NoteShareLinkSerializer(many=True),
             **get_error_responses(*SHARE_ERRORS),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -90,14 +85,12 @@ class NoteShareList(APIView):
         responses={
             201: NoteShareLinkSerializer,
             **get_error_responses(*SHARE_ERRORS, include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
 class NoteShareLinkList(APIView):
     """List or create the share links of a fleeting note."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = NoteShareLinkSerializer
 
     def get(self, request: Request, note_id: UUID) -> Response:
@@ -125,14 +118,11 @@ class NoteShareLinkList(APIView):
         responses={
             204: None,
             **get_error_responses(*SHARE_ERRORS, NotesErrorCodes.SHARE_LINK_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteShareLinkDetail(APIView):
     """Revoke a share link of a fleeting note."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def delete(self, request: Request, note_id: UUID, link_id: UUID) -> Response:
         note = get_shareable_note(cast(CradleUser, request.user), note_id)
@@ -154,14 +144,12 @@ class NoteShareLinkDetail(APIView):
         responses={
             200: NoteShareUpdateSerializer,
             **get_error_responses(NotesErrorCodes.SHARE_LINK_NOT_FOUND, include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteShareJoin(APIView):
     """Redeem a share link of a fleeting note."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = NoteShareJoinSerializer
 
     def post(self, request: Request, note_id: UUID) -> Response:
@@ -208,14 +196,12 @@ class NoteShareJoin(APIView):
         responses={
             200: NoteShareUpdateSerializer,
             **get_error_responses(*SHARE_ERRORS, UserErrorCodes.USER_NOT_FOUND, include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteShareDetail(APIView):
     """Change or remove an existing share of a fleeting note."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = NoteShareUpdateSerializer
 
     def put(self, request: Request, note_id: UUID, user_id: UUID) -> Response:

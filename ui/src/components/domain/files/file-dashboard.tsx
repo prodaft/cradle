@@ -10,11 +10,11 @@ import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { formatDateTime } from '@/lib/utils';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
+import { formatFileSize } from '@/utils/files';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
-import bytes from 'bytes';
 import { FileText, Share2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
@@ -141,7 +141,7 @@ export default function FileDashboard() {
     const fileId = file.id;
     const details = [
         file.mime_type,
-        file.size != null ? bytes.format(file.size, { unitSeparator: ' ' }) : null,
+        file.size != null ? formatFileSize(file.size) : null,
         file.created_at ? `Uploaded ${formatDateTime(file.created_at)}` : null,
     ].filter(Boolean);
     const hashes = [

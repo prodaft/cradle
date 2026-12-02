@@ -16,10 +16,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import search_q
-from core.utils import validate_order_by
+from core.query_lang import apply_search
+from core.utils import apply_ordering
 from file_transfer.serializers import FileUploadInitiateSerializer, FileUploadResponseSerializer
 from file_transfer.storage import DigestStorage
 from file_transfer.uploads import (
@@ -37,6 +37,7 @@ from file_transfer.uploads.exceptions import (
 )
 from notes.models import Note
 from query.exceptions import QueryErrorCodes
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..constants import INTELIO_RELATION_SEARCH_FIELDS
 from ..enums import DigestStatus
@@ -62,7 +63,6 @@ from ..tasks import start_digest
 
 NOTE_SEARCH_FIELDS = ("title", "description")
 
-_SEARCH_PARAMETER_HINT = 'Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards.'
 _LIST_ERROR_RESPONSES = {
     **get_error_responses(
         IntelIOErrorCodes.DIGEST_NOT_FOUND,
@@ -70,7 +70,6 @@ _LIST_ERROR_RESPONSES = {
         CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
         QueryErrorCodes.INVALID_SEARCH_SYNTAX,
     ),
-    **get_common_error_responses(),
 }
 
 
@@ -145,11 +144,12 @@ digest_upload_flow = PresignedUploadFlow(
             UploadErrorCodes.INVALID_FILE_SIZE,
             UploadErrorCodes.QUOTA_EXCEEDED,
         ),
-        **get_common_error_responses(),
     },
     methods=["POST"],
 )
 class DigestUploadAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
     def post(self, request: Request) -> Response:
         file_name, file_size = parse_initiate_request(request.data)
 
@@ -174,11 +174,12 @@ class DigestUploadAPIView(APIView):
             IntelIOErrorCodes.DIGEST_UPLOAD_INCOMPLETE,
             include_validation_error=True,
         ),
-        **get_common_error_responses(),
     },
     methods=["POST"],
 )
 class DigestUploadFinalizeAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
     def post(self, request: Request, upload_id: uuid.UUID) -> Response:
         serializer = DigestUploadFinalizeCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -209,11 +210,12 @@ class DigestUploadFinalizeAPIView(APIView):
     description="Returns a list of all subclasses of BaseDigest with their names.",
     responses={
         200: DigestSubclassSerializer(many=True),
-        **get_common_error_responses(),
     },
 )
 class DigestSubclassesAPIView(APIView):
     """DRF API view that returns all BaseDigest subclasses with their names."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     def get(self, request: Request, *args, **kwargs) -> Response:
         subclasses = BaseDigest.__subclasses__()
@@ -237,15 +239,7 @@ class DigestSubclassesAPIView(APIView):
         summary="List digests",
         description="Create and retrieve digests for the current user.",
         parameters=[
-            OpenApiParameter(
-                name="title",
-                description=(
-                    "Search query over the title. Supports AND/OR/NOT (or -term), "
-                    '"quoted phrases", =exact matches and * wildcards.'
-                ),
-                required=False,
-                type=str,
-            ),
+            search_parameter("Search query over the title.", name="title"),
             OpenApiParameter(
                 name="user",
                 description="Filter by username (case-insensitive partial match)",
@@ -288,7 +282,6 @@ class DigestSubclassesAPIView(APIView):
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
                 CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -300,11 +293,11 @@ class DigestSubclassesAPIView(APIView):
             **get_error_responses(
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class DigestAPIView(GenericAPIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
     parser_classes = [MultiPartParser]
     serializer_class = BaseDigestSerializer
     queryset = BaseDigest.objects.all()
@@ -322,7 +315,6 @@ class DigestAPIView(GenericAPIView):
         else:
             raise DRFValidationError(filterset.errors)
 
-        order_by = request.query_params.get("order_by", "-created_at")
         valid_order_fields = {
             "created_at": "created_at",
             "title": "title",
@@ -330,12 +322,7 @@ class DigestAPIView(GenericAPIView):
             "status": "status",
             "digest_type": "digest_type",
         }
-
-        order_fields = validate_order_by(order_by, valid_order_fields)
-        if order_fields:
-            queryset = queryset.order_by(*order_fields)
-        else:
-            queryset = queryset.order_by("-created_at")
+        queryset = apply_ordering(queryset, request.query_params.get("order_by"), valid_order_fields)
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request)
@@ -367,7 +354,6 @@ class DigestAPIView(GenericAPIView):
         responses={
             200: BaseDigestSerializer,
             **get_error_responses(IntelIOErrorCodes.DIGEST_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -376,11 +362,11 @@ class DigestAPIView(GenericAPIView):
         responses={
             204: {"description": "Digest deleted successfully"},
             **get_error_responses(IntelIOErrorCodes.DIGEST_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class DigestDetailAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
     serializer_class = BaseDigestSerializer
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:
@@ -408,16 +394,7 @@ class DigestDetailAPIView(APIView):
         summary="List digest relations",
         description="Relations created by a digest that the current user can access, oldest first.",
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). "
-                    + _SEARCH_PARAMETER_HINT
-                ),
-                required=False,
-            ),
+            search_parameter("Search either endpoint's name or subtype, or the JSON `details`."),
             *pagination_parameters(max_page_size=100),
         ],
         responses={
@@ -427,15 +404,14 @@ class DigestDetailAPIView(APIView):
     ),
 )
 class DigestRelationsAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:
         digest = _get_digest_or_404(request, digest_id)
         relations = digest.relations.accessible(request.user)
 
-        search = search_q(request.query_params.get("search"), INTELIO_RELATION_SEARCH_FIELDS)
-        if search is not None:
-            relations = relations.filter(search)
+        relations = apply_search(relations, request.query_params.get("search"), INTELIO_RELATION_SEARCH_FIELDS)
 
         relations = relations.select_related("e1__entry_class", "e2__entry_class").order_by("created_at", "id")
 
@@ -450,13 +426,7 @@ class DigestRelationsAPIView(APIView):
         summary="List digest notes",
         description="Notes imported by a digest that the current user can access, newest first.",
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="Search the note title or description (case-insensitive). " + _SEARCH_PARAMETER_HINT,
-                required=False,
-            ),
+            search_parameter("Search the note title or description."),
             *pagination_parameters(max_page_size=100),
         ],
         responses={
@@ -466,15 +436,14 @@ class DigestRelationsAPIView(APIView):
     ),
 )
 class DigestNotesAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, digest_id: uuid.UUID) -> Response:
         digest = _get_digest_or_404(request, digest_id)
         notes = Note.objects.accessible(request.user).filter(digest=digest)
 
-        search = search_q(request.query_params.get("search"), NOTE_SEARCH_FIELDS)
-        if search is not None:
-            notes = notes.filter(search)
+        notes = apply_search(notes, request.query_params.get("search"), NOTE_SEARCH_FIELDS)
 
         notes = notes.select_related("author").order_by("-created_at", "id")
 

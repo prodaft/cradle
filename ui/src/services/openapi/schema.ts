@@ -6328,7 +6328,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description UNAUTHENTICATED */
+            /** @description EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; TWO_FACTOR_REQUIRED; INVALID_TWO_FACTOR_CODE; SIGN_IN_FAILED; UNAUTHENTICATED */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6433,7 +6433,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description UNAUTHENTICATED */
+            /** @description EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; UNAUTHENTICATED */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6606,7 +6606,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description UNAUTHENTICATED */
+            /** @description SESSION_RENEWAL_FAILED; UNAUTHENTICATED */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6746,7 +6746,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Filter by status */
                 status?: components["schemas"]["DigestStatusEnum"];
-                /** @description Search query over the title. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                /** @description Search query over the title. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 title?: string;
                 /** @description Filter by username (case-insensitive partial match) */
                 user?: string;
@@ -6985,7 +6985,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 100. */
                 page_size?: number;
-                /** @description Search the note title or description (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                /** @description Search the note title or description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -7059,7 +7059,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 100. */
                 page_size?: number;
-                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                /** @description Search either endpoint's name or subtype, or the JSON `details`. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -7277,7 +7277,7 @@ export interface operations {
     enrichers_list: {
         parameters: {
             query?: {
-                /** @description Search enrichment types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                /** @description Search enrichment types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -7472,11 +7472,11 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 100. */
                 page_size?: number;
-                /** @description Search titles and usernames, with the same syntax as `title` */
+                /** @description Search titles and usernames. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /** @description Filter by status */
                 status?: components["schemas"]["EnrichmentStatusEnum"];
-                /** @description Search titles (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                /** @description Search titles. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 title?: string;
                 /** @description Filter by user username (case-insensitive partial match) */
                 user?: string;
@@ -7722,7 +7722,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Advanced entry filter (parse_query syntax; ignored if `search` is set) */
                 query?: string;
-                /** @description Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. When set, `query` and `details` are ignored. */
+                /** @description Search either endpoint's name or subtype, or the JSON `details`. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). When set, `query` and `details` are ignored. */
                 search?: string;
             };
             header?: never;
@@ -7955,7 +7955,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_ENTITY_CREATE; ENTRY_TYPE_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8080,7 +8080,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_ENTITY_DELETE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8151,7 +8151,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8356,7 +8356,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8392,7 +8392,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search users by username, or by user ID. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
+                /** @description Search users by username, or by user ID. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -8503,7 +8503,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8860,7 +8860,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search subtype and description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                /** @description Search subtype and description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /** @description Show the count of entries in each class */
                 show_count?: boolean;
@@ -8879,7 +8879,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEntryClassSerializerCountResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8897,7 +8897,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_VIEW_COUNT; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9076,7 +9076,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9134,7 +9134,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_DELETE_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_DELETE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9224,7 +9224,7 @@ export interface operations {
     entry_classes_stream_list: {
         parameters: {
             query?: {
-                /** @description Filter by subtype or description (substring). */
+                /** @description Search subtype and description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /** @description Annotate entry counts (admin only, same as paginated list). */
                 show_count?: boolean;
@@ -9244,6 +9244,15 @@ export interface operations {
                     "application/x-ndjson": components["schemas"]["EntryClassSerializerCount"];
                 };
             };
+            /** @description INVALID_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description UNAUTHENTICATED */
             401: {
                 headers: {
@@ -9253,7 +9262,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_VIEW_COUNT; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9292,7 +9301,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Only files whose note references these entry IDs */
                 references?: string[];
-                /** @description Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes. Supports the search syntax: terms/"phrases" (contains), =exact, wildcards (*.pdf), AND/OR, NOT/-term, parentheses. */
+                /** @description Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /** @description Filter files by status: 'healthy' (has sha256 hash) or 'warning' (missing sha256 hash) */
                 status?: "healthy" | "warning";
@@ -9445,7 +9454,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description FILE_ACCESS_DENIED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9772,7 +9781,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED; FILE_UPLOAD_ACCESS_DENIED */
+            /** @description FILE_UPLOAD_ACCESS_DENIED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9834,7 +9843,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
+                /** @description Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost. */
                 search?: string;
                 /**
                  * @description own: events recorded on the object itself; linked: events propagated from linked objects.
@@ -10047,7 +10056,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith) */
                 query?: string;
-                /** @description Free-text search across entry name, subtype and description (ignored when `query` is set). Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                /** @description Free-text search across entry name, subtype and description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). Ignored when `query` is set. */
                 search?: string;
                 /** @description Source entry ID */
                 src: number;
@@ -10472,7 +10481,7 @@ export interface operations {
     mappings_list: {
         parameters: {
             query?: {
-                /** @description Search mapping types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards. */
+                /** @description Search mapping types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -11000,7 +11009,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Filter notes by referenced entry IDs */
                 references?: string[];
-                /** @description Free-text search over content, title, author and editor username. Supports the search syntax: terms/"phrases" (contains), =exact, wildcards (adm*n), AND/OR, NOT/-term, parentheses. */
+                /** @description Free-text search over content, title, author and editor username. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /** @description Filter by note status (repeat for OR). `published` means non-fleeting notes; `fleeting` limits to fleeting notes you wrote or that were shared with you. Omit this parameter for the default list (accessible notes plus those fleeting notes). */
                 status?: components["schemas"]["NoteListStatusEnum"][];
@@ -11218,7 +11227,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11289,7 +11298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11596,7 +11605,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11634,7 +11643,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search the versions' content. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
+                /** @description Search the versions' content. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /**
                  * @description Draft or published versions.
@@ -11884,7 +11893,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11942,7 +11951,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12022,7 +12031,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12089,7 +12098,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12156,7 +12165,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12238,7 +12247,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12901,7 +12910,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedNotificationResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13113,7 +13122,7 @@ export interface operations {
                 page_size?: number;
                 /** @description Filter by UUID of notes that reference this entry */
                 referenced_in?: string;
-                /** @description Search across name, subtype, and description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards. */
+                /** @description Search across name, subtype, and description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 subtype?: string[];
                 type?: components["schemas"]["EntryTypeEnum"];
@@ -13305,7 +13314,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search query over the report title. Supports AND/OR/NOT, -term, "phrases", wildcards (term*, *term) and =exact. A bare report UUID also matches that report's ID. */
+                /** @description Search query over the report title. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). A bare report UUID also matches that report's ID. */
                 search?: string;
                 /** @description Filter reports by status (e.g. done, working, error) */
                 status?: components["schemas"]["ReportStatusEnum"];
@@ -13453,6 +13462,15 @@ export interface operations {
                     "application/json": components["schemas"]["ReportDetail"];
                 };
             };
+            /** @description INVALID_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description UNAUTHENTICATED */
             401: {
                 headers: {
@@ -13538,7 +13556,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description INTERNAL_SERVER_ERROR */
+            /** @description REPORT_DELETE_FAILED; INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -13669,7 +13687,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search by name or description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact and * wildcards. */
+                /** @description Search by name or description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -14253,7 +14271,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search by team name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
+                /** @description Search by team name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -14270,7 +14288,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14543,7 +14561,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14588,7 +14606,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search entities by name. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
+                /** @description Search entities by name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -14662,7 +14680,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search users by username */
+                /** @description Search users by username. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -14700,7 +14718,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14736,7 +14754,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search members by username. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
+                /** @description Search members by username. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -14845,7 +14863,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14914,7 +14932,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14987,7 +15005,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15031,7 +15049,7 @@ export interface operations {
                  *     * `author` - User
                  */
                 role?: components["schemas"]["UserRoleEnum"];
-                /** @description Search username, email or role. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
+                /** @description Search username, email or role. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -15250,7 +15268,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15321,7 +15339,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15357,7 +15375,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search entities by name or description, or by numeric id. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards. */
+                /** @description Search entities by name or description, or by numeric id. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -15466,7 +15484,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15524,7 +15542,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15582,7 +15600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15653,7 +15671,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15800,7 +15818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15905,7 +15923,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search sessions by device info or IP address. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
+                /** @description Search sessions by device info or IP address. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -16003,7 +16021,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16061,7 +16079,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16367,7 +16385,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16435,7 +16453,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16685,7 +16703,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16753,7 +16771,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -16966,7 +16984,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Search sessions by device info or IP address. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards (case-insensitive). */
+                /** @description Search sessions by device info or IP address. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
             header?: never;
@@ -17059,7 +17077,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description ACTION_NOT_ALLOWED; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;

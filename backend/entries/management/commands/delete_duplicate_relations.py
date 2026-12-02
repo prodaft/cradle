@@ -1,5 +1,7 @@
 """Management command to delete relations that exactly repeat another one."""
 
+from collections import Counter
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
@@ -35,10 +37,7 @@ class Command(BaseCommand):
             cursor.execute(DUPLICATES_SQL)
             duplicates = cursor.fetchall()
 
-        by_reason: dict[str, int] = {}
-        for _, reason in duplicates:
-            by_reason[reason] = by_reason.get(reason, 0) + 1
-        for reason, count in sorted(by_reason.items(), key=lambda item: -item[1]):
+        for reason, count in Counter(reason for _, reason in duplicates).most_common():
             self.stdout.write(f"  {reason}: {count}")
         self.stdout.write(f"{len(duplicates)} duplicate relation(s) found.")
 

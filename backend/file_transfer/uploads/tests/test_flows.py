@@ -8,7 +8,11 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from file_transfer.models import FileReference, PendingUpload
-from file_transfer.uploads.exceptions import QuotaExceededException, UploadNotFoundException
+from file_transfer.uploads.exceptions import (
+    InvalidFileNameException,
+    QuotaExceededException,
+    UploadNotFoundException,
+)
 from file_transfer.uploads.flows import (
     PresignedUploadFlow,
     UploadConfig,
@@ -138,4 +142,10 @@ class SanitizeUploadFilenameTest(SimpleTestCase):
         self.assertEqual(clean("C:\\fakepath\\report.pdf"), "report.pdf")
         self.assertEqual(clean("a\r\nb.txt"), "a__b.txt")
         self.assertEqual(clean("../"), "file")
+        self.assertEqual(clean(".."), "file")
+        self.assertEqual(clean("."), "file")
+        self.assertEqual(clean("a/.."), "file")
+        self.assertEqual(clean("..."), "file")
+        with self.assertRaises(InvalidFileNameException):
+            sanitize_upload_filename("..")
         self.assertEqual(len(clean("x" * 500)), 255)

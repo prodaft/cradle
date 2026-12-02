@@ -11,8 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses, get_error_responses
-from user.authentication import CookieJWTAuthentication
+from core.openapi import get_error_responses
 
 from ..enums import EntryType
 from ..exceptions import (
@@ -42,12 +41,10 @@ from ..serializers import ArtifactSerializer, EntrySerializer
                 EntriesErrorCodes.INVALID_ENTRY,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntryView(generics.CreateAPIView):
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = ArtifactSerializer
 
     def create(self, request: Request) -> Response:
@@ -80,15 +77,12 @@ class EntryView(generics.CreateAPIView):
 class EntryDetailView(APIView):
     """Retrieve a single entry by ID with access control."""
 
-    authentication_classes = [CookieJWTAuthentication]
-
     @extend_schema(
         summary="Retrieve entry details",
         description="Returns detailed information about a specific entry by ID. Access control applies for entities.",
         responses={
             200: EntrySerializer,
             **get_error_responses(EntriesErrorCodes.ENTRY_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
     def get(self, request: Request, entry_id: int) -> Response:

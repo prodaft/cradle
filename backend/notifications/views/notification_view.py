@@ -18,9 +18,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
-from user.authentication import CookieJWTAuthentication
+from core.validators import validate_bool_param
 from user.models import CradleUser
 
 from ..exceptions import NotificationErrorCodes, NotificationNotFoundException
@@ -104,26 +104,20 @@ def _get_notification_or_404(user: CradleUser, notification_id: UUID) -> Message
             **get_error_responses(
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class NotificationList(APIView):
     """List paginated notifications for the authenticated user."""
 
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
         """Return paginated notifications, unread first."""
         user = cast(CradleUser, request.user)
-        unread_only = str(request.query_params.get("unread_only", "")).lower() in (
-            "1",
-            "true",
-            "yes",
-            "on",
-        )
+        unread_only = validate_bool_param(request.query_params.get("unread_only"), "unread_only")
 
         qs = MessageNotification.objects.filter(user=user)
         if unread_only:
@@ -149,8 +143,6 @@ class NotificationList(APIView):
 class NotificationDetail(APIView):
     """Update a single notification (e.g. mark as unread)."""
 
-    authentication_classes = [CookieJWTAuthentication]
-
     @extend_schema(
         summary="Update Notification",
         description="Update a notification's read/unread status by providing its ID.",  # noqa: E501
@@ -161,7 +153,6 @@ class NotificationDetail(APIView):
                 NotificationErrorCodes.NOTIFICATION_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
     def patch(self, request: Request, notification_id: UUID) -> Response:
@@ -184,14 +175,11 @@ class NotificationDetail(APIView):
         request=None,
         responses={
             204: {"description": "Notifications marked as read"},
-            **get_common_error_responses(),
         },
     )
 )
 class NotificationMarkRead(APIView):
     """Mark the user's unread notifications as read."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request) -> Response:
         MessageNotification.objects.filter(user=cast(CradleUser, request.user), is_unread=True).update(is_unread=False)
@@ -204,14 +192,11 @@ class NotificationMarkRead(APIView):
         description="Retrieve the number of unread notifications for the authenticated user.",
         responses={
             200: UnreadNotificationsSerializer,
-            **get_common_error_responses(),
         },
     )
 )
 class NotificationUnread(APIView):
     """Return the count of unread notifications."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         """Return the number of unread notifications for the user."""

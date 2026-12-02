@@ -43,7 +43,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useNdjsonQuery } from '@/hooks/query';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -608,7 +608,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                         </h2>
                         <div className='flex items-center gap-2'>
                             <Badge variant='secondary'>
-                                {totalMappings} mapping{totalMappings !== 1 ? 's' : ''}
+                                {pluralize(totalMappings, 'mapping')}
                             </Badge>
                             {unsavedChanges > 0 && (
                                 <Badge

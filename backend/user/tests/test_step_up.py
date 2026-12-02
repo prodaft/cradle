@@ -70,16 +70,18 @@ class StepUpAuthTest(UserTestCase):
             self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INCORRECT")
         self.assertTrue(CradleUser.objects.filter(pk=self.user.pk).exists())
 
-    def test_real_api_key_skips_step_up(self):
+    def test_real_api_key_cannot_delete_own_account(self):
         key = self.user.generate_api_key()
 
-        response = self.client.post(
-            reverse("user_api_key", kwargs={"user_id": self.user.id}),
+        response = self.client.delete(
+            reverse("user_detail_me"),
             data=json.dumps({}),
             content_type="application/json",
             HTTP_API_KEY=key,
         )
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data["code"], "ACTION_NOT_ALLOWED")
+        self.assertTrue(CradleUser.objects.filter(pk=self.user.pk).exists())
 
     def test_generate_api_key_with_password(self):
         response = self.client.post(

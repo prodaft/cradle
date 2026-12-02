@@ -13,27 +13,13 @@ import { useHotkeys } from 'react-hotkeys-hook';
 export default function Navbar(): React.JSX.Element {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-    useHotkeys(
-        '/',
-        (event) => {
-            const target = event.target as HTMLElement;
-            if (
-                target.tagName === 'INPUT' ||
-                target.tagName === 'TEXTAREA' ||
-                target.isContentEditable
-            ) {
-                return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            setIsSearchOpen(true);
-        },
-        {
-            enableOnFormTags: false,
-            preventDefault: true,
-        },
-        [],
-    );
+    // Match the typed character, not the physical key, so "/" works on every keyboard layout
+    // (e.g. Shift+7 on German ones). Form fields and editors are skipped by default.
+    useHotkeys('/', () => setIsSearchOpen(true), {
+        useKey: true,
+        ignoreModifiers: true,
+        preventDefault: true,
+    });
 
     return (
         <div className='relative flex h-14 items-center gap-3 p-4 sm:gap-4 border-b border-border shrink-0 md:rounded-tl-xl md:rounded-tr-xl'>

@@ -2,7 +2,7 @@
 
 import django_filters
 
-from core.query_lang import search_q
+from core.filters import QuerySearchFilter
 
 from .models import EntryClass
 
@@ -10,21 +10,8 @@ from .models import EntryClass
 class EntryClassFilter(django_filters.FilterSet):
     """Filter entry classes by subtype or description."""
 
-    search = django_filters.CharFilter(
-        method="filter_search",
-        help_text=(
-            "Search subtype and description. Supports AND/OR/NOT (or -term), "
-            '"quoted phrases", =exact matches and * wildcards.'
-        ),
-    )
+    search = QuerySearchFilter(("subtype", "description"), scope="Search subtype and description.")
 
     class Meta:
         model = EntryClass
         fields = []
-
-    _SEARCH_FIELDS = ("subtype", "description")
-
-    def filter_search(self, queryset, name, value):
-        """Boolean/wildcard search (core.query_lang) across subtype and description."""
-        q = search_q(value, self._SEARCH_FIELDS)
-        return queryset if q is None else queryset.filter(q)

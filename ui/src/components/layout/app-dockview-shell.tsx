@@ -42,6 +42,7 @@ import {
     type IDockviewPanelProps,
     type SerializedDockview,
 } from 'dockview-react';
+import debounce from 'lodash/debounce';
 import {
     Archive,
     Building2,
@@ -184,39 +185,15 @@ function writeDockviewLayout(api: DockviewApi): void {
 }
 
 /**
- * Single shared debounce timer for layout persistence. Both structural changes
- * (`onDidLayoutChange`) and per-panel URL updates funnel through this so we never
- * write more than once per debounce window, regardless of how many sources fire.
+ * Debounced layout persistence. Both structural changes (`onDidLayoutChange`) and per-panel URL
+ * updates funnel through this one shared timer, so we never write more than once per debounce
+ * window, regardless of how many sources fire. `.flush()` writes a pending layout immediately and
+ * does nothing when nothing is pending.
  */
-let pendingPersistTimer: number | undefined;
-
-function schedulePersistDockviewLayout(api: DockviewApi): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-    if (pendingPersistTimer !== undefined) {
-        window.clearTimeout(pendingPersistTimer);
-    }
-    pendingPersistTimer = window.setTimeout(() => {
-        pendingPersistTimer = undefined;
-        writeDockviewLayout(api);
-    }, DOCKVIEW_LAYOUT_PERSIST_DEBOUNCE_MS);
-}
-
-/**
- * Cancel any pending debounced write and immediately flush the latest layout
- * to storage. Safe to call multiple times. No-ops if there's nothing pending,
- * because the most recent state has already been written via the debounced
- * path or the initial post-`onReady` write.
- */
-function flushPersistDockviewLayout(api: DockviewApi): void {
-    if (typeof window === 'undefined' || pendingPersistTimer === undefined) {
-        return;
-    }
-    window.clearTimeout(pendingPersistTimer);
-    pendingPersistTimer = undefined;
-    writeDockviewLayout(api);
-}
+const schedulePersistDockviewLayout = debounce(
+    writeDockviewLayout,
+    DOCKVIEW_LAYOUT_PERSIST_DEBOUNCE_MS,
+);
 
 function restoreDockviewLayout(api: DockviewApi, router: AnyRouter): boolean {
     const layout = readStoredDockviewLayout();
@@ -781,7 +758,7 @@ export function AppDockviewShell(): React.JSX.Element {
 
         return () => {
             sub.dispose();
-            flushPersistDockviewLayout(api);
+            schedulePersistDockviewLayout.flush();
         };
     }, [dockApi]);
 

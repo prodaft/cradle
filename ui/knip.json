@@ -3,7 +3,6 @@
     "entry": ["src/entry-client.tsx"],
     "project": ["**/*.{ts,tsx,js,jsx,css}", "!public/**", "!node_modules/**"],
     "ignore": ["src/services/openapi/schema.ts"],
-    "ignoreDependencies": ["buffer"],
     "ignoreIssues": {
         "src/components/ui/**": ["exports"]
     }

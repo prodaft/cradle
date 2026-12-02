@@ -4,7 +4,7 @@ import { SelectContent } from '@/components/custom/select';
 import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { DataTableInstance } from '@/lib/data-table';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 interface DataTablePaginationProps<
     TData extends object,
@@ -46,7 +46,7 @@ export function DataTablePagination<TData extends object>({
                 {rangeLabel}
                 {rangeLabel && selectedCount > 0 ? ' · ' : null}
                 {selectedCount > 0
-                    ? `${selectedCount} of ${table.getFilteredRowModel().rows.length} row(s) selected`
+                    ? `${selectedCount} of ${pluralize(table.getFilteredRowModel().rows.length, 'row')} selected`
                     : null}
             </p>
             <div className='flex items-center gap-2'>

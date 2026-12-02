@@ -45,12 +45,14 @@ handles the free-text remainder.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import assert_never
+from typing import TypeVar, assert_never
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from rest_framework.exceptions import ValidationError
+
+T = TypeVar("T")
 
 MIN_WILDCARD_LITERAL_CHARS = 2
 MAX_QUERY_LENGTH = 512
@@ -380,3 +382,15 @@ def search_q(raw: str | None, fields: Sequence[str], *, param: str = "search") -
     """
     node = parse_search(raw, param=param)
     return None if node is None else to_q(node, fields)
+
+
+def apply_search(queryset: QuerySet, raw: str | None, fields: Sequence[str], *, param: str = "search") -> QuerySet:
+    """Filter *queryset* by :func:`search_q`; unchanged for blank input."""
+    q = search_q(raw, fields, param=param)
+    return queryset if q is None else queryset.filter(q)
+
+
+def filter_matching(items: Iterable[T], raw: str | None, texts: Callable[[T], Sequence[str | None]]) -> list[T]:
+    """In-memory counterpart of :func:`apply_search`: keep the items whose ``texts(item)`` match *raw*."""
+    node = parse_search(raw)
+    return list(items) if node is None else [item for item in items if matches_text(node, texts(item))]

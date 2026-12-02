@@ -6,16 +6,17 @@ from contextlib import contextmanager
 from django.apps import apps
 from django.db import IntegrityError, transaction
 from django.urls import reverse
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses, get_error_responses
-from core.query_lang import matches_text, parse_search
+from core.openapi import get_error_responses, search_parameter
+from core.query_lang import filter_matching
 from core.utils import FORM_FIELD_TYPES, fields_to_form
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 from user.permissions import HasManagerRole
 
 from ..exceptions import (
@@ -111,26 +112,18 @@ def _mapping_conflict_guard():
         summary="Get class mapping subclasses",
         description="Returns a list of all subclasses of ClassMapping with their names.",
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search mapping types by display name or class name. Supports the search syntax: "
-                    'AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards.'
-                ),
-                required=False,
-            ),
+            search_parameter("Search mapping types by display name or class name."),
         ],
         responses={
             200: MappingSubclassSerializer(many=True),
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class ClassMappingSubclassesAPIView(APIView):
     """DRF API view that returns all ClassMapping subclasses with their names."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasManagerRole]
 
@@ -139,9 +132,9 @@ class ClassMappingSubclassesAPIView(APIView):
 
         subclass_data = [{"class": subclass.__name__, "name": subclass.display_name} for subclass in subclasses]
 
-        node = parse_search(request.query_params.get("search"))
-        if node is not None:
-            subclass_data = [s for s in subclass_data if matches_text(node, [s["name"], s["class"]])]
+        subclass_data = filter_matching(
+            subclass_data, request.query_params.get("search"), lambda s: [s["name"], s["class"]]
+        )
 
         serializer = MappingSubclassSerializer(subclass_data, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -157,12 +150,13 @@ class ClassMappingSubclassesAPIView(APIView):
                 IntelIOErrorCodes.UNKNOWN_MAPPING,
                 IntelIOErrorCodes.INVALID_MAPPING_SELECTION,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class MappingKeysSchemaView(APIView):
     """Given a class name, return the possible values in a mapping."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasManagerRole]
 
@@ -184,7 +178,6 @@ class MappingKeysSchemaView(APIView):
                 IntelIOErrorCodes.UNKNOWN_MAPPING,
                 IntelIOErrorCodes.INVALID_MAPPING_SELECTION,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -200,12 +193,13 @@ class MappingKeysSchemaView(APIView):
                 IntelIOErrorCodes.DATA_CONFLICT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class MappingSchemaView(APIView):
     """Given a class name, return the possible values in a mapping."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasManagerRole]
 
@@ -249,7 +243,6 @@ class MappingSchemaView(APIView):
                 IntelIOErrorCodes.INVALID_MAPPING_SELECTION,
                 IntelIOErrorCodes.MAPPING_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -265,7 +258,6 @@ class MappingSchemaView(APIView):
                 IntelIOErrorCodes.DATA_CONFLICT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -278,12 +270,13 @@ class MappingSchemaView(APIView):
                 IntelIOErrorCodes.INVALID_MAPPING_SELECTION,
                 IntelIOErrorCodes.MAPPING_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class MappingDetailView(APIView):
     """Read, update or delete one mapping of a given class."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasManagerRole]
 

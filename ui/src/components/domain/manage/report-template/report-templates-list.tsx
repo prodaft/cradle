@@ -19,11 +19,13 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import {
     CopyIcon,
     EyeIcon,
@@ -32,11 +34,10 @@ import {
     TrashIcon,
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import CreateReportTemplateDialog from './create-report-template-dialog';
 import {
     REPORT_TEMPLATE_SOURCE_HINTS,
@@ -96,40 +97,29 @@ export default function ReportTemplatesList() {
 
     const { mutate: makeDefault } = useMakeDefaultReportTemplate();
 
-    const deleteTemplates = useMutation({
-        mutationFn: async (ids: string[]) => {
-            await Promise.all(
-                ids.map(async (id) => {
-                    const { error, response } = await fetchClient.DELETE(
-                        '/reports/templates/{template_id}/',
-                        { params: { path: { template_id: id } } },
-                    );
-                    if (error) throw { response, error };
-                }),
+    const deleteTemplates = useBulkDelete(
+        async (id) => {
+            const { error, response } = await fetchClient.DELETE(
+                '/reports/templates/{template_id}/',
+                { params: { path: { template_id: id } } },
             );
+            if (error) throw { response, error };
         },
-        onSuccess: (_, ids) => {
-            if (page > 1 && ids.length >= rows.length) goToPage(page - 1);
-            toast.success(
-                ids.length === 1
-                    ? 'Report template deleted'
-                    : `${ids.length} report templates deleted`,
-            );
+        { singular: 'report template' },
+        {
+            onSuccess: ({ deleted }) => {
+                if (page > 1 && deleted.length >= rows.length) goToPage(page - 1);
+            },
+            onSettled: () => {
+                for (const queryKey of [
+                    queryKeys.reportTemplates.list(),
+                    queryKeys.reportTemplates.details(),
+                ]) {
+                    queryClient.invalidateQueries({ queryKey });
+                }
+            },
         },
-        onSettled: (_, __, ids) => {
-            setRowSelection((prev) => {
-                const next = { ...prev };
-                for (const id of ids) delete next[id];
-                return next;
-            });
-            for (const queryKey of [
-                queryKeys.reportTemplates.list(),
-                queryKeys.reportTemplates.details(),
-            ]) {
-                queryClient.invalidateQueries({ queryKey });
-            }
-        },
-    });
+    );
 
     const duplicate = useCallback((template: ReportTemplateSummary) => {
         setCopyFrom(template);
@@ -316,8 +306,7 @@ export default function ReportTemplatesList() {
                 }}
             >
                 <ActionBarSelection>
-                    {selected.length} template{selected.length !== 1 ? 's' : ''}{' '}
-                    selected
+                    {pluralize(selected.length, 'template')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>

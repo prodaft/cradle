@@ -19,9 +19,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import search_q
+from core.query_lang import apply_search
 from core.throttling import AuthRateThrottle
 from core.utils import validate_order_by
 from mail.models import AccountActivatedMail
@@ -29,7 +29,7 @@ from management.serializers import ManagementActionResponseSerializer
 from management.settings import system_settings
 from notifications.models import MessageNotification, NewUserNotification
 
-from ..authentication import CookieJWTAuthentication
+from ..authentication import API_KEY_AUTHENTICATION_CLASSES
 from ..exceptions import (
     ActionNotAllowedException,
     CurrentPasswordIncorrectException,
@@ -66,7 +66,7 @@ from ..serializers import (
     UserUpdateSerializer,
 )
 from ..utils.link_tokens import LinkTokenStatus, password_reset_tokens
-from ..utils.lookup import resolve_visible_user
+from ..utils.lookup import resolve_managed_user, resolve_visible_user
 from ..utils.step_up import require_step_up, validate_step_up
 from ..utils.tokens import current_refresh_jti, record_session, set_token_cookies, token_expires_at
 
@@ -84,7 +84,6 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -97,7 +96,6 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
                 UserErrorCodes.USER_ALREADY_EXISTS,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -175,6 +173,7 @@ class UserList(ListCreateAPIView):
 class SignupView(APIView):
     authentication_classes = []
     permission_classes = []
+    include_common_error_responses = False
     throttle_classes = [AuthRateThrottle]
 
     def post(self, request: Request) -> Response:
@@ -222,7 +221,6 @@ class SignupView(APIView):
         auth=[],
         responses={
             200: UserConfigSerializer,
-            **get_common_error_responses(),
         },
     ),
 )
@@ -249,7 +247,6 @@ class UserConfigView(APIView):
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -263,7 +260,6 @@ class UserConfigView(APIView):
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -278,7 +274,6 @@ class UserConfigView(APIView):
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -292,10 +287,7 @@ class UserDetail(APIView):
 
     def patch(self, request: Request, user_id: str | UUID) -> Response:
         editor = cast(CradleUser, request.user)
-        edited = resolve_visible_user(editor, user_id)
-
-        if not editor.can_manage(edited):
-            raise ActionNotAllowedException(detail="You do not have permission to edit this user.")
+        edited = resolve_managed_user(editor, user_id, "You do not have permission to edit this user.")
 
         if "password" in request.data:
             raise ActionNotAllowedException(
@@ -317,17 +309,13 @@ class UserDetail(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         if user.is_active and not was_active and user.email_confirmed:
-            # The user can now sign in, but could not see an in-app notification before, so tell them by email.
             transaction.on_commit(AccountActivatedMail(user).dispatch_safely)
         json_user = UserRetrieveSerializer(user).data
         return Response(json_user, status=status.HTTP_200_OK)
 
     def delete(self, request: Request, user_id: str | UUID) -> Response:
         user = cast(CradleUser, request.user)
-        target = resolve_visible_user(user, user_id)
-
-        if not user.can_manage(target):
-            raise ActionNotAllowedException(detail="You do not have permission to delete this user.")
+        target = resolve_managed_user(user, user_id, "You do not have permission to delete this user.")
 
         validate_step_up(request, user, request.data, is_self=user.pk == target.pk)
 
@@ -345,7 +333,6 @@ class UserDetail(APIView):
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -359,7 +346,6 @@ class UserDetail(APIView):
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -374,12 +360,17 @@ class UserDetail(APIView):
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class UserMeDetail(UserDetail):
-    """Same as UserDetail but with distinct operation_ids for /users/me/ to avoid schema collisions."""
+    """Same as UserDetail but with distinct operation_ids for /users/me/ to avoid schema collisions.
+
+    Unlike UserDetail it accepts API keys, so scripts can check who they are. Deleting the account still needs a
+    password (step-up refuses API keys), and a self-edit can only change preferences.
+    """
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
 
 @extend_schema_view(
@@ -393,14 +384,11 @@ class UserMeDetail(UserDetail):
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class ChangePasswordView(APIView):
     """An endpoint for users to change their password if they know their old password."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request) -> Response:
         user: CradleUser = request.user
@@ -436,14 +424,12 @@ class ChangePasswordView(APIView):
                 UserErrorCodes.INVALID_PASSWORD,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class AdminSetPasswordView(APIView):
     """Set another user's password (admins only)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def post(self, request: Request, user_id: UUID) -> Response:
@@ -473,7 +459,6 @@ class AdminSetPasswordView(APIView):
 class _AdminUserAction(APIView):
     """An admin action on one user account (``POST /users/<id>/<action>/``)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
 
@@ -488,7 +473,6 @@ class _AdminUserAction(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.EMAIL_DELIVERY_UNAVAILABLE,
             ),
-            **get_common_error_responses(),
         },
     )
 )
@@ -512,7 +496,6 @@ class UserPasswordResetEmailView(_AdminUserAction):
                 UserErrorCodes.EMAIL_ALREADY_CONFIRMED,
                 UserErrorCodes.EMAIL_DELIVERY_UNAVAILABLE,
             ),
-            **get_common_error_responses(),
         },
     )
 )
@@ -537,7 +520,6 @@ class UserConfirmationEmailView(_AdminUserAction):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     )
 )
@@ -585,7 +567,6 @@ class UserSimulateView(_AdminUserAction):
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -597,7 +578,6 @@ class UserSimulateView(_AdminUserAction):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -605,11 +585,7 @@ class APIKey(APIView):
     serializer_class = APIKeyResponseSerializer
 
     def _get_user_and_check_permission(self, user: CradleUser, user_id: str | UUID) -> CradleUser:
-        target = resolve_visible_user(user, user_id)
-
-        if not user.can_manage(target):
-            raise ActionNotAllowedException(detail="You do not have permission to manage access keys for this user.")
-        return target
+        return resolve_managed_user(user, user_id, "You do not have permission to manage access keys for this user.")
 
     def post(self, request: Request, user_id: str | UUID) -> Response:
         user = cast(CradleUser, request.user)
@@ -642,7 +618,6 @@ class APIKey(APIView):
             UserErrorCodes.EMAIL_CONFIRMATION_FAILED,
             include_validation_error=True,
         ),
-        **get_common_error_responses(),
     },
     tags=["auth"],
 )
@@ -679,7 +654,6 @@ class EmailConfirm(APIView):
         responses={
             200: {"description": "Password reset email sent"},
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
         tags=["auth"],
     ),
@@ -718,7 +692,6 @@ class PasswordResetRequest(APIView):
                 UserErrorCodes.INVALID_PASSWORD_RESET_LINK,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
         tags=["auth"],
     ),
@@ -757,7 +730,6 @@ class PasswordResetConfirm(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -771,19 +743,13 @@ class PasswordResetConfirm(APIView):
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class DefaultNoteTemplateView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def get(self, request: Request, user_id: str | UUID) -> Response:
         initiator = cast(CradleUser, request.user)
-        user = resolve_visible_user(initiator, user_id)
-
-        if not initiator.can_manage(user):
-            raise ActionNotAllowedException(detail="You do not have permission to view this template.")
+        user = resolve_managed_user(initiator, user_id, "You do not have permission to view this template.")
 
         return Response(
             {"template": user.default_note_template},
@@ -792,10 +758,7 @@ class DefaultNoteTemplateView(APIView):
 
     def patch(self, request: Request, user_id: str | UUID) -> Response:
         editor = cast(CradleUser, request.user)
-        edited = resolve_visible_user(editor, user_id)
-
-        if not editor.can_manage(edited):
-            raise ActionNotAllowedException(detail="You do not have permission to edit this template.")
+        edited = resolve_managed_user(editor, user_id, "You do not have permission to edit this template.")
 
         serializer = DefaultNoteTemplateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -818,7 +781,6 @@ class DefaultNoteTemplateView(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -832,7 +794,6 @@ class DefaultNoteTemplateView(APIView):
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -846,16 +807,7 @@ class UserMeDefaultNoteTemplateView(DefaultNoteTemplateView):
         summary="List user sessions",
         description="Returns a list of active sessions for the specified user. Users can view their own sessions; admins can view any user's sessions.",
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search sessions by device info or IP address. Supports AND/OR/NOT, -term, "
-                    '"phrases", =exact and * wildcards (case-insensitive).'
-                ),
-                required=False,
-            ),
+            search_parameter("Search sessions by device info or IP address."),
             OpenApiParameter(
                 name="order_by",
                 type=str,
@@ -872,12 +824,10 @@ class UserMeDefaultNoteTemplateView(DefaultNoteTemplateView):
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class UserSessionsListView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, user_id: str | UUID) -> Response:
@@ -887,9 +837,7 @@ class UserSessionsListView(APIView):
 
         sessions = UserSession.objects.active().filter(user=user).order_by("-last_activity_at")
 
-        search = search_q(request.query_params.get("search"), ("device_info", "ip_address"))
-        if search is not None:
-            sessions = sessions.filter(search)
+        sessions = apply_search(sessions, request.query_params.get("search"), ("device_info", "ip_address"))
 
         order_by = request.query_params.get("order_by")
         if order_by:
@@ -924,7 +872,6 @@ class UserSessionsListView(APIView):
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -943,20 +890,14 @@ class UserMeSessionsListView(UserSessionsListView):
                 UserErrorCodes.SESSION_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class UserSessionRevokeView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def delete(self, request: Request, user_id: str | UUID, session_id: UUID) -> Response:
         """Revoke a specific session."""
         initiator = cast(CradleUser, request.user)
-        user = resolve_visible_user(initiator, user_id)
-
-        if not initiator.can_manage(user):
-            raise ActionNotAllowedException(detail="You do not have permission to revoke sessions for this user.")
+        user = resolve_managed_user(initiator, user_id, "You do not have permission to revoke sessions for this user.")
 
         if not UserSession.objects.filter(id=session_id, user=user).revoke():
             raise SessionNotFoundException(detail="That session could not be found.")
@@ -974,7 +915,6 @@ class UserSessionRevokeView(APIView):
                 UserErrorCodes.SESSION_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )

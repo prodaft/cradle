@@ -96,3 +96,10 @@ class APIKeyAuthentication(BaseAuthentication):
             return (user, None)
 
         raise AuthenticationFailed(detail="The API key is not valid.")
+
+
+API_KEY_AUTHENTICATION_CLASSES = [CookieJWTAuthentication, APIKeyAuthentication]
+"""Authentication for views that API-key clients (scripts, integrations) may call: the cookie, plus an API key.
+
+Every other view is cookie-only through ``DEFAULT_AUTHENTICATION_CLASSES``.
+"""

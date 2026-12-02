@@ -18,7 +18,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.exceptions import UnauthenticatedException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from core.throttling import AuthRateThrottle
 
 from ..exceptions import (
@@ -58,7 +58,6 @@ logger = logging.getLogger(__name__)
                 UserErrorCodes.SIGN_IN_FAILED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
         summary="Obtain JWT Pair",
         tags=["auth"],
@@ -129,7 +128,6 @@ class TokenObtainPairLogView(TokenObtainPairView):
                 UserErrorCodes.SESSION_RENEWAL_FAILED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
         tags=["auth"],
     ),
@@ -209,7 +207,6 @@ class TokenRefreshLogView(TokenRefreshView):
         auth=[],
         responses={
             204: {"description": "Successfully logged out"},
-            **get_common_error_responses(),
         },
         summary="Logout",
         tags=["auth"],

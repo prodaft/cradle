@@ -28,12 +28,13 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/utils/auth';
 import {
     ClockCounterClockwiseIcon,
@@ -44,11 +45,10 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import AddUserForm from './add-user-form';
 
 type UserRow = components['schemas']['UserRetrieve'];
@@ -127,27 +127,20 @@ export default function UsersList() {
         [checkedIds, rows, selfId],
     );
 
-    const deleteUsers = useMutation({
-        mutationFn: async (userIds: string[]) => {
-            await Promise.all(
-                userIds.map(async (userId) => {
-                    const { error, response } = await fetchClient.DELETE(
-                        '/users/{user_id}/',
-                        { params: { path: { user_id: userId } } },
-                    );
-                    if (error) throw { response, error };
-                }),
-            );
+    const deleteUsers = useBulkDelete(
+        async (userId) => {
+            const { error, response } = await fetchClient.DELETE('/users/{user_id}/', {
+                params: { path: { user_id: userId } },
+            });
+            if (error) throw { response, error };
         },
-        onSuccess: (_, userIds) => {
-            toast.success(
-                `Successfully deleted ${userIds.length} user${userIds.length > 1 ? 's' : ''}`,
-            );
+        { singular: 'user' },
+        {
+            onSettled: () => {
+                queryClient.invalidateQueries({ queryKey: queryKeys.users.apiList() });
+            },
         },
-        onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.users.apiList() });
-        },
-    });
+    );
 
     const openSettings = useCallback(
         (id: string | number, tab?: string) => {
@@ -347,7 +340,7 @@ export default function UsersList() {
     const message =
         deleteCount === 1
             ? 'Are you sure you want to delete this user? This action is irreversible.'
-            : `Are you sure you want to delete ${deleteCount} user${deleteCount !== 1 ? 's' : ''}? This action is irreversible.`;
+            : `Are you sure you want to delete ${pluralize(deleteCount, 'user')}? This action is irreversible.`;
 
     return (
         <div className='w-full h-full'>
@@ -390,8 +383,7 @@ export default function UsersList() {
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} user
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'user')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -432,9 +424,7 @@ export default function UsersList() {
                 confirmPhrase={phrase}
                 onConfirm={() => {
                     if (pendingDeleteIds.length > 0) {
-                        deleteUsers.mutate(pendingDeleteIds, {
-                            onSuccess: () => clearSelection(),
-                        });
+                        deleteUsers.mutate(pendingDeleteIds);
                     }
                     setPendingDeleteIds([]);
                     setIsDeleteOpen(false);

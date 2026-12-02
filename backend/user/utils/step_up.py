@@ -5,7 +5,7 @@ from typing import Any
 from rest_framework.request import Request
 
 from ..authentication import APIKeyAuthentication
-from ..exceptions import CurrentPasswordIncorrectException
+from ..exceptions import ActionNotAllowedException, CurrentPasswordIncorrectException
 from ..models import CradleUser
 from ..serializers import StepUpSerializer
 
@@ -17,10 +17,14 @@ def require_step_up(
 ) -> None:
     """Validate the user's password for a self-service sensitive action.
 
-    Skipped for accounts without a password and for requests actually authenticated by an API key (scripts cannot
-    answer a password prompt). The ``Api-Key`` header alone is not enough: a cookie session could send a fake one.
+    Refused outright for requests authenticated by an API key: a script cannot answer a password prompt, and a
+    leaked key must not be enough to delete the account or replace the key. (Only a real API-key authentication
+    counts; a cookie session that also sends an ``Api-Key`` header still has to give its password.) Skipped for
+    accounts without a password.
     """
-    if isinstance(request.successful_authenticator, APIKeyAuthentication) or not user.has_usable_password():
+    if isinstance(request.successful_authenticator, APIKeyAuthentication):
+        raise ActionNotAllowedException(detail="API keys cannot do this. Sign in and confirm with your password.")
+    if not user.has_usable_password():
         return
     if not password:
         raise CurrentPasswordIncorrectException(detail="Your password is required to confirm this action.")

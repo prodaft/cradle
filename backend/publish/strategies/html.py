@@ -352,14 +352,8 @@ class HTMLPublish(BasePublishStrategy):
 
     def _collect_entries(self, body: str) -> list[dict[str, str]]:
         """Unique cradle entries in the report, sorted by type then name."""
-        seen: set[tuple[str, str]] = set()
-        entries: list[dict[str, str]] = []
-        for entry_type, text in _ENTRY_RE.findall(body):
-            item = (unescape(entry_type), unescape(text))
-            if item in seen:
-                continue
-            seen.add(item)
-            entries.append({"type": item[0], "text": item[1]})
+        unique = dict.fromkeys((unescape(entry_type), unescape(text)) for entry_type, text in _ENTRY_RE.findall(body))
+        entries = [{"type": entry_type, "text": text} for entry_type, text in unique]
         entries.sort(key=lambda entry: (entry["type"].lower(), entry["text"].lower()))
         return entries
 

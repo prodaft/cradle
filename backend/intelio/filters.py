@@ -2,7 +2,7 @@
 
 import django_filters
 
-from core.query_lang import search_q
+from core.filters import QuerySearchFilter
 
 from .enums import DigestStatus
 from .models.base import BaseDigest
@@ -15,13 +15,7 @@ class BaseDigestFilter(django_filters.FilterSet):
     (username icontains), status (exact), creation time (exact or range).
     """
 
-    title = django_filters.CharFilter(
-        method="filter_title",
-        help_text=(
-            "Search query over the title. Supports AND/OR/NOT (or -term), "
-            '"quoted phrases", =exact matches and * wildcards.'
-        ),
-    )
+    title = QuerySearchFilter(("title",), scope="Search query over the title.")
     user = django_filters.CharFilter(
         field_name="user__username", lookup_expr="icontains", help_text="Filter by the username of the digest's user"
     )
@@ -44,10 +38,3 @@ class BaseDigestFilter(django_filters.FilterSet):
             "created_at_gte",
             "created_at_lte",
         ]
-
-    _TITLE_SEARCH_FIELDS = ("title",)
-
-    def filter_title(self, queryset, name, value):
-        """Boolean/wildcard search (core.query_lang) over the digest title."""
-        q = search_q(value, self._TITLE_SEARCH_FIELDS, param=name)
-        return queryset if q is None else queryset.filter(q)

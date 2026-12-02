@@ -39,12 +39,5 @@ class EnrichmentRequestQuerySet(models.QuerySet):
         )
 
 
-class EnrichmentRequestManager(models.Manager):
+class EnrichmentRequestManager(models.Manager.from_queryset(EnrichmentRequestQuerySet)):
     """Manager for EnrichmentRequest with accessible_by filtering."""
-
-    def get_queryset(self):
-        return EnrichmentRequestQuerySet(self.model, using=self._db)
-
-    def get_accessible_by(self, user: CradleUser):
-        """Return enrichment requests accessible to the given user."""
-        return self.get_queryset().accessible_by(user)

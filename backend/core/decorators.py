@@ -1,65 +1,47 @@
 """Celery task decorators for distributed locking and debouncing.
 
-Provides distributed_lock (Redis-based lock) and debounce_task
+Provides distributed_lock (Redis lock around a task) and debounce_task
 (debounce Celery task execution within a time window).
 """
 
 import functools
 import hashlib
+import inspect
 import json
-from inspect import getfullargspec
 
 import redis
 from celery import current_task
 from django.conf import settings
 from django.db import close_old_connections
-from redis_lock import Lock
 
 
 def distributed_lock(lock_name_template, timeout=3600, retry_countdown=60, expire=7200, max_retries=3):
-    """Distributed lock decorator using Redis.
+    """Run the task under a Redis lock named from its arguments; retry the task if the lock stays taken.
 
     Args:
-        lock_name_template: String template for lock name (e.g. "task_{arg_name}").
-        timeout: Maximum lock duration in seconds.
-        retry_countdown: Retry delay if lock is held.
-        expire: Lock expiration in seconds.
-        max_retries: Maximum number of retries if lock cannot be acquired.
+        lock_name_template: Lock name template filled from the task's arguments (e.g. "task_{arg_name}").
+        timeout: Seconds to wait for the lock before scheduling a retry.
+        retry_countdown: Delay in seconds before that retry.
+        expire: Seconds after which a held lock expires, so a crashed worker cannot hold it forever.
+        max_retries: Maximum number of retries if the lock cannot be acquired.
     """
 
     def decorator(task_func):
+        signature = inspect.signature(task_func)
+
         @functools.wraps(task_func)
         def wrapper(*args, **kwargs):
             try:
-                # Resolve lock name from task arguments
-                argspec = getfullargspec(task_func)
-                arg_dict = {}
-
-                # Populate positional arguments
-                for i, arg in enumerate(args):
-                    if i < len(argspec.args):
-                        arg_name = argspec.args[i]
-                        arg_dict[arg_name] = arg
-
-                # Add keyword arguments
-                arg_dict.update(kwargs)
-
-                # Format lock name
-                lock_name = lock_name_template.format(**arg_dict)
-
-                # Create Redis client
+                lock_name = lock_name_template.format(**signature.bind_partial(*args, **kwargs).arguments)
                 redis_client = redis.Redis.from_url(settings.REDIS_URL)
-
-                # Acquire lock
-                lock = Lock(redis_client, lock_name, expire=expire)
-                if lock.acquire(blocking=True, timeout=timeout):
+                # The "lock:" prefix matches the keys of the python-redis-lock package used before.
+                lock = redis_client.lock(f"lock:{lock_name}", timeout=expire)
+                if lock.acquire(blocking_timeout=timeout):
                     try:
-                        result = task_func(*args, **kwargs)
-                        return result
+                        return task_func(*args, **kwargs)
                     finally:
                         lock.release()
                 else:
-                    # Get the current number of retries (default to 0 if not available)
                     retries = getattr(current_task.request, "retries", 0)
                     if retries < max_retries:
                         current_task.retry(countdown=retry_countdown)

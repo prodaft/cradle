@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import dns.resolver
-from _base.enricher_base import main, make_relation
+from _base.enricher_base import main, make_relation, missing_mapping_warning, unmapped_types_warning
 
 
 def enrich(job: dict) -> dict:
@@ -32,72 +32,42 @@ def enrich(job: dict) -> dict:
     warnings = []
     unmapped_types: set[str] = set()
 
-    ipv4_class = dns_typemapping.get("A")
-    ipv6_class = dns_typemapping.get("AAAA")
+    lookups = [
+        (record_type, dns_typemapping.get(record_type))
+        for record_type, enabled in (("A", resolve_ipv4), ("AAAA", resolve_ipv6))
+        if enabled
+    ]
 
     if not dns_typemapping:
-        warnings.append(
-            "No DNS type mappings are configured. "
-            "IP address extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("DNS", "IP address extraction"))
 
     for entry in entries:
         hostname = entry["name"]
 
-        if resolve_ipv4:
-            if ipv4_class:
-                try:
-                    answers = resolver.resolve(hostname, "A")
-                    for answer in answers:
-                        ip = answer.to_text()
-                        relations.append(
-                            make_relation(
-                                e1_name=hostname,
-                                e1_class=entry["entry_class"],
-                                e2_name=ip,
-                                e2_class=ipv4_class,
-                                details={"record_type": "A", "ip": ip, "domain": hostname},
-                            )
+        for record_type, target_class in lookups:
+            if not target_class:
+                unmapped_types.add(record_type)
+                continue
+            try:
+                answers = resolver.resolve(hostname, record_type)
+                for answer in answers:
+                    ip = answer.to_text()
+                    relations.append(
+                        make_relation(
+                            e1_name=hostname,
+                            e1_class=entry["entry_class"],
+                            e2_name=ip,
+                            e2_class=target_class,
+                            details={"record_type": record_type, "ip": ip, "domain": hostname},
                         )
-                except dns.resolver.NXDOMAIN:
-                    pass
-                except dns.resolver.NoAnswer:
-                    pass
-                except Exception as exc:
-                    warnings.append(f"DNS A lookup failed for {hostname}: {exc}")
-            elif "A" not in unmapped_types:
-                unmapped_types.add("A")
-
-        if resolve_ipv6:
-            if ipv6_class:
-                try:
-                    answers = resolver.resolve(hostname, "AAAA")
-                    for answer in answers:
-                        ip = answer.to_text()
-                        relations.append(
-                            make_relation(
-                                e1_name=hostname,
-                                e1_class=entry["entry_class"],
-                                e2_name=ip,
-                                e2_class=ipv6_class,
-                                details={"record_type": "AAAA", "ip": ip, "domain": hostname},
-                            )
-                        )
-                except dns.resolver.NXDOMAIN:
-                    pass
-                except dns.resolver.NoAnswer:
-                    pass
-                except Exception as exc:
-                    warnings.append(f"DNS AAAA lookup failed for {hostname}: {exc}")
-            elif "AAAA" not in unmapped_types:
-                unmapped_types.add("AAAA")
+                    )
+            except dns.resolver.NXDOMAIN, dns.resolver.NoAnswer:
+                pass
+            except Exception as exc:
+                warnings.append(f"DNS {record_type} lookup failed for {hostname}: {exc}")
 
     if unmapped_types:
-        warnings.append(
-            f"Some DNS record types were skipped because no mapping exists for them: "
-            f"{', '.join(sorted(unmapped_types))}. "
-            f"An administrator can add DNS type mappings in the admin site."
-        )
+        warnings.append(unmapped_types_warning("DNS record types", "DNS", unmapped_types))
 
     return {"relations": relations, "warnings": warnings, "errors": []}
 

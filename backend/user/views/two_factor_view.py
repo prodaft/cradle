@@ -8,9 +8,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 
-from ..authentication import CookieJWTAuthentication
 from ..exceptions import (
     TwoFactorAlreadyEnabledException,
     TwoFactorCodeIncorrectException,
@@ -33,13 +32,10 @@ from ..utils.step_up import require_step_up, validate_step_up
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class Enable2FAView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request) -> Response:
         if request.user.two_factor_enabled:
             raise TwoFactorAlreadyEnabledException(detail="Two-factor authentication is already enabled.")
@@ -65,13 +61,10 @@ class Enable2FAView(APIView):
                 UserErrorCodes.TWO_FACTOR_CODE_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class Verify2FASetupView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request) -> Response:
         serializer = Verify2FASerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -107,13 +100,10 @@ class Verify2FASetupView(APIView):
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class Disable2FAView(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request) -> Response:
         if not request.user.two_factor_enabled:
             raise TwoFactorNotEnabledException(detail="Two-factor authentication is not enabled.")

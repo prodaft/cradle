@@ -4,6 +4,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Coalesce
 from django_filters import rest_framework as filters
 
+from core.openapi import SEARCH_SYNTAX_HINT
 from core.query_lang import And, Node, Not, Or, parse_search, to_q
 
 from .enums import EventType
@@ -66,8 +67,7 @@ class HistoryEventFilter(filters.FilterSet):
         method="filter_search",
         help_text=(
             "Search object id, content type, event type and details; a copy on a linked object is searched "
-            'by its source event\'s. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards '
-            "(case-insensitive). ``details`` is "
+            f"by its source event's. {SEARCH_SYNTAX_HINT} ``details`` is "
             f"only searched when every term has at least {HISTORY_DETAILS_MIN_TERM_LENGTH} characters, "
             "to limit scan cost."
         ),

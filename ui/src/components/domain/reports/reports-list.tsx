@@ -23,6 +23,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
@@ -33,7 +34,7 @@ import {
     sortToUrl,
     type SearchState,
 } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import {
@@ -44,7 +45,7 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import startCase from 'lodash/startCase';
 import { useCallback, useMemo, useState } from 'react';
@@ -77,7 +78,6 @@ export default function ReportsList() {
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
         usePageRowSelection([page, pageSize, appliedSearch, statusFilter]);
-    const queryClient = useQueryClient();
 
     const searchState = useMemo<SearchState>(() => {
         const values: Record<string, string[]> = {};
@@ -172,8 +172,8 @@ export default function ReportsList() {
 
     const { goToPage, changePageSize } = useSearchParamPaging('reports');
 
-    const { mutateAsync: deleteReport } = useMutation({
-        mutationFn: async (id: string) => {
+    const deleteReports = useBulkDelete(
+        async (id) => {
             const { error, response } = await fetchClient.DELETE(
                 '/reports/{report_id}/',
                 {
@@ -182,49 +182,17 @@ export default function ReportsList() {
             );
             if (error) throw { response, error };
         },
-        meta: { suppressNotification: true },
-    });
+        { singular: 'report' },
+        {
+            meta: { invalidateQueries: [{ queryKey: queryKeys.reports.lists() }] },
+        },
+    );
 
     const confirmDelete = useCallback((ids: string | string[]) => {
         const list = Array.isArray(ids) ? ids : [ids];
         setPendingDeleteIds(list);
         setIsDeleteOpen(true);
     }, []);
-
-    const deleteReports = async (ids: string[]) => {
-        try {
-            const results = await Promise.allSettled(ids.map((id) => deleteReport(id)));
-
-            const successes = results.filter((r) => r.status === 'fulfilled').length;
-            const failures = results.filter((r) => r.status === 'rejected').length;
-
-            if (failures === 0) {
-                toast.success(
-                    `${successes > 1 ? 'Reports' : 'Report'} deleted successfully`,
-                );
-            } else if (successes === 0) {
-                toast.error(
-                    `Failed to delete ${failures} report${failures > 1 ? 's' : ''}`,
-                );
-            } else {
-                toast.info(
-                    `Deleted ${successes} report${successes > 1 ? 's' : ''}, ${failures} failed`,
-                );
-            }
-
-            await queryClient.invalidateQueries({
-                queryKey: queryKeys.reports.lists(),
-            });
-
-            clearSelection();
-        } catch (error) {
-            const parsed = await parseAPIError(error);
-            toast.error(getDisplayMessage(parsed));
-        } finally {
-            setIsDeleteOpen(false);
-            setPendingDeleteIds([]);
-        }
-    };
 
     const { mutateAsync: retryReport } = useMutation({
         mutationFn: async (id: string) => {
@@ -259,15 +227,13 @@ export default function ReportsList() {
 
                 if (failures === 0) {
                     toast.success(
-                        `Retry requested for ${successes} report${successes > 1 ? 's' : ''}.`,
+                        `Retry requested for ${pluralize(successes, 'report')}.`,
                     );
                 } else if (successes === 0) {
-                    toast.error(
-                        `Failed to retry ${failures} report${failures > 1 ? 's' : ''}.`,
-                    );
+                    toast.error(`Failed to retry ${pluralize(failures, 'report')}.`);
                 } else {
                     toast.info(
-                        `Retry requested for ${successes} report${successes > 1 ? 's' : ''}, ${failures} failed.`,
+                        `Retry requested for ${pluralize(successes, 'report')}, ${failures} failed.`,
                     );
                 }
 
@@ -502,8 +468,7 @@ export default function ReportsList() {
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} report
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'report')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -544,12 +509,16 @@ export default function ReportsList() {
                 onOpenChange={setIsDeleteOpen}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                        {pendingDeleteIds.length > 1 ? 'reports' : 'report'}? This
-                        action is irreversible.
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'report')}? This action is
+                        irreversible.
                     </>
                 }
-                onConfirm={() => deleteReports(pendingDeleteIds)}
+                onConfirm={() => {
+                    deleteReports.mutate(pendingDeleteIds);
+                    setIsDeleteOpen(false);
+                    setPendingDeleteIds([]);
+                }}
             />
         </div>
     );

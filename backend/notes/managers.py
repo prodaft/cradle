@@ -58,19 +58,7 @@ class NoteQuerySet(models.QuerySet):
         return self.non_fleeting().exclude(id__in=accessible_ids)
 
 
-class NoteManager(models.Manager):
-    def get_queryset(self):
-        """Return NoteQuerySet with custom methods (for_entry, accessible, etc.)."""
-        return NoteQuerySet(self.model, using=self._db)
-
-    def accessible(self, user: CradleUser) -> models.QuerySet:
-        """Notes visible to ``user`` (bitmask + entity links + orphan author-only rule)."""
-        return self.get_queryset().accessible(user)
-
-    def restricted(self, user: CradleUser) -> models.QuerySet:
-        """Non-fleeting notes hidden from ``user``."""
-        return self.get_queryset().restricted(user)
-
+class NoteManager(models.Manager.from_queryset(NoteQuerySet)):
     def get_accessible_notes(self, user: CradleUser, entry_id: Optional[UUID] = None) -> models.QuerySet:
         """Get notes of an entity that the user has access to.
 
@@ -91,11 +79,3 @@ class NoteManager(models.Manager):
             qs = self.get_queryset()
 
         return qs.accessible(user).order_by("-created_at").distinct()
-
-    def fleeting(self) -> models.QuerySet:
-        """Return only fleeting notes."""
-        return self.get_queryset().fleeting()
-
-    def non_fleeting(self) -> models.QuerySet:
-        """Return only non-fleeting notes."""
-        return self.get_queryset().non_fleeting()

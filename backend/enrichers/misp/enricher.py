@@ -13,15 +13,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import datetime
 
 import pymisp
-from _base.enricher_base import enrichment_entry, main, make_relation
-
-OPENCTI_RESULT_TRIM_OBSERVABLE = [
-    "objectMarkingIds",
-    "objectLabelIds",
-    "externalReferencesIds",
-    "indicatorsIds",
-    "parent_types",
-]
+from _base.enricher_base import (
+    enrichment_entry,
+    error_result,
+    main,
+    make_relation,
+    missing_mapping_warning,
+    sentinel_relation,
+    unmapped_types_warning,
+)
 
 
 def _get_misp_types_for_class(entry_class: str, misp_typemapping: dict[str, list[str]]) -> list[str]:
@@ -75,18 +75,15 @@ def enrich(job: dict) -> dict:
     extract_artifacts = settings.get("extract_artifacts", False)
 
     if not api_key:
-        return {"relations": [], "warnings": [], "errors": ["Add your MISP API key before running this enrichment."]}
+        return error_result("Add your MISP API key before running this enrichment.")
     if not instance_url:
-        return {"relations": [], "warnings": [], "errors": ["Add your MISP server URL before running this enrichment."]}
+        return error_result("Add your MISP server URL before running this enrichment.")
 
     warnings = []
     relations = []
 
     if not misp_typemapping:
-        warnings.append(
-            "No MISP type mappings are configured. "
-            "Type filtering and artifact extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("MISP", "Type filtering and artifact extraction"))
 
     try:
         misp_instance = pymisp.PyMISP(
@@ -97,7 +94,7 @@ def enrich(job: dict) -> dict:
             timeout=timeout,
         )
     except Exception as exc:
-        return {"relations": [], "warnings": [], "errors": [f"Could not connect to MISP: {exc}"]}
+        return error_result(f"Could not connect to MISP: {exc}")
 
     for entry in entries:
         try:
@@ -116,15 +113,7 @@ def enrich(job: dict) -> dict:
                 "total_results": len(result_search) if isinstance(result_search, list) else 0,
             }
 
-            relations.append(
-                make_relation(
-                    e1_name=entry["name"],
-                    e1_class=entry["entry_class"],
-                    e2_name=sentinel["name"],
-                    e2_class=sentinel["entry_class"],
-                    details=result,
-                )
-            )
+            relations.append(sentinel_relation(entry, sentinel, details=result))
 
             if extract_artifacts and isinstance(result_search, list):
                 unmapped_types: set[str] = set()
@@ -160,11 +149,7 @@ def enrich(job: dict) -> dict:
                             unmapped_types.add(attr_type)
 
                 if unmapped_types:
-                    warnings.append(
-                        f"Some MISP attribute types were skipped because no mapping exists for them: "
-                        f"{', '.join(sorted(unmapped_types))}. "
-                        f"An administrator can add MISP type mappings in the admin site."
-                    )
+                    warnings.append(unmapped_types_warning("MISP attribute types", "MISP", unmapped_types))
 
         except Exception as exc:
             warnings.append(f"MISP query failed for {entry['name']}: {exc}")

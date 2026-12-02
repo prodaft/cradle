@@ -11,7 +11,14 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pycti
-from _base.enricher_base import enrichment_entry, main, make_relation
+from _base.enricher_base import (
+    enrichment_entry,
+    error_result,
+    main,
+    make_relation,
+    missing_mapping_warning,
+    sentinel_relation,
+)
 from pycti.api.opencti_api_client import File
 
 TRIM_OBSERVABLE = [
@@ -48,22 +55,15 @@ def enrich(job: dict) -> dict:
     extract_observables = settings.get("extract_observables", False)
 
     if not api_key:
-        return {"relations": [], "warnings": [], "errors": ["Add your OpenCTI API key before running this enrichment."]}
+        return error_result("Add your OpenCTI API key before running this enrichment.")
     if not instance_url:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": ["Add your OpenCTI server URL before running this enrichment."],
-        }
+        return error_result("Add your OpenCTI server URL before running this enrichment.")
 
     warnings = []
     relations = []
 
     if extract_observables and not opencti_rev_typemapping:
-        warnings.append(
-            "No OpenCTI type mappings are configured. "
-            "Observable extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("OpenCTI", "Observable extraction"))
 
     try:
         opencti_instance = pycti.OpenCTIApiClient(
@@ -73,7 +73,7 @@ def enrich(job: dict) -> dict:
             proxies={},
         )
     except Exception as exc:
-        return {"relations": [], "warnings": [], "errors": [f"Could not connect to OpenCTI: {exc}"]}
+        return error_result(f"Could not connect to OpenCTI: {exc}")
 
     for entry in entries:
         try:
@@ -103,15 +103,7 @@ def enrich(job: dict) -> dict:
                 "instance_url": instance_url,
             }
 
-            relations.append(
-                make_relation(
-                    e1_name=entry["name"],
-                    e1_class=entry["entry_class"],
-                    e2_name=sentinel["name"],
-                    e2_class=sentinel["entry_class"],
-                    details=result,
-                )
-            )
+            relations.append(sentinel_relation(entry, sentinel, details=result))
 
             if extract_observables and opencti_rev_typemapping:
                 for observable in observables:

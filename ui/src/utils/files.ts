@@ -2,6 +2,8 @@
  * File upload and handling utilities
  */
 
+import bytes from 'bytes';
+
 /**
  * Upload a file to a presigned URL (e.g., MinIO)
  *
@@ -65,12 +67,10 @@ function uploadFileWithProgress(
     });
 }
 
-export function formatFileSize(bytes: number): string {
-    if (bytes <= 0 || !Number.isFinite(bytes)) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
-    return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`;
+/** A file size for display, e.g. "1.56 KB": the one format used for file sizes across the UI. */
+export function formatFileSize(size: number): string {
+    if (size <= 0 || !Number.isFinite(size)) return '0 B';
+    return bytes.format(size, { unitSeparator: ' ' })!;
 }
 
 export type FileKind =

@@ -14,7 +14,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from entries.exceptions import EntriesErrorCodes, EntryNotFoundException
 from entries.lookup import get_readable_entry
@@ -23,7 +23,6 @@ from notes.exceptions import NoteNotFoundException, NotesErrorCodes
 from notes.lookup import get_readable_note
 from notes.models import Note, NoteRevision
 from notes.revisions import readable_revisions, revision_details_of, revision_id_from_details, visible_revisions
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 
 from .enums import EventType
@@ -54,7 +53,6 @@ from .serializers import HISTORY_PAGE_RESPONSE, HistoryEventSerializer
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
                 NotesErrorCodes.NOTE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -66,7 +64,6 @@ class HistoryListView(ListAPIView):
     filterset_class = HistoryEventFilter
     pagination_class = TotalPagesPagination
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):

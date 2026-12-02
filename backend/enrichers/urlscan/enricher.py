@@ -13,7 +13,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import time
 
 import requests
-from _base.enricher_base import enrichment_entry, main, make_relation
+from _base.enricher_base import (
+    enrichment_entry,
+    error_result,
+    main,
+    make_relation,
+    missing_mapping_warning,
+    sentinel_relation,
+    unmapped_types_warning,
+)
 
 API_URL = "https://urlscan.io/api/v1"
 
@@ -135,11 +143,7 @@ def enrich(job: dict) -> dict:
     extract_artifacts = settings.get("extract_artifacts", True)
 
     if analysis_mode == "submit_result" and not api_key:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": ["Add your URLScan API key before submitting a URL for scanning."],
-        }
+        return error_result("Add your URLScan API key before submitting a URL for scanning.")
 
     headers = {"Content-Type": "application/json", "User-Agent": "CRADLE/v1.x"}
     if api_key:
@@ -149,10 +153,7 @@ def enrich(job: dict) -> dict:
     relations = []
 
     if extract_artifacts and not urlscan_typemapping:
-        warnings.append(
-            "No URLScan type mappings are configured. "
-            "Artifact extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("URLScan", "Artifact extraction"))
 
     for entry in entries:
         try:
@@ -167,15 +168,7 @@ def enrich(job: dict) -> dict:
             if not result:
                 continue
 
-            relations.append(
-                make_relation(
-                    e1_name=entry["name"],
-                    e1_class=entry["entry_class"],
-                    e2_name=sentinel["name"],
-                    e2_class=sentinel["entry_class"],
-                    details=result,
-                )
-            )
+            relations.append(sentinel_relation(entry, sentinel, details=result))
 
             if extract_artifacts and urlscan_typemapping:
                 all_unmapped: list[str] = []
@@ -192,11 +185,7 @@ def enrich(job: dict) -> dict:
                     all_unmapped.extend(unmapped)
 
                 if all_unmapped:
-                    warnings.append(
-                        f"Some observable types were skipped because no mapping exists for them: "
-                        f"{', '.join(set(all_unmapped))}. "
-                        f"An administrator can add URLScan type mappings in the admin site."
-                    )
+                    warnings.append(unmapped_types_warning("observable types", "URLScan", all_unmapped))
 
         except requests.RequestException as exc:
             warnings.append(f"URLScan API request failed for {entry['name']}: {exc}")

@@ -4,7 +4,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..models import DownloadStrategies
 from ..serializers import (
@@ -18,12 +18,13 @@ from ..serializers import (
         description="Returns available upload and download strategies for publishing reports.",  # noqa: E501
         responses={
             200: PublishStrategiesResponseSerializer,
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportFormatsAPIView(APIView):
     """List the formats a report can be generated in."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     def get(self, request: Request) -> Response:
         """Return available download strategies."""

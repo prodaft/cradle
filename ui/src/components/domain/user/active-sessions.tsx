@@ -25,7 +25,7 @@ import {
     type SearchSchema,
     type SearchState,
 } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -143,7 +143,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     }
                 } else if (failures === 0) {
                     toast.success(
-                        `Successfully revoked ${successes} session${successes > 1 ? 's' : ''}`,
+                        `Successfully revoked ${pluralize(successes, 'session')}`,
                     );
                 } else if (successes === 0) {
                     const firstRejected = results.find(
@@ -153,7 +153,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     toast.error(getDisplayMessage(parsed));
                 } else {
                     toast.warning(
-                        `Revoked ${successes} session${successes > 1 ? 's' : ''}, ${failures} failed`,
+                        `Revoked ${pluralize(successes, 'session')}, ${failures} failed`,
                     );
                 }
 
@@ -381,8 +381,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} session
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'session')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>

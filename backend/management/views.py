@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, NotFoundException
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from entries.tasks import (
     delete_hanging_artifacts,
     propagate_all_access_vectors_task,
@@ -24,7 +24,6 @@ from entries.tasks import (
 )
 from file_transfer.tasks import reprocess_all_files_task
 from notifications.tasks import notify_user_task
-from user.authentication import CookieJWTAuthentication
 from user.permissions import HasAdminRole
 
 from .models import Setting
@@ -54,7 +53,6 @@ def _validate_setting(value, default) -> str | None:
 class SettingsView(APIView):
     """Get or update namespaced settings (notes, users, files). Admin only."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     @extend_schema(
@@ -65,7 +63,6 @@ class SettingsView(APIView):
                 response=system_settings_serializer(partial=False),
                 description="Nested settings dictionary with defaults applied.",
             ),
-            **get_common_error_responses(),
         },
     )
     def get(self, request: Request, *args, **kwargs) -> Response:
@@ -104,7 +101,6 @@ class SettingsView(APIView):
                 description="Successfully updated all settings.",
             ),
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
         examples=[
             OpenApiExample(
@@ -176,7 +172,6 @@ class SettingsView(APIView):
 class ActionView(APIView):
     """Execute admin management actions (refresh graph, reprocess files, etc.)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     @classmethod
@@ -250,6 +245,5 @@ ActionView = extend_schema(
         200: ManagementActionResponseSerializer,
         202: ManagementActionResponseSerializer,
         **get_error_responses(CoreErrorCodes.NOT_FOUND),
-        **get_common_error_responses(),
     },
 )(ActionView)

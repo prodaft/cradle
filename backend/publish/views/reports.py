@@ -12,15 +12,16 @@ from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
 from core.openapi import (
-    get_common_error_responses,
     get_error_responses,
     pagination_parameters,
+    search_parameter,
 )
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
-from core.utils import validate_order_by
-from core.validators import validate_choice_param
+from core.utils import apply_ordering
+from core.validators import validate_bool_param, validate_choice_param
 from notes.models import Note
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..exceptions import (
     ExportFormatNotFoundException,
@@ -47,15 +48,8 @@ from ..tasks import generate_report
         summary="Get published reports",
         description="Returns a paginated list of published reports for the authenticated user, ordered by creation date descending. Can be filtered by a search query over the report title, or by exact report ID.",  # noqa: E501
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search query over the report title. Supports AND/OR/NOT, -term, "
-                    '"phrases", wildcards (term*, *term) and =exact. A bare report UUID '
-                    "also matches that report's ID."
-                ),
+            search_parameter(
+                "Search query over the report title.", note="A bare report UUID also matches that report's ID."
             ),
             *pagination_parameters(),
             OpenApiParameter(
@@ -84,7 +78,6 @@ from ..tasks import generate_report
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
                 CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -98,12 +91,13 @@ from ..tasks import generate_report
                 PublishErrorCodes.EXPORT_FORMAT_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportListAPIView(generics.ListAPIView):
     """List published reports (search, filter, ordering) or create one from selected notes."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     serializer_class = ReportListSerializer
     pagination_class = TotalPagesPagination
@@ -132,7 +126,6 @@ class ReportListAPIView(generics.ListAPIView):
         if status_filter:
             queryset = queryset.filter(status=status_filter)
 
-        order_by = request.query_params.get("order_by", "-created_at")
         valid_order_fields = {
             "created_at": "created_at",
             "title": "title",
@@ -141,12 +134,7 @@ class ReportListAPIView(generics.ListAPIView):
             "anonymized": "anonymized",
             "user": "user__username",
         }
-
-        order_fields = validate_order_by(order_by, valid_order_fields)
-        if order_fields:
-            queryset = queryset.order_by(*order_fields)
-        else:
-            queryset = queryset.order_by("-created_at")
+        queryset = apply_ordering(queryset, request.query_params.get("order_by"), valid_order_fields)
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request)
@@ -213,12 +201,13 @@ class ReportListAPIView(generics.ListAPIView):
                 PublishErrorCodes.REPORT_ALREADY_GENERATING,
                 PublishErrorCodes.REPORT_ALREADY_COMPLETED,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class ReportRetryAPIView(APIView):
     """Retry failed report generation by re-queuing the Celery task."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     def post(self, request: Request, report_id: UUID) -> Response:
         """Reset report status, re-queue generation task, and return updated report."""
@@ -258,8 +247,7 @@ class ReportRetryAPIView(APIView):
         ],
         responses={
             200: ReportDetailSerializer,
-            **get_error_responses(PublishErrorCodes.REPORT_NOT_FOUND),
-            **get_common_error_responses(),
+            **get_error_responses(PublishErrorCodes.REPORT_NOT_FOUND, CoreErrorCodes.INVALID_REQUEST),
         },
     ),
     delete=extend_schema(
@@ -271,20 +259,20 @@ class ReportRetryAPIView(APIView):
                 PublishErrorCodes.REPORT_NOT_FOUND,
                 PublishErrorCodes.REPORT_DELETE_FAILED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportDetailAPIView(generics.RetrieveDestroyAPIView):
     """Retrieve or delete a specific report belonging to the authenticated user."""
 
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
     serializer_class = ReportDetailSerializer
     lookup_url_kwarg = "report_id"
 
     def retrieve(self, request: Request, *args, **kwargs) -> Response:
         """Return report details; include presigned download URL if download_url=true."""
-        val = request.query_params.get("download_url", "")
-        download_url = str(val).lower() in ("true", "1", "yes")
+        download_url = validate_bool_param(request.query_params.get("download_url"), "download_url")
         return Response(
             ReportDetailSerializer(self.get_object(), context={"download_url": download_url}).data,
             status=status.HTTP_200_OK,

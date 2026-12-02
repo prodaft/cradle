@@ -26,11 +26,13 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -39,11 +41,10 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import AddTeamForm from './add-team-form';
 
 type Team = components['schemas']['Team'];
@@ -78,34 +79,27 @@ export default function TeamsList() {
 
     const rows = (teamsPage?.results ?? []) as TeamRow[];
 
-    const deleteTeams = useMutation({
-        mutationFn: async (teamIds: string[]) => {
-            await Promise.all(
-                teamIds.map(async (teamId) => {
-                    const { error, response } = await fetchClient.DELETE(
-                        '/teams/{team_id}/',
-                        { params: { path: { team_id: teamId } } },
-                    );
-                    if (error) throw { response, error };
-                }),
-            );
+    const deleteTeams = useBulkDelete(
+        async (teamId) => {
+            const { error, response } = await fetchClient.DELETE('/teams/{team_id}/', {
+                params: { path: { team_id: teamId } },
+            });
+            if (error) throw { response, error };
         },
-        onSuccess: (_, teamIds) => {
-            toast.success(
-                `Successfully deleted ${teamIds.length} team${teamIds.length > 1 ? 's' : ''}`,
-            );
+        { singular: 'team' },
+        {
+            onSettled: () => {
+                for (const queryKey of [
+                    ...queryKeys.teams.all(),
+                    queryKeys.access.entityUsers(),
+                    queryKeys.access.users(),
+                    queryKeys.entities.details(),
+                ]) {
+                    queryClient.invalidateQueries({ queryKey });
+                }
+            },
         },
-        onSettled: () => {
-            for (const queryKey of [
-                ...queryKeys.teams.all(),
-                queryKeys.access.entityUsers(),
-                queryKeys.access.users(),
-                queryKeys.entities.details(),
-            ]) {
-                queryClient.invalidateQueries({ queryKey });
-            }
-        },
-    });
+    );
 
     const confirmDelete = useCallback((ids: string[]) => {
         if (ids.length === 0) return;
@@ -316,8 +310,7 @@ export default function TeamsList() {
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} team
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'team')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -345,9 +338,7 @@ export default function TeamsList() {
                 confirmPhrase={phrase}
                 onConfirm={() => {
                     if (pendingDeleteIds.length > 0) {
-                        deleteTeams.mutate(pendingDeleteIds, {
-                            onSettled: () => clearSelection(),
-                        });
+                        deleteTeams.mutate(pendingDeleteIds);
                     }
                     setPendingDeleteIds([]);
                     setIsDeleteOpen(false);

@@ -10,9 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from access.enums import AccessType
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from notifications.models import AccessRequestNotification
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 
 from ..exceptions import NoteNotFoundException, NotesErrorCodes
@@ -32,14 +31,11 @@ from ..models import Note
         responses={
             201: {"description": "Access request sent successfully"},
             **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
 )
 class RequestNoteAccess(APIView):
     """Request access to the entities of a restricted note; notifies users who can grant it."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         """Request access to a restricted note's entities. See schema."""

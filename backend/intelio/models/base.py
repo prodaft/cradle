@@ -61,7 +61,45 @@ class EntitiesAccessVectorMixin:
         self.relations.update(access_vector=self.access_vector)
 
 
-class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LifecycleModel):
+class LockedJSONFieldsMixin:
+    """Race-free updates of JSON fields that concurrent tasks write to: each change locks the row first."""
+
+    def _locked_row(self):
+        """Fetch this row again, locked until the surrounding transaction ends (call inside ``transaction.atomic``)."""
+        return self._meta.concrete_model._default_manager.select_for_update().get(pk=self.pk)
+
+    def _locked_append(self, field: str, value, key: str | None = None) -> None:
+        """Append ``value`` to the list in JSON ``field`` unless it is already there, and refresh it on ``self``.
+
+        Without ``key`` the field is a list; with ``key`` it is a dict of lists and ``value`` goes into ``key``'s list.
+        """
+        current = getattr(self, field)
+        if value in (current if key is None else current.get(key, [])):
+            return
+        with transaction.atomic():
+            instance = self._locked_row()
+            data = getattr(instance, field)
+            if key is None:
+                items = data
+            else:
+                data = data or {}
+                setattr(instance, field, data)
+                items = data.setdefault(key, [])
+            if value not in items:
+                items.append(value)
+                instance.save(update_fields=[field])
+            setattr(self, field, data)
+
+    def locked_increment(self, field: str, key: str, amount: int = 1):
+        """Add ``amount`` to counter ``key`` of JSON dict ``field``; return the locked, freshly loaded row."""
+        with transaction.atomic():
+            instance = self._locked_row()
+            getattr(instance, field)[key] += amount
+            instance.save(update_fields=[field])
+        return instance
+
+
+class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONFieldsMixin, LifecycleModel):
     """An import of multiple external objects and connections, bulk "digested" into the platform."""
 
     infer_entities = False
@@ -122,12 +160,7 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LifecycleModel)
     @property
     def entry(self) -> Entry:
         """Return the entry representing this digest."""
-        entry_class, _ = EntryClass.objects.get_or_create(subtype=SUBTYPE_DIGEST, defaults={"type": EntryType.ARTIFACT})
-        entry, _ = Entry.objects.get_or_create(
-            name=f"{self.digest_type} Digest {self.title} [{self.id}]",
-            entry_class=entry_class,
-        )
-        return entry
+        return Entry.objects.internal(SUBTYPE_DIGEST, f"{self.digest_type} Digest {self.title} [{self.id}]")
 
     @classmethod
     def from_db(cls, db, field_names, values):
@@ -243,28 +276,10 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LifecycleModel)
         self.cleanup_local_file()
 
     def append_error(self, error):
-        if error in self.errors:
-            return
-        with transaction.atomic():
-            # Use select_for_update to lock the row and prevent race conditions
-            instance = BaseDigest.objects.select_for_update().get(pk=self.pk)
-            if error not in instance.errors:
-                instance.errors.append(error)
-                instance.save(update_fields=["errors"])
-            # Update the current instance to reflect the change
-            self.errors = instance.errors
+        self._locked_append("errors", error)
 
     def append_warning(self, warning):
-        if warning in self.warnings:
-            return
-        with transaction.atomic():
-            # Use select_for_update to lock the row and prevent race conditions
-            instance = BaseDigest.objects.select_for_update().get(pk=self.pk)
-            if warning not in instance.warnings:
-                instance.warnings.append(warning)
-                instance.save(update_fields=["warnings"])
-            # Update the current instance to reflect the change
-            self.warnings = instance.warnings
+        self._locked_append("warnings", warning)
 
 
 class BaseEnricher(SubclassLookupMixin):
@@ -426,7 +441,7 @@ class EnrichmentRequestArtifactSchema(BaseModel):
     name: str
 
 
-class EnrichmentRequest(EntitiesAccessVectorMixin, LifecycleModel):
+class EnrichmentRequest(EntitiesAccessVectorMixin, LockedJSONFieldsMixin, LifecycleModel):
     """A request to enrich exactly one artifact using configured enrichers."""
 
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4)
@@ -504,13 +519,7 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LifecycleModel):
     @property
     def entry(self):
         """Return the entry representing this enrichment request."""
-        entry_class, _ = EntryClass.objects.get_or_create(
-            subtype=SUBTYPE_ENRICHMENT, defaults={"type": EntryType.ARTIFACT}
-        )
-        entry, _ = Entry.objects.get_or_create(
-            name=f"Enrichment Request {self.title} [{self.id}]", entry_class=entry_class
-        )
-        return entry
+        return Entry.objects.internal(SUBTYPE_ENRICHMENT, f"Enrichment Request {self.title} [{self.id}]")
 
     def entries(self, classes: set[str] | None = None):
         req = self.artifact
@@ -570,7 +579,7 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LifecycleModel):
         terminal = frozenset({EnrichmentStatus.DONE.value, EnrichmentStatus.ERROR.value})
         notify_instance: EnrichmentRequest | None = None
         with transaction.atomic():
-            instance = EnrichmentRequest.objects.select_for_update().get(pk=self.pk)
+            instance = self._locked_row()
             if instance.completed_at is not None:
                 # Already ended (e.g. failed as stuck): a late report must not change or re-notify it.
                 return
@@ -618,33 +627,10 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LifecycleModel):
         self.set_enricher_status(enricher_type, EnrichmentStatus.ERROR)
 
     def append_error(self, error, enricher_type: str):
-        if error in self.errors.get(enricher_type, []):
-            return
-        with transaction.atomic():
-            # Use select_for_update to lock the row and prevent race conditions
-            instance = EnrichmentRequest.objects.select_for_update().get(pk=self.pk)
-            instance.errors = instance.errors or {}
-            instance.errors[enricher_type] = instance.errors.get(enricher_type, [])
-
-            if error not in instance.errors[enricher_type]:
-                instance.errors[enricher_type].append(error)
-                instance.save(update_fields=["errors"])
-            # Update the current instance to reflect the change
-            self.errors = instance.errors
+        self._locked_append("errors", error, key=enricher_type)
 
     def append_warning(self, warning, enricher_type: str):
-        if warning in self.warnings.get(enricher_type, []):
-            return
-        with transaction.atomic():
-            # Use select_for_update to lock the row and prevent race conditions
-            instance = EnrichmentRequest.objects.select_for_update().get(pk=self.pk)
-            instance.warnings = instance.warnings or {}
-            instance.warnings[enricher_type] = instance.warnings.get(enricher_type, [])
-            if warning not in instance.warnings[enricher_type]:
-                instance.warnings[enricher_type].append(warning)
-                instance.save(update_fields=["warnings"])
-            # Update the current instance to reflect the change
-            self.warnings = instance.warnings
+        self._locked_append("warnings", warning, key=enricher_type)
 
     def _send_enrichment_notification(self, instance):
         """Send notification when enrichment completes or fails.

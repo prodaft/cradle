@@ -18,11 +18,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import And, Exact, Phrase, Term, parse_search, search_q, to_q
-from core.utils import validate_order_by
+from core.query_lang import And, Exact, Phrase, Term, apply_search, parse_search, to_q
+from core.utils import apply_ordering, validate_order_by
 from core.validators import (
+    validate_bool_param,
     validate_choice_list_param,
     validate_choice_param,
     validate_int_list_param,
@@ -38,7 +39,6 @@ from file_transfer.exceptions import FileTransferErrorCodes
 from file_transfer.models import FileReference
 from knowledge_graph.serializers import SubGraphSerializer
 from management.serializers import ManagementActionResponseSerializer
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 from user.permissions import HasAdminRole
 
@@ -84,7 +84,10 @@ _RESTRICTED_NOTE_ALLOWED_PARAMS = frozenset(
 
 def _wants_restricted_notes(request) -> bool:
     """Whether the request asks for restricted notes and can get any."""
-    return request.query_params.get("include_restricted") == "true" and request.user.can_see_restricted_notes
+    return (
+        validate_bool_param(request.query_params.get("include_restricted"), "include_restricted")
+        and request.user.can_see_restricted_notes
+    )
 
 
 def _is_plain_text(node) -> bool:
@@ -138,7 +141,7 @@ def _filter_by_entry_links(request, user: CradleUser, queryset):
         queryset = queryset.non_fleeting()
         entry_id = validate_int_param(request.query_params.get("linked_to"), param_name="linked_to")
         entry = get_readable_entry(user, entry_id)
-        if request.query_params.get("linked_to_exact_match", "false") == "true":
+        if validate_bool_param(request.query_params.get("linked_to_exact_match"), "linked_to_exact_match"):
             return (
                 queryset.annotate(entity_count=Count("entries", filter=Q(entries__entry_class__type=EntryType.ENTITY)))
                 .filter(entries=entry)
@@ -263,16 +266,7 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
                 required=False,
                 default="-created_at",
             ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Free-text search over content, title, author and editor username. Supports the search "
-                    'syntax: terms/"phrases" (contains), =exact, wildcards (adm*n), AND/OR, NOT/-term, parentheses.'
-                ),
-                required=False,
-            ),
+            search_parameter("Free-text search over content, title, author and editor username."),
             OpenApiParameter(
                 name="include_restricted",
                 type=bool,
@@ -295,7 +289,6 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
                 CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -305,14 +298,12 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
         responses={
             201: FleetingNoteSerializer,
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
 class NoteList(APIView):
     """List and create notes; supports filtering and pagination."""
 
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
@@ -352,9 +343,7 @@ class NoteList(APIView):
             file = FileReference.objects.filter(id=file_id).first()
             queryset = queryset.holding_file(file) if file else queryset.none()
 
-        search = search_q(request.query_params.get("search"), NOTE_SEARCH_FIELDS)
-        if search is not None:
-            queryset = queryset.filter(search)
+        queryset = apply_search(queryset, request.query_params.get("search"), NOTE_SEARCH_FIELDS)
 
         filterset = NoteFilter(request.query_params, queryset=queryset)
 
@@ -461,7 +450,6 @@ class NoteList(APIView):
             **get_error_responses(
                 NotesErrorCodes.NOTE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -476,7 +464,6 @@ class NoteList(APIView):
                 NotesErrorCodes.NOTE_EDIT_CONFLICT,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -488,14 +475,12 @@ class NoteList(APIView):
                 NotesErrorCodes.NOTE_NOT_FOUND,
                 NotesErrorCodes.CANNOT_EDIT_NOTE,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class NoteDetail(APIView):
     """Retrieve, update, or delete a single note."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = NoteRetrieveSerializer
 
     def get(self, request: Request, note_id: UUID) -> Response:
@@ -559,14 +544,11 @@ class NoteDetail(APIView):
                 NotesErrorCodes.NOTE_NOT_FOUND,
                 NotesErrorCodes.NOTE_IS_EMPTY,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class NotePublish(APIView):
     """Publish a fleeting note as a regular note (triggers processing pipeline)."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
@@ -601,14 +583,11 @@ class NotePublish(APIView):
                 NotesErrorCodes.NOTE_NOT_FOUND,
                 NotesErrorCodes.NOTE_IS_PROCESSING,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteUnpublish(APIView):
     """Turn a published note back into a fleeting note, removing what processing added to the graph."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
@@ -645,14 +624,12 @@ class NoteUnpublish(APIView):
         responses={
             202: ManagementActionResponseSerializer,
             **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND, NotesErrorCodes.CANNOT_EDIT_NOTE),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteRelink(APIView):
     """Re-run note processing pipeline for a single note. Admin only."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def post(self, request: Request, note_id: UUID) -> Response:
@@ -680,14 +657,12 @@ class NoteRelink(APIView):
         request=None,
         responses={
             202: ManagementActionResponseSerializer,
-            **get_common_error_responses(),
         },
     )
 )
 class NoteRelinkAll(APIView):
     """Re-run note processing pipeline for all non-fleeting notes. Admin only."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def post(self, request: Request) -> Response:
@@ -719,15 +694,7 @@ class NoteRelinkAll(APIView):
                 location=OpenApiParameter.QUERY,
                 description="Only files whose note is linked to this entry",
             ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes. Supports the search "
-                    'syntax: terms/"phrases" (contains), =exact, wildcards (*.pdf), AND/OR, NOT/-term, parentheses.'
-                ),
-            ),
+            search_parameter("Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes."),
             OpenApiParameter(
                 name="mime_type",
                 type=str,
@@ -775,14 +742,12 @@ class NoteRelinkAll(APIView):
                 NotesErrorCodes.INVALID_REFERENCE_COUNT,
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class NoteFiles(APIView):
     """List files from accessible notes with filtering."""
 
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
@@ -804,9 +769,7 @@ class NoteFiles(APIView):
             .distinct()
         )
 
-        search = search_q(request.query_params.get("search"), FILE_SEARCH_FIELDS)
-        if search is not None:
-            files = files.filter(search)
+        files = apply_search(files, request.query_params.get("search"), FILE_SEARCH_FIELDS)
 
         if request.query_params.get("mime_type"):
             mime_type = request.query_params.get("mime_type")
@@ -824,7 +787,6 @@ class NoteFiles(APIView):
         elif status_filter == "warning":
             files = files.filter(Q(sha256_hash__isnull=True) | Q(sha256_hash=""))
 
-        order_by = request.query_params.get("order_by", "-created_at")
         valid_order_fields = {
             "created_at": "created_at",
             "name": "file_name",
@@ -832,12 +794,7 @@ class NoteFiles(APIView):
             "note_created_at": "note__created_at",
             "size": "file_size",
         }
-
-        order_fields = validate_order_by(order_by, valid_order_fields)
-        if order_fields:
-            files = files.order_by(*order_fields)
-        else:
-            files = files.order_by("-created_at")
+        files = apply_ordering(files, request.query_params.get("order_by"), valid_order_fields)
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(files, request)
@@ -855,14 +812,11 @@ class NoteFiles(APIView):
         responses={
             200: FileDetailSerializer,
             **get_error_responses(FileTransferErrorCodes.FILE_REFERENCE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class FileDetail(APIView):
     """Dashboard data for a single file attached to an accessible note."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request, file_id: UUID) -> Response:
         file, _ = get_readable_file(cast(CradleUser, request.user), file_id)
@@ -887,14 +841,12 @@ class FileDetail(APIView):
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class FileEntries(APIView):
     """Entries linked to a file through the accessible notes holding it or a copy of it."""
 
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request, file_id: UUID) -> Response:
@@ -920,14 +872,11 @@ class FileEntries(APIView):
         responses={
             200: SubGraphSerializer,
             **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class NoteGraph(APIView):
     """Return knowledge graph subgraph for notes matching filters."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request, note_id: UUID) -> Response:
         user = cast(CradleUser, request.user)

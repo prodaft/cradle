@@ -27,6 +27,7 @@ from pathlib import Path
 import tinycss2
 from django.conf import settings
 from django.db import models
+from tinycss2.serializer import serialize_string_value
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ def _rewrite_css_urls(css: str, replace: Callable[[str], str | None]) -> str:
         if new is None:
             continue
         old = container[index]
-        quoted = '"' + new.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\a ") + '"'
+        quoted = f'"{serialize_string_value(new)}"'
         token = tinycss2.ast.URLToken if old.type == "url" else tinycss2.ast.StringToken
         container[index] = token(
             old.source_line, old.source_column, new, f"url({quoted})" if old.type == "url" else quoted

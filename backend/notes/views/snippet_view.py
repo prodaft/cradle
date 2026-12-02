@@ -13,8 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, NotFoundException
-from core.openapi import get_common_error_responses, get_error_responses
-from user.authentication import CookieJWTAuthentication
+from core.openapi import get_error_responses
 from user.exceptions import UserErrorCodes
 from user.models import CradleUser
 from user.utils.lookup import resolve_visible_user
@@ -26,8 +25,6 @@ from ..serializers import SnippetSerializer
 
 class _SnippetCollectionView(APIView):
     """Snippets of one owner: a user, or the system (owner ``None``). Subclasses resolve the owner."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def owner(self, request: Request, creating: bool, **kwargs) -> CradleUser | None:
         raise NotImplementedError
@@ -51,7 +48,7 @@ class _SnippetCollectionView(APIView):
     get=extend_schema(
         summary="List system snippets",
         description="Returns the snippets available to every user.",
-        responses={200: SnippetSerializer(many=True), **get_common_error_responses()},
+        responses={200: SnippetSerializer(many=True)},
     ),
     post=extend_schema(
         summary="Create system snippet",
@@ -60,7 +57,6 @@ class _SnippetCollectionView(APIView):
         responses={
             201: SnippetSerializer,
             **get_error_responses(CoreErrorCodes.NOT_FOUND, include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -80,7 +76,6 @@ def _user_snippet_schema(prefix: str, whose: str) -> dict:
             responses={
                 200: SnippetSerializer(many=True),
                 **get_error_responses(UserErrorCodes.USER_NOT_FOUND),
-                **get_common_error_responses(),
             },
         ),
         "post": extend_schema(
@@ -91,7 +86,6 @@ def _user_snippet_schema(prefix: str, whose: str) -> dict:
             responses={
                 201: SnippetSerializer,
                 **get_error_responses(UserErrorCodes.USER_NOT_FOUND, include_validation_error=True),
-                **get_common_error_responses(),
             },
         ),
     }
@@ -114,14 +108,11 @@ class AllAccessibleSnippetsListView(APIView):
     Returns user's own snippets and system snippets (owner is null).
     """
 
-    authentication_classes = [CookieJWTAuthentication]
-
     @extend_schema(
         summary="List all accessible snippets",
         description="Returns all snippets accessible to the current user (user's own snippets and system snippets).",
         responses={
             200: SnippetSerializer(many=True),
-            **get_common_error_responses(),
         },
     )
     def get(self, request: Request) -> Response:
@@ -137,8 +128,6 @@ class SnippetDetailView(APIView):
 
     GET: Retrieve. PUT: Full update. PATCH: Partial update. DELETE: Remove.
     """
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def _get_snippet_and_check_permissions(self, snippet_id, request):
         """Get snippet and check if user has permission to access it."""
@@ -170,7 +159,6 @@ class SnippetDetailView(APIView):
         responses={
             200: SnippetSerializer,
             **get_error_responses(NotesErrorCodes.SNIPPET_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
     def get(self, request: Request, snippet_id: UUID) -> Response:
@@ -189,7 +177,6 @@ class SnippetDetailView(APIView):
                 NotesErrorCodes.SNIPPET_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
     def put(self, request: Request, snippet_id: UUID) -> Response:
@@ -213,7 +200,6 @@ class SnippetDetailView(APIView):
                 NotesErrorCodes.SNIPPET_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
     def patch(self, request: Request, snippet_id: UUID) -> Response:
@@ -233,7 +219,6 @@ class SnippetDetailView(APIView):
         responses={
             204: OpenApiResponse(description="Snippet deleted successfully"),
             **get_error_responses(NotesErrorCodes.SNIPPET_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
     def delete(self, request: Request, snippet_id: UUID) -> Response:

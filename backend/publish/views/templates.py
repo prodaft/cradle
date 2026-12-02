@@ -5,7 +5,7 @@ from uuid import UUID
 from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -14,9 +14,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import matches_text, parse_search
+from core.query_lang import filter_matching
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 from user.permissions import HasAdminRole
 
 from ..exceptions import (
@@ -152,23 +153,13 @@ class _AdminWritesMixin:
         ),
         parameters=[
             *pagination_parameters(),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    'Search by name or description. Supports AND/OR/NOT (or -term), "quoted phrases", =exact '
-                    "and * wildcards."
-                ),
-                required=False,
-            ),
+            search_parameter("Search by name or description."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(ReportTemplateSummarySerializer),
             **get_error_responses(
                 CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE, include_validation_error=True
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -182,18 +173,18 @@ class _AdminWritesMixin:
         responses={
             201: ReportTemplateDetailSerializer,
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
     """List report templates or create a custom one."""
 
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
     def get(self, request: Request) -> Response:
-        node = parse_search(request.query_params.get("search"))
-        templates = [
-            info for info in list_templates() if node is None or matches_text(node, [info.name, info.description])
-        ]
+        templates = filter_matching(
+            list_templates(), request.query_params.get("search"), lambda info: [info.name, info.description]
+        )
         paginator = TotalPagesPagination()
         page = paginator.paginate_queryset(templates, request, view=self)
         default = default_template_id()
@@ -245,7 +236,6 @@ class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
         responses={
             200: ReportTemplateDetailSerializer,
             **get_error_responses(PublishErrorCodes.REPORT_TEMPLATE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -259,7 +249,6 @@ class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
                 PublishErrorCodes.REPORT_TEMPLATE_READ_ONLY,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -273,12 +262,13 @@ class ReportTemplateListAPIView(_AdminWritesMixin, APIView):
             **get_error_responses(
                 PublishErrorCodes.REPORT_TEMPLATE_NOT_FOUND, PublishErrorCodes.REPORT_TEMPLATE_READ_ONLY
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplateDetailAPIView(APIView):
     """Get, change or delete a report template."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 
@@ -314,12 +304,13 @@ class ReportTemplateDetailAPIView(APIView):
         responses={
             200: ReportTemplateSummarySerializer,
             **get_error_responses(PublishErrorCodes.REPORT_TEMPLATE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplateDefaultAPIView(APIView):
     """Make a report template the default one."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 
@@ -340,12 +331,13 @@ class ReportTemplateDefaultAPIView(APIView):
         responses={
             (200, "application/pdf"): OpenApiResponse(response=OpenApiTypes.BINARY, description="Sample report."),
             **get_error_responses(PublishErrorCodes.REPORT_TEMPLATE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplatePreviewAPIView(APIView):
     """Render a sample report with a template."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 
@@ -371,12 +363,13 @@ class ReportTemplatePreviewAPIView(APIView):
                 PublishErrorCodes.REPORT_TEMPLATE_READ_ONLY,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplateAssetListAPIView(APIView):
     """Upload an asset to a custom report template."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
     parser_classes = [MultiPartParser]
@@ -413,12 +406,13 @@ class ReportTemplateAssetListAPIView(APIView):
                 PublishErrorCodes.REPORT_TEMPLATE_READ_ONLY,
                 PublishErrorCodes.REPORT_TEMPLATE_ASSET_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class ReportTemplateAssetDetailAPIView(APIView):
     """Remove an asset from a custom report template."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 

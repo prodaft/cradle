@@ -9,6 +9,8 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
+
 api_patterns = [
     path("auth/", include("user.auth_urls")),
     path("reports/", include("publish.urls")),
@@ -26,17 +28,17 @@ api_patterns = [
     path("management/", include("management.urls")),
     path(
         "schema/",
-        SpectacularAPIView.as_view(api_version=settings.VERSION),
+        SpectacularAPIView.as_view(api_version=settings.VERSION, authentication_classes=API_KEY_AUTHENTICATION_CLASSES),
         name="schema",
     ),
     path(
         "schema/swagger-ui/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
+        SpectacularSwaggerView.as_view(url_name="schema", authentication_classes=API_KEY_AUTHENTICATION_CLASSES),
         name="swagger-ui",
     ),
     path(
         "schema/redoc/",
-        SpectacularRedocView.as_view(url_name="schema"),
+        SpectacularRedocView.as_view(url_name="schema", authentication_classes=API_KEY_AUTHENTICATION_CLASSES),
         name="redoc",
     ),
 ]

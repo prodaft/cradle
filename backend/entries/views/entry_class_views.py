@@ -16,9 +16,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
-from user.authentication import CookieJWTAuthentication
+from core.validators import validate_bool_param
 from user.models import CradleUser
 from user.permissions import EntryClassDetailPermission, EntryClassListPermission, HasAdminRole
 
@@ -68,8 +68,8 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
                 EntriesErrorCodes.ADMIN_ONLY_VIEW_COUNT,
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -79,14 +79,12 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
         responses={
             201: EntryClassSerializer,
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntryClassList(ListCreateAPIView):
     """List or create entry classes. show_count requires admin."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [EntryClassListPermission]
     pagination_class = TotalPagesPagination
     filter_backends = [DjangoFilterBackend]
@@ -97,7 +95,7 @@ class EntryClassList(ListCreateAPIView):
             return EntryClass.objects.none()
         qs = EntryClass.objects.prefetch_related("children", "teams")
 
-        if self.request.query_params.get("show_count") == "true":
+        if validate_bool_param(self.request.query_params.get("show_count"), "show_count"):
             if not self.request.user.is_admin:
                 raise AdminOnlyViewCountException(detail="Only administrators can view the entry type count.")
             qs = qs.annotate(entry_count=Count("entries"))
@@ -106,7 +104,7 @@ class EntryClassList(ListCreateAPIView):
     def get_serializer_class(self):
         if self.request.method == "POST":
             return EntryClassSerializer
-        if self.request.query_params.get("show_count") == "true":
+        if validate_bool_param(self.request.query_params.get("show_count"), "show_count"):
             return EntryClassSerializerCount
         return EntryClassSerializer
 
@@ -131,7 +129,6 @@ class EntryClassList(ListCreateAPIView):
             **get_error_responses(
                 EntriesErrorCodes.ENTRY_TYPE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -144,7 +141,6 @@ class EntryClassList(ListCreateAPIView):
                 EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_DELETE,
                 EntriesErrorCodes.ENTRY_TYPE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     ),
     put=extend_schema(
@@ -159,14 +155,12 @@ class EntryClassList(ListCreateAPIView):
                 EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_CHANGE,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntryClassDetail(APIView):
     """Retrieve, update, or delete an entry class."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [EntryClassDetailPermission]
 
     def get(self, request: Request, class_subtype: str) -> Response:
@@ -222,14 +216,12 @@ class EntryClassDetail(APIView):
             **get_error_responses(
                 EntriesErrorCodes.ENTRY_TYPE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class NextName(APIView):
     """Return next available name for an entry class (prefix + N)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
 
     def get(self, request: Request, class_subtype: str) -> Response:

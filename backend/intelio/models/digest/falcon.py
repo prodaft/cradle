@@ -92,6 +92,59 @@ class FalconDigest(BaseDigest):
                 new.append(r)
         Relation.objects.bulk_create(new)
 
+    def _resolve_artifact(
+        self,
+        typemapping: dict[str, EntryClass],
+        data: dict,
+        *,
+        type_label: str,
+        value_label: str,
+        missing_warning: str,
+    ) -> Entry | None:
+        """Get or create the artifact entry for an item or link ``data`` (its mapped ``type`` and ``value``).
+
+        Returns None after recording a warning when the type is unmapped or not an artifact, the value is missing or
+        too long, or the entry cannot be created or loaded. ``type_label`` and ``value_label`` name ``data`` in the
+        log messages; ``missing_warning`` is the warning for a missing value.
+        """
+        eclass = typemapping.get(data.get("type"), None)
+        if eclass is None:
+            logger.warning("Unknown Falcon digest %s type (not in mapping): %s", type_label, data.get("type"))
+            self.append_warning("This item uses a type that is not mapped in settings.")
+            return None
+
+        if eclass.type != EntryType.ARTIFACT:
+            st = str(eclass.subtype)
+            label = st.replace("_", " ").strip() or st
+            self.append_warning(f'This digest can only link artifact entries. The type "{label}" is not an artifact.')
+            return None
+
+        value = data.get("value", None)
+        if value is None:
+            self.append_warning(missing_warning)
+            return None
+
+        if len(value) > 1024:
+            logger.warning("Falcon digest %s value exceeds max length (%s chars)", value_label, len(value))
+            self.append_warning("A value in this item is too long (maximum 1024 characters).")
+            return None
+
+        try:
+            entry, _ = Entry.objects.get_or_create(entry_class=eclass, name=value)
+        except InvalidEntryException as e:
+            self.append_warning(e.detail)
+            return None
+        except IntegrityError:
+            try:
+                entry = Entry.objects.get(entry_class=eclass, name=value)
+            except Entry.DoesNotExist:
+                logger.warning("Falcon digest: duplicate entry exists but could not be loaded (%s)", eclass.subtype)
+                self.append_warning(
+                    "This entry already exists but could not be loaded. Try re-running the import later."
+                )
+                return None
+        return entry
+
     def digest_chunk(self, start, end):
         """Process a slice of Falcon objects, creating entries and relations."""
         rels = []
@@ -137,55 +190,15 @@ class FalconDigest(BaseDigest):
             else:
                 entity = entities[f"{entity_obj.get('type')}:{entity_obj.get('value')}"]
 
-            eclass = typemapping.get(obj.get("type"), None)
-
-            if eclass is None:
-                logger.warning("Unknown Falcon digest object type (not in mapping): %s", obj.get("type"))
-                self.append_warning("This item uses a type that is not mapped in settings.")
+            parent_entry = self._resolve_artifact(
+                typemapping,
+                obj,
+                type_label="object",
+                value_label="entity",
+                missing_warning="A value is missing for this item.",
+            )
+            if parent_entry is None:
                 continue
-
-            if eclass.type != EntryType.ARTIFACT:
-                st = str(eclass.subtype)
-                label = st.replace("_", " ").strip() or st
-                self.append_warning(
-                    f'This digest can only link artifact entries. The type "{label}" is not an artifact.'
-                )
-                continue
-
-            value = obj.get("value", None)
-
-            if value is None:
-                self.append_warning("A value is missing for this item.")
-                continue
-
-            if len(value) > 1024:
-                logger.warning("Falcon digest entity value exceeds max length (%s chars)", len(value))
-                self.append_warning("A value in this item is too long (maximum 1024 characters).")
-                continue
-
-            try:
-                parent_entry, created = Entry.objects.get_or_create(
-                    entry_class=eclass,
-                    name=value,
-                )
-            except InvalidEntryException as e:
-                self.append_warning(e.detail)
-                continue
-            except IntegrityError:
-                try:
-                    parent_entry = Entry.objects.get(
-                        entry_class=eclass,
-                        name=value,
-                    )
-                except Entry.DoesNotExist:
-                    logger.warning(
-                        "Falcon digest: duplicate entry exists but could not be loaded (%s)",
-                        eclass.subtype,
-                    )
-                    self.append_warning(
-                        "This entry already exists but could not be loaded. Try re-running the import later."
-                    )
-                    continue
 
             # Get and parse unix timestamp with current timezone
             timestamp = obj.get("timestamp", None)
@@ -208,56 +221,15 @@ class FalconDigest(BaseDigest):
             )
 
             for link in obj.get("links", []):
-                eclass = typemapping.get(link.get("type"), None)
-                if eclass is None:
-                    logger.warning(
-                        "Unknown Falcon digest link type (not in mapping): %s",
-                        link.get("type"),
-                    )
-                    self.append_warning("This item uses a type that is not mapped in settings.")
+                child_entry = self._resolve_artifact(
+                    typemapping,
+                    link,
+                    type_label="link",
+                    value_label="link",
+                    missing_warning="A value is missing for this link.",
+                )
+                if child_entry is None:
                     continue
-
-                if eclass.type != EntryType.ARTIFACT:
-                    st = str(eclass.subtype)
-                    label = st.replace("_", " ").strip() or st
-                    self.append_warning(
-                        f'This digest can only link artifact entries. The type "{label}" is not an artifact.'
-                    )
-                    continue
-
-                value = link.get("value", None)
-                if value is None:
-                    self.append_warning("A value is missing for this link.")
-                    continue
-
-                if len(value) > 1024:
-                    logger.warning("Falcon digest link value exceeds max length (%s chars)", len(value))
-                    self.append_warning("A value in this item is too long (maximum 1024 characters).")
-                    continue
-
-                try:
-                    child_entry, created = Entry.objects.get_or_create(
-                        entry_class=eclass,
-                        name=value,
-                    )
-                except InvalidEntryException as e:
-                    self.append_warning(e.detail)
-                    continue
-                except IntegrityError:
-                    try:
-                        child_entry = Entry.objects.get(
-                            entry_class=eclass,
-                            name=value,
-                        )
-                    except Entry.DoesNotExist:
-                        logger.warning(
-                            "Falcon digest: duplicate entry exists but could not be loaded (%s)",
-                            eclass.subtype,
-                        )
-                        self.append_warning(
-                            "This entry already exists but could not be loaded. Try re-running the import later."
-                        )
-                        continue
 
                 rels.append(
                     Relation(

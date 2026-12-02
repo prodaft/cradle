@@ -16,7 +16,7 @@ import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { truncateText } from '@/utils/dashboard';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
@@ -37,7 +37,7 @@ interface EnrichmentTableProps {
     onPageSizeChange?: (size: number) => void;
     searchState: SearchState;
     onSearchApply: (state: SearchState) => void;
-    onDelete?: (ids: string[]) => Promise<boolean> | void;
+    onDelete?: (ids: string[]) => void;
     onRerun?: (ids: string[]) => Promise<boolean> | void;
 }
 
@@ -64,21 +64,19 @@ export default function EnrichmentTable({
     const statusDetail = useCallback((item: EnrichmentRow) => {
         const msgs: string[] = [];
         if (item.ignored_count && item.ignored_count > 0) {
-            msgs.push(
-                `Ignored ${item.ignored_count} artifact${item.ignored_count > 1 ? 's' : ''}`,
-            );
+            msgs.push(`Ignored ${pluralize(item.ignored_count, 'artifact')}`);
         }
         const warnCount =
             item.enrichers?.filter((enricher) => enricher.status === 'warning')
                 .length || 0;
         if (warnCount > 0) {
-            msgs.push(`Warnings in ${warnCount} enricher${warnCount > 1 ? 's' : ''}`);
+            msgs.push(`Warnings in ${pluralize(warnCount, 'enricher')}`);
         }
         const errorCount =
             item.enrichers?.filter((enricher) => enricher.status === 'error').length ||
             0;
         if (errorCount > 0) {
-            msgs.push(`Errors in ${errorCount} enricher${errorCount > 1 ? 's' : ''}`);
+            msgs.push(`Errors in ${pluralize(errorCount, 'enricher')}`);
         }
 
         return msgs.join(', ');
@@ -193,8 +191,7 @@ export default function EnrichmentTable({
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} request
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'request')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -231,18 +228,15 @@ export default function EnrichmentTable({
                 }}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length}{' '}
-                        request
-                        {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'request')}? This action is
                         irreversible.
                     </>
                 }
-                onConfirm={async () => {
+                onConfirm={() => {
                     const target = pendingDeleteIds;
                     setPendingDeleteIds([]);
-                    if (target.length > 0 && (await onDelete?.(target))) {
-                        clearSelection();
-                    }
+                    if (target.length > 0) onDelete?.(target);
                 }}
             />
         </div>

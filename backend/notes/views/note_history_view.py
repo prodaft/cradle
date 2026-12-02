@@ -18,11 +18,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from history.enums import EventType
 from history.models import HistoryEvent
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 
 from ..exceptions import CannotEditNoteException, NotesErrorCodes, RevisionNotFoundException
@@ -68,7 +67,6 @@ def get_visible_revision(note: Note, user: CradleUser, revision_id: UUID | str) 
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     )
 )
@@ -79,8 +77,6 @@ class NoteRevisionList(ListAPIView):
     filter_backends = [DjangoFilterBackend]
     filterset_class = NoteRevisionFilter
     pagination_class = TotalPagesPagination
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -98,14 +94,11 @@ class NoteRevisionList(ListAPIView):
         responses={
             200: NoteRevisionDetailSerializer,
             **get_error_responses(*REVISION_ERRORS),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteRevisionDetail(APIView):
     """Retrieve one revision of a note."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request, note_id: UUID, revision_id: UUID) -> Response:
         user = cast(CradleUser, request.user)
@@ -132,14 +125,11 @@ class NoteRevisionDetail(APIView):
         responses={
             200: NoteRevisionDiffSerializer,
             **get_error_responses(*REVISION_ERRORS, include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteRevisionDiff(APIView):
     """Diff one revision of a note against another, or against the one before it."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request, note_id: UUID, revision_id: UUID) -> Response:
         user = cast(CradleUser, request.user)
@@ -174,14 +164,11 @@ class NoteRevisionDiff(APIView):
         responses={
             200: NoteRetrieveSerializer,
             **get_error_responses(*REVISION_ERRORS, NotesErrorCodes.CANNOT_EDIT_NOTE, include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteRevisionRestore(APIView):
     """Restore a note to one of its revisions."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request, note_id: UUID, revision_id: UUID) -> Response:
         user = cast(CradleUser, request.user)
@@ -211,14 +198,11 @@ class NoteRevisionRestore(APIView):
         responses={
             204: None,
             **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
 )
 class NoteOpen(APIView):
     """Record that the user opened a note."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def post(self, request: Request, note_id: UUID) -> Response:
         user = cast(CradleUser, request.user)

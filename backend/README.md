@@ -93,7 +93,7 @@ uv run celery -A cradle flower
 ### Development Tips
 ```bash
 # Access Django shell
-uv run python manage.py shell_plus --ipython
+uv run python manage.py shell  # auto-imports models; uses IPython when installed
 
 # Format code
 uv run ruff format .

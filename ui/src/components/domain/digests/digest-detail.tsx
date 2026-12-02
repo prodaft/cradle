@@ -28,6 +28,7 @@ import type { components } from '@services/openapi/schema';
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
 import JsonView from '@uiw/react-json-view';
+import upperFirst from 'lodash/upperFirst';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type DigestRelation = components['schemas']['DigestRelation'];
@@ -39,10 +40,7 @@ type DigestTab = 'relations' | 'notes' | 'warnings' | 'errors';
 const WORKING_REFETCH_MS = 5000;
 
 /** "files_downloaded" -> "Files downloaded" */
-const summaryLabel = (key: string) => {
-    const words = key.replace(/_/g, ' ').trim();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-};
+const summaryLabel = (key: string) => upperFirst(key.replace(/_/g, ' ').trim());
 
 const messageText = (message: unknown) =>
     typeof message === 'string' ? message : JSON.stringify(message);

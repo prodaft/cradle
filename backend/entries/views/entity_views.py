@@ -14,10 +14,9 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from teams.exceptions import TeamErrorCodes
-from user.authentication import CookieJWTAuthentication
 from user.permissions import EntityDetailPermission, EntityListPermission
 
 from ..exceptions import (
@@ -45,7 +44,6 @@ from ..tasks import refresh_edges_materialized_view
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -64,17 +62,14 @@ from ..tasks import refresh_edges_materialized_view
                 EntriesErrorCodes.ENTRY_TYPE_TEAM_RESTRICTED,
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
                 TeamErrorCodes.TEAM_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntityList(ListCreateAPIView):
     """List or create entities. Admins see all; others see accessible only."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, EntityListPermission]
     pagination_class = TotalPagesPagination
 
@@ -116,7 +111,6 @@ class EntityList(ListCreateAPIView):
         responses={
             200: EntitySerializer,
             **get_error_responses(EntriesErrorCodes.ENTITY_NOT_FOUND),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -127,9 +121,7 @@ class EntityList(ListCreateAPIView):
             **get_error_responses(
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_DELETE,
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
             ),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -141,17 +133,14 @@ class EntityList(ListCreateAPIView):
             **get_error_responses(
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
-                CoreErrorCodes.PERMISSION_DENIED,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntityDetail(APIView):
     """Retrieve, update, or delete an entity."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, EntityDetailPermission]
 
     def get(self, request: Request, entity_id: int) -> Response:

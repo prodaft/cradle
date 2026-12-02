@@ -30,6 +30,7 @@ import type {
     SearchSchema,
     SearchState,
 } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import { createDashboardLink } from '@/utils/dashboard';
 import {
     CaretDownIcon,
@@ -299,7 +300,7 @@ const DEPTH_QUALIFIER: QualifierSpec = {
     kind: 'enum',
     values: DEPTH_OPTIONS.map((d) => ({
         value: String(d),
-        label: `${d} step${d !== 1 ? 's' : ''}`,
+        label: pluralize(d, 'step'),
     })),
 };
 
@@ -500,8 +501,8 @@ export default function Relations({ obj }: RelationsProps) {
                 size: 80,
                 cell: ({ row }) => (
                     <span className='text-muted-foreground text-xs whitespace-nowrap'>
-                        {row.original.depth} step
-                        {row.original.depth !== 1 ? 's' : ''}
+                        {row.original.depth != null &&
+                            pluralize(row.original.depth, 'step')}
                     </span>
                 ),
                 enableSorting: false,
@@ -568,7 +569,7 @@ export default function Relations({ obj }: RelationsProps) {
             .writeText(csvContent)
             .then(() => {
                 toast.success(
-                    `Copied ${selection.length} relation${selection.length > 1 ? 's' : ''} to clipboard`,
+                    `Copied ${pluralize(selection.length, 'relation')} to clipboard`,
                 );
             })
             .catch(() => {
@@ -675,8 +676,7 @@ export default function Relations({ obj }: RelationsProps) {
                         }}
                     >
                         <ActionBarSelection>
-                            {selectedCount} relation
-                            {selectedCount !== 1 ? 's' : ''} selected
+                            {pluralize(selectedCount, 'relation')} selected
                         </ActionBarSelection>
                         <ActionBarSeparator />
                         <ActionBarGroup>

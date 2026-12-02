@@ -111,13 +111,8 @@ def _process_file(file_ref: FileReference, notify_owner: bool) -> FileProcessOut
             sha1_hash = hashlib.sha1()
             sha256_hash = hashlib.sha256()
 
-            chunk_size = 8192  # 8KB chunks
-
             with file_ref.file.open("rb") as f:
-                while True:
-                    data = f.read(chunk_size)
-                    if not data:
-                        break
+                for data in f.chunks():
                     md5_hash.update(data)
                     sha1_hash.update(data)
                     sha256_hash.update(data)

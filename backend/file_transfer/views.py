@@ -17,11 +17,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from notes.models import Note
 from notes.views.note_view import FileDetail as NoteFileDetail
-from user.authentication import CookieJWTAuthentication
 
 from .constants import FILE_TRANSFER_PRESIGNED_DOWNLOAD_EXPIRY_SECONDS
 from .exceptions import (
@@ -149,13 +147,10 @@ file_upload_flow = PresignedUploadFlow(
                 UploadErrorCodes.INVALID_FILE_SIZE,
                 UploadErrorCodes.QUOTA_EXCEEDED,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class FileUpload(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request) -> Response:
         """Generate a presigned URL for file upload.
 
@@ -182,9 +177,6 @@ class FileUpload(APIView):
         responses={
             201: FileUploadFinalizeResponseSerializer,
             **get_error_responses(
-                CoreErrorCodes.UNAUTHENTICATED,
-                CoreErrorCodes.PERMISSION_DENIED,
-                CoreErrorCodes.INTERNAL_SERVER_ERROR,
                 UploadErrorCodes.UPLOAD_NOT_FOUND,
                 UploadErrorCodes.UPLOAD_EXPIRED,
                 UploadErrorCodes.FILE_NOT_UPLOADED,
@@ -198,8 +190,6 @@ class FileUpload(APIView):
     )
 )
 class FileUploadFinalize(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request, upload_id: uuid.UUID) -> Response:
         """Finalize a file upload.
 
@@ -246,13 +236,10 @@ def _get_file_or_404(user, file_id: uuid.UUID, *, write: bool = False) -> FileRe
                 FileTransferErrorCodes.FILE_REFERENCE_NOT_FOUND,
                 FileTransferErrorCodes.STORED_FILE_NOT_FOUND,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class FileDownload(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def get(self, request: Request, file_id: uuid.UUID) -> Response:
         """Generate a presigned URL for file download."""
         file_reference = _get_file_or_404(request.user, file_id)
@@ -276,13 +263,10 @@ class FileDownload(APIView):
         responses={
             202: {"description": "Request accepted for processing"},
             **get_error_responses(FileTransferErrorCodes.FILE_REFERENCE_NOT_FOUND),
-            **get_common_error_responses(),
         },
     )
 )
 class FileProcess(APIView):
-    authentication_classes = [CookieJWTAuthentication]
-
     def post(self, request: Request, file_id: uuid.UUID) -> Response:
         """Trigger processing for a file."""
         _get_file_or_404(request.user, file_id).process_file()
@@ -299,7 +283,6 @@ class FileProcess(APIView):
                 FileTransferErrorCodes.FILE_REFERENCE_NOT_FOUND,
                 FileTransferErrorCodes.FILE_ACCESS_DENIED,
             ),
-            **get_common_error_responses(),
         },
     )
 )

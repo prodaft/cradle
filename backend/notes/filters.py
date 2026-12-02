@@ -2,7 +2,7 @@
 
 import django_filters
 
-from core.query_lang import parse_search, to_q
+from core.filters import QuerySearchFilter
 
 from .models import Note, NoteRevision
 
@@ -74,20 +74,10 @@ class NoteRevisionFilter(django_filters.FilterSet):
     updated_at_lte = django_filters.IsoDateTimeFilter(
         field_name="updated_at", lookup_expr="lte", help_text="Versions last saved on or before this datetime."
     )
-    search = django_filters.CharFilter(
-        method="filter_search",
-        help_text=(
-            'Search the versions\' content. Supports AND/OR/NOT, -term, "phrases", =exact and * wildcards '
-            "(case-insensitive)."
-        ),
-    )
+    search = QuerySearchFilter(("content",), scope="Search the versions' content.")
 
     def filter_status(self, queryset, name, value):
         return queryset.filter(fleeting=value == "draft")
-
-    def filter_search(self, queryset, name, value):
-        node = parse_search(value)
-        return queryset if node is None else queryset.filter(to_q(node, ("content",)))
 
     class Meta:
         model = NoteRevision

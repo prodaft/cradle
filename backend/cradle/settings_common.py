@@ -71,7 +71,6 @@ INSTALLED_APPS = [
     "django_celery_beat",
     "rest_framework",
     "rest_framework_simplejwt",
-    "django_extensions",
     "drf_spectacular",
     "django_filters",
     "django.contrib.gis",
@@ -150,10 +149,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "core.pagination.TotalPagesPagination",
     "PAGE_SIZE": 10,
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "user.authentication.CookieJWTAuthentication",
-        "user.authentication.APIKeyAuthentication",
-    ),
+    # Cookie-only by default; views that API-key clients may call opt in with
+    # user.authentication.API_KEY_AUTHENTICATION_CLASSES.
+    "DEFAULT_AUTHENTICATION_CLASSES": ("user.authentication.CookieJWTAuthentication",),
     "DEFAULT_SCHEMA_CLASS": "core.openapi.CradleAutoSchema",
     "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),
     "EXCEPTION_HANDLER": "core.exception_handler.custom_exception_handler",

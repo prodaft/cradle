@@ -282,6 +282,66 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "EMAILNOTCONFIRMED": {
+                                        "value": {
+                                            "type": "/errors/email-not-confirmed",
+                                            "title": "Email Not Confirmed",
+                                            "status": 401,
+                                            "detail": "Email Not Confirmed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "EMAIL_NOT_CONFIRMED"
+                                        },
+                                        "summary": "EMAIL_NOT_CONFIRMED"
+                                    },
+                                    "ACCOUNTNOTACTIVATED": {
+                                        "value": {
+                                            "type": "/errors/account-not-activated",
+                                            "title": "Account Not Activated",
+                                            "status": 401,
+                                            "detail": "Account Not Activated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCOUNT_NOT_ACTIVATED"
+                                        },
+                                        "summary": "ACCOUNT_NOT_ACTIVATED"
+                                    },
+                                    "TWOFACTORREQUIRED": {
+                                        "value": {
+                                            "type": "/errors/two-factor-required",
+                                            "title": "Two Factor Required",
+                                            "status": 401,
+                                            "detail": "Two Factor Required",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TWO_FACTOR_REQUIRED"
+                                        },
+                                        "summary": "TWO_FACTOR_REQUIRED"
+                                    },
+                                    "INVALIDTWOFACTORCODE": {
+                                        "value": {
+                                            "type": "/errors/invalid-two-factor-code",
+                                            "title": "Invalid Two Factor Code",
+                                            "status": 401,
+                                            "detail": "Invalid Two Factor Code",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_TWO_FACTOR_CODE"
+                                        },
+                                        "summary": "INVALID_TWO_FACTOR_CODE"
+                                    },
+                                    "SIGNINFAILED": {
+                                        "value": {
+                                            "type": "/errors/sign-in-failed",
+                                            "title": "Sign In Failed",
+                                            "status": 401,
+                                            "detail": "Sign In Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SIGN_IN_FAILED"
+                                        },
+                                        "summary": "SIGN_IN_FAILED"
+                                    },
                                     "UNAUTHENTICATED": {
                                         "value": {
                                             "type": "/errors/unauthenticated",
@@ -296,7 +356,7 @@
                                 }
                             }
                         },
-                        "description": "UNAUTHENTICATED"
+                        "description": "EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; TWO_FACTOR_REQUIRED; INVALID_TWO_FACTOR_CODE; SIGN_IN_FAILED; UNAUTHENTICATED"
                     },
                     "400": {
                         "content": {
@@ -510,6 +570,30 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "EMAILNOTCONFIRMED": {
+                                        "value": {
+                                            "type": "/errors/email-not-confirmed",
+                                            "title": "Email Not Confirmed",
+                                            "status": 401,
+                                            "detail": "Email Not Confirmed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "EMAIL_NOT_CONFIRMED"
+                                        },
+                                        "summary": "EMAIL_NOT_CONFIRMED"
+                                    },
+                                    "ACCOUNTNOTACTIVATED": {
+                                        "value": {
+                                            "type": "/errors/account-not-activated",
+                                            "title": "Account Not Activated",
+                                            "status": 401,
+                                            "detail": "Account Not Activated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCOUNT_NOT_ACTIVATED"
+                                        },
+                                        "summary": "ACCOUNT_NOT_ACTIVATED"
+                                    },
                                     "UNAUTHENTICATED": {
                                         "value": {
                                             "type": "/errors/unauthenticated",
@@ -524,7 +608,7 @@
                                 }
                             }
                         },
-                        "description": "UNAUTHENTICATED"
+                        "description": "EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; UNAUTHENTICATED"
                     },
                     "400": {
                         "content": {
@@ -953,6 +1037,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "SESSIONRENEWALFAILED": {
+                                        "value": {
+                                            "type": "/errors/session-renewal-failed",
+                                            "title": "Session Renewal Failed",
+                                            "status": 401,
+                                            "detail": "Session Renewal Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SESSION_RENEWAL_FAILED"
+                                        },
+                                        "summary": "SESSION_RENEWAL_FAILED"
+                                    },
                                     "UNAUTHENTICATED": {
                                         "value": {
                                             "type": "/errors/unauthenticated",
@@ -967,7 +1063,7 @@
                                 }
                             }
                         },
-                        "description": "UNAUTHENTICATED"
+                        "description": "SESSION_RENEWAL_FAILED; UNAUTHENTICATED"
                     },
                     "400": {
                         "content": {
@@ -1333,7 +1429,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search query over the title. Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact matches and * wildcards."
+                        "description": "Search query over the title. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -1941,7 +2037,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search the note title or description (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards."
+                        "description": "Search the note title or description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -2152,7 +2248,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards."
+                        "description": "Search either endpoint's name or subtype, or the JSON `details`. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -2733,7 +2829,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search enrichment types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards."
+                        "description": "Search enrichment types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -2889,9 +2985,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -3032,9 +3125,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -3225,7 +3315,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search titles and usernames, with the same syntax as `title`"
+                        "description": "Search titles and usernames. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -3241,7 +3331,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search titles (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards."
+                        "description": "Search titles. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -3620,6 +3710,29 @@
                         },
                         "description": "ENRICHMENT_NOT_FOUND"
                     },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -3643,29 +3756,6 @@
                             }
                         },
                         "description": "PERMISSION_DENIED"
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
                     },
                     "500": {
                         "content": {
@@ -3748,6 +3838,29 @@
                         },
                         "description": "ENRICHMENT_NOT_FOUND"
                     },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -3771,29 +3884,6 @@
                             }
                         },
                         "description": "PERMISSION_DENIED"
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
                     },
                     "500": {
                         "content": {
@@ -3898,7 +3988,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards. When set, `query` and `details` are ignored."
+                        "description": "Search either endpoint's name or subtype, or the JSON `details`. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive). When set, `query` and `details` are ignored."
                     }
                 ],
                 "tags": [
@@ -3958,30 +4048,6 @@
                             }
                         },
                         "description": "ENRICHMENT_NOT_FOUND; ENRICHMENT_OPTION_NOT_FOUND"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -4085,6 +4151,30 @@
                             }
                         },
                         "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
                     },
                     "500": {
                         "content": {
@@ -4200,6 +4290,29 @@
                         },
                         "description": "ENRICHMENT_RUNNING"
                     },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -4223,29 +4336,6 @@
                             }
                         },
                         "description": "PERMISSION_DENIED"
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
                     },
                     "500": {
                         "content": {
@@ -4491,6 +4581,42 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ADMINONLYENTITYCREATE": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entity-create",
+                                            "title": "Admin Only Entity Create",
+                                            "status": 403,
+                                            "detail": "Admin Only Entity Create",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTITY_CREATE"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTITY_CREATE"
+                                    },
+                                    "ENTRYTYPETEAMRESTRICTED": {
+                                        "value": {
+                                            "type": "/errors/entry-type-team-restricted",
+                                            "title": "Entry Type Team Restricted",
+                                            "status": 403,
+                                            "detail": "Entry Type Team Restricted",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ENTRY_TYPE_TEAM_RESTRICTED"
+                                        },
+                                        "summary": "ENTRY_TYPE_TEAM_RESTRICTED"
+                                    },
+                                    "ADMINONLYENTITYPUBLICSTATUS": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entity-public-status",
+                                            "title": "Admin Only Entity Public Status",
+                                            "status": 403,
+                                            "detail": "Admin Only Entity Public Status",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTITY_PUBLIC_STATUS"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTITY_PUBLIC_STATUS"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -4506,7 +4632,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_ENTITY_CREATE; ENTRY_TYPE_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -4821,6 +4947,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ADMINONLYENTITYPUBLICSTATUS": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entity-public-status",
+                                            "title": "Admin Only Entity Public Status",
+                                            "status": 403,
+                                            "detail": "Admin Only Entity Public Status",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTITY_PUBLIC_STATUS"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTITY_PUBLIC_STATUS"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -4836,7 +4974,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -4960,6 +5098,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ADMINONLYENTITYDELETE": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entity-delete",
+                                            "title": "Admin Only Entity Delete",
+                                            "status": 403,
+                                            "detail": "Admin Only Entity Delete",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTITY_DELETE"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTITY_DELETE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -4975,7 +5125,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_ENTITY_DELETE; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -5468,6 +5618,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMACCESSCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-access-change-not-allowed",
+                                            "title": "Team Access Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Access Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_ACCESS_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_ACCESS_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -5483,7 +5645,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -5606,7 +5768,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search users by username, or by user ID. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards."
+                        "description": "Search users by username, or by user ID. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -5860,6 +6022,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACCESSCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/access-change-not-allowed",
+                                            "title": "Access Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Access Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCESS_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACCESS_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -5875,7 +6049,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -6052,30 +6226,6 @@
                         },
                         "description": "ENTITY_NOT_FOUND; TEAM_NOT_FOUND"
                     },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
-                    },
                     "400": {
                         "content": {
                             "application/json": {
@@ -6130,6 +6280,30 @@
                             }
                         },
                         "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
                     },
                     "500": {
                         "content": {
@@ -6807,7 +6981,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search subtype and description. Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact matches and * wildcards."
+                        "description": "Search subtype and description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -6844,6 +7018,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ADMINONLYVIEWCOUNT": {
+                                        "value": {
+                                            "type": "/errors/admin-only-view-count",
+                                            "title": "Admin Only View Count",
+                                            "status": 403,
+                                            "detail": "Admin Only View Count",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_VIEW_COUNT"
+                                        },
+                                        "summary": "ADMIN_ONLY_VIEW_COUNT"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -6859,7 +7045,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_VIEW_COUNT; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -6891,11 +7077,23 @@
                                             "code": "PAGE_SIZE_TOO_LARGE"
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
                                     }
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -7268,6 +7466,30 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITALIASENTRYTYPE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-alias-entry-type",
+                                            "title": "Cannot Edit Alias Entry Type",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Alias Entry Type",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_ALIAS_ENTRY_TYPE"
+                                        },
+                                        "summary": "CANNOT_EDIT_ALIAS_ENTRY_TYPE"
+                                    },
+                                    "ADMINONLYENTRYTYPECHANGE": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entry-type-change",
+                                            "title": "Admin Only Entry Type Change",
+                                            "status": 403,
+                                            "detail": "Admin Only Entry Type Change",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTRY_TYPE_CHANGE"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTRY_TYPE_CHANGE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -7283,7 +7505,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -7431,6 +7653,30 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTDELETEALIASENTRYTYPE": {
+                                        "value": {
+                                            "type": "/errors/cannot-delete-alias-entry-type",
+                                            "title": "Cannot Delete Alias Entry Type",
+                                            "status": 403,
+                                            "detail": "Cannot Delete Alias Entry Type",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_DELETE_ALIAS_ENTRY_TYPE"
+                                        },
+                                        "summary": "CANNOT_DELETE_ALIAS_ENTRY_TYPE"
+                                    },
+                                    "ADMINONLYENTRYTYPEDELETE": {
+                                        "value": {
+                                            "type": "/errors/admin-only-entry-type-delete",
+                                            "title": "Admin Only Entry Type Delete",
+                                            "status": 403,
+                                            "detail": "Admin Only Entry Type Delete",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_ENTRY_TYPE_DELETE"
+                                        },
+                                        "summary": "ADMIN_ONLY_ENTRY_TYPE_DELETE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -7446,7 +7692,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_DELETE_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_DELETE; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -7667,7 +7913,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Filter by subtype or description (substring)."
+                        "description": "Search subtype and description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -7704,6 +7950,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ADMINONLYVIEWCOUNT": {
+                                        "value": {
+                                            "type": "/errors/admin-only-view-count",
+                                            "title": "Admin Only View Count",
+                                            "status": 403,
+                                            "detail": "Admin Only View Count",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ADMIN_ONLY_VIEW_COUNT"
+                                        },
+                                        "summary": "ADMIN_ONLY_VIEW_COUNT"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -7719,7 +7977,31 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_VIEW_COUNT; PERMISSION_DENIED"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INVALID_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -7855,7 +8137,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes. Supports the search syntax: terms/\"phrases\" (contains), =exact, wildcards (*.pdf), AND/OR, NOT/-term, parentheses."
+                        "description": "Free-text search over file name, MIME type and MD5/SHA1/SHA256 hashes. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -8246,6 +8528,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "FILEACCESSDENIED": {
+                                        "value": {
+                                            "type": "/errors/file-access-denied",
+                                            "title": "File Access Denied",
+                                            "status": 403,
+                                            "detail": "File Access Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "FILE_ACCESS_DENIED"
+                                        },
+                                        "summary": "FILE_ACCESS_DENIED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -8261,7 +8555,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "FILE_ACCESS_DENIED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -8994,89 +9288,6 @@
                         },
                         "description": ""
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    },
-                                    "FILEUPLOADACCESSDENIED": {
-                                        "value": {
-                                            "type": "/errors/file-upload-access-denied",
-                                            "title": "File Upload Access Denied",
-                                            "status": 403,
-                                            "detail": "File Upload Access Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "FILE_UPLOAD_ACCESS_DENIED"
-                                        },
-                                        "summary": "FILE_UPLOAD_ACCESS_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED; FILE_UPLOAD_ACCESS_DENIED"
-                    },
-                    "500": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "INTERNALSERVERERROR": {
-                                        "value": {
-                                            "type": "/errors/internal-server-error",
-                                            "title": "Internal Server Error",
-                                            "status": 500,
-                                            "detail": "Internal Server Error",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "INTERNAL_SERVER_ERROR"
-                                        },
-                                        "summary": "INTERNAL_SERVER_ERROR"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "INTERNAL_SERVER_ERROR"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -9216,6 +9427,89 @@
                             }
                         },
                         "description": "QUOTA_EXCEEDED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "FILEUPLOADACCESSDENIED": {
+                                        "value": {
+                                            "type": "/errors/file-upload-access-denied",
+                                            "title": "File Upload Access Denied",
+                                            "status": 403,
+                                            "detail": "File Upload Access Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "FILE_UPLOAD_ACCESS_DENIED"
+                                        },
+                                        "summary": "FILE_UPLOAD_ACCESS_DENIED"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "FILE_UPLOAD_ACCESS_DENIED; PERMISSION_DENIED"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
                     }
                 }
             }
@@ -9284,7 +9578,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost."
+                        "description": "Search object id, content type, event type and details; a copy on a linked object is searched by its source event's. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive). ``details`` is only searched when every term has at least 4 characters, to limit scan cost."
                     },
                     {
                         "in": "query",
@@ -9658,30 +9952,6 @@
                         },
                         "description": "INVALID_REQUEST; DEPTH_OUT_OF_RANGE"
                     },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -9728,6 +9998,30 @@
                             }
                         },
                         "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
                     },
                     "500": {
                         "content": {
@@ -9815,7 +10109,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Free-text search across entry name, subtype and description (ignored when `query` is set). Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact matches and * wildcards."
+                        "description": "Free-text search across entry name, subtype and description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive). Ignored when `query` is set."
                     },
                     {
                         "in": "query",
@@ -10916,7 +11210,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search mapping types by display name or class name. Supports the search syntax: AND/OR/NOT (or -term), \"quoted phrases\", =exact, and * wildcards."
+                        "description": "Search mapping types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -12379,7 +12673,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Free-text search over content, title, author and editor username. Supports the search syntax: terms/\"phrases\" (contains), =exact, wildcards (adm*n), AND/OR, NOT/-term, parentheses."
+                        "description": "Free-text search over content, title, author and editor username. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -12942,6 +13236,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -12957,7 +13263,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "409": {
                         "content": {
@@ -13130,6 +13436,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -13145,7 +13463,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -13817,6 +14135,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -13832,7 +14162,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -13932,7 +14262,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search the versions' content. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive)."
+                        "description": "Search the versions' content. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -14560,6 +14890,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -14575,7 +14917,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -14753,6 +15095,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -14768,7 +15122,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -14918,6 +15272,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -14933,7 +15299,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -15122,6 +15488,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -15137,7 +15515,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -15283,6 +15661,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -15298,7 +15688,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -15473,6 +15863,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -15488,7 +15890,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -17056,11 +17458,23 @@
                                             "code": "PAGE_SIZE_TOO_LARGE"
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
                                     }
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -17566,7 +17980,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search across name, subtype, and description. Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact matches and * wildcards."
+                        "description": "Search across name, subtype, and description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "query",
@@ -18148,7 +18562,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search query over the report title. Supports AND/OR/NOT, -term, \"phrases\", wildcards (term*, *term) and =exact. A bare report UUID also matches that report's ID."
+                        "description": "Search query over the report title. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive). A bare report UUID also matches that report's ID."
                     },
                     {
                         "in": "query",
@@ -18552,6 +18966,30 @@
                         },
                         "description": "REPORT_NOT_FOUND"
                     },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INVALID_REQUEST"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -18694,6 +19132,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "REPORTDELETEFAILED": {
+                                        "value": {
+                                            "type": "/errors/report-delete-failed",
+                                            "title": "Report Delete Failed",
+                                            "status": 500,
+                                            "detail": "Report Delete Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "REPORT_DELETE_FAILED"
+                                        },
+                                        "summary": "REPORT_DELETE_FAILED"
+                                    },
                                     "INTERNALSERVERERROR": {
                                         "value": {
                                             "type": "/errors/internal-server-error",
@@ -18709,7 +19159,7 @@
                                 }
                             }
                         },
-                        "description": "INTERNAL_SERVER_ERROR"
+                        "description": "REPORT_DELETE_FAILED; INTERNAL_SERVER_ERROR"
                     },
                     "401": {
                         "content": {
@@ -19065,7 +19515,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search by name or description. Supports AND/OR/NOT (or -term), \"quoted phrases\", =exact and * wildcards."
+                        "description": "Search by name or description. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -20527,7 +20977,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search by team name. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards."
+                        "description": "Search by team name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -20579,11 +21029,23 @@
                                             "code": "PAGE_SIZE_TOO_LARGE"
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
                                     }
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE"
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -20715,30 +21177,6 @@
                         },
                         "description": "DUPLICATE_TEAM"
                     },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
-                    },
                     "400": {
                         "content": {
                             "application/json": {
@@ -20793,6 +21231,30 @@
                             }
                         },
                         "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
                     },
                     "500": {
                         "content": {
@@ -21029,6 +21491,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-change-not-allowed",
+                                            "title": "Team Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -21044,7 +21518,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "409": {
                         "content": {
@@ -21234,6 +21708,29 @@
                         },
                         "description": "TEAM_RESERVES_ENTRY_TYPES"
                     },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -21257,29 +21754,6 @@
                             }
                         },
                         "description": "PERMISSION_DENIED"
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "UNAUTHENTICATED": {
-                                        "value": {
-                                            "type": "/errors/unauthenticated",
-                                            "title": "Unauthenticated",
-                                            "status": 401,
-                                            "detail": "Unauthenticated",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "UNAUTHENTICATED"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "description": "UNAUTHENTICATED"
                     },
                     "500": {
                         "content": {
@@ -21338,7 +21812,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search entities by name. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards."
+                        "description": "Search entities by name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "path",
@@ -21534,7 +22008,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search users by username"
+                        "description": "Search users by username. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "path",
@@ -21597,6 +22071,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-change-not-allowed",
+                                            "title": "Team Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -21612,7 +22098,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -21730,7 +22216,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search members by username. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards."
+                        "description": "Search members by username. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "path",
@@ -21983,6 +22469,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-change-not-allowed",
+                                            "title": "Team Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -21998,7 +22496,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "409": {
                         "content": {
@@ -22204,6 +22702,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-change-not-allowed",
+                                            "title": "Team Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -22219,7 +22729,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -22390,6 +22900,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "TEAMCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/team-change-not-allowed",
+                                            "title": "Team Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Team Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TEAM_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "TEAM_CHANGE_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -22405,7 +22927,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "TEAM_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -22495,7 +23017,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search username, email or role. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive)."
+                        "description": "Search username, email or role. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -22504,9 +23026,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -22649,9 +23168,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -22818,9 +23334,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -22962,9 +23475,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -23009,6 +23519,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -23024,7 +23546,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -23129,9 +23651,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -23176,6 +23695,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -23191,7 +23722,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -23317,7 +23848,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search entities by name or description, or by numeric id. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards."
+                        "description": "Search entities by name or description, or by numeric id. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "path",
@@ -23515,9 +24046,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -23562,6 +24090,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -23577,7 +24117,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -23694,9 +24234,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -23741,6 +24278,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -23756,7 +24305,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -23875,6 +24424,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -23890,7 +24451,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -24016,6 +24577,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -24031,7 +24604,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -24374,6 +24947,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -24389,7 +24974,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -24693,7 +25278,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search sessions by device info or IP address. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive)."
+                        "description": "Search sessions by device info or IP address. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     },
                     {
                         "in": "path",
@@ -24948,6 +25533,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -24963,7 +25560,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -25082,6 +25679,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -25097,7 +25706,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -25787,6 +26396,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -25802,7 +26423,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -25942,6 +26563,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -25957,7 +26590,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -26623,6 +27256,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -26638,7 +27283,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -26752,6 +27397,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -26767,7 +27424,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -27319,7 +27976,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Search sessions by device info or IP address. Supports AND/OR/NOT, -term, \"phrases\", =exact and * wildcards (case-insensitive)."
+                        "description": "Search sessions by device info or IP address. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
                     }
                 ],
                 "tags": [
@@ -27554,6 +28211,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "ACTIONNOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/action-not-allowed",
+                                            "title": "Action Not Allowed",
+                                            "status": 403,
+                                            "detail": "Action Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACTION_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACTION_NOT_ALLOWED"
+                                    },
                                     "PERMISSIONDENIED": {
                                         "value": {
                                             "type": "/errors/permission-denied",
@@ -27569,7 +28238,7 @@
                                 }
                             }
                         },
-                        "description": "PERMISSION_DENIED"
+                        "description": "ACTION_NOT_ALLOWED; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {

@@ -17,16 +17,21 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import BadRequestException, CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import LazyPaginator
-from core.validators import validate_int_list_param, validate_int_param, validate_page_param, validate_page_size
+from core.validators import (
+    validate_bool_param,
+    validate_int_list_param,
+    validate_int_param,
+    validate_page_param,
+    validate_page_size,
+)
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_readable_entry
 from entries.models import Entry, Relation
 from query.exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from query.filters import EntryFilter
 from query.utils import parse_query
-from user.authentication import CookieJWTAuthentication
 
 from .exceptions import DepthOutOfRangeException, KnowledgeGraphErrorCodes
 from .serializers import (
@@ -88,13 +93,11 @@ def _validate_depth(value: str | None, default: int) -> int:
             CoreErrorCodes.INVALID_REQUEST,
             EntriesErrorCodes.ENTRY_NOT_FOUND,
         ),
-        **get_common_error_responses(),
     },
 )
 class GraphPathFindView(APIView):
     """Find shortest paths between a source entry and destination entries."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = SubGraphSerializer
 
     def get(self, request: Request) -> Response:
@@ -183,15 +186,8 @@ class GraphPathFindView(APIView):
             required=False,
             explode=True,
         ),
-        OpenApiParameter(
-            name="search",
-            type=str,
-            location=OpenApiParameter.QUERY,
-            description=(
-                "Free-text search across entry name, subtype and description (ignored when `query` is set). "
-                'Supports AND/OR/NOT (or -term), "quoted phrases", =exact matches and * wildcards.'
-            ),
-            required=False,
+        search_parameter(
+            "Free-text search across entry name, subtype and description.", note="Ignored when `query` is set."
         ),
     ],
     responses={
@@ -206,13 +202,10 @@ class GraphPathFindView(APIView):
             EntriesErrorCodes.ENTRY_NOT_FOUND,
             include_validation_error=True,
         ),
-        **get_common_error_responses(),
     },
 )
 class GraphNeighborsView(APIView):
     """Get neighboring entries at a given depth with optional filters."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         source_id = validate_int_param(request.query_params.get("src"), param_name="src")
@@ -226,7 +219,7 @@ class GraphNeighborsView(APIView):
         query_str = request.query_params.get("query")
 
         if query_str:
-            if request.query_params.get("wildcard") == "true":
+            if validate_bool_param(request.query_params.get("wildcard"), "wildcard"):
                 query_str = query_str + "*"
 
             try:
@@ -296,17 +289,13 @@ class GraphNeighborsView(APIView):
         200: GraphInaccessibleResponseSerializer,
         **get_error_responses(
             CoreErrorCodes.INVALID_REQUEST,
-            CoreErrorCodes.PERMISSION_DENIED,
             KnowledgeGraphErrorCodes.DEPTH_OUT_OF_RANGE,
             EntriesErrorCodes.ENTRY_NOT_FOUND,
         ),
-        **get_common_error_responses(),
     },
 )
 class GraphInaccessibleView(APIView):
     """List entity IDs that are reachable but inaccessible to the current user."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         source_id = validate_int_param(request.query_params.get("src"), param_name="src")
@@ -341,13 +330,10 @@ class GraphInaccessibleView(APIView):
     description="Returns the full knowledge graph accessible to the user in one response.",
     responses={
         200: SubGraphSerializer,
-        **get_common_error_responses(),
     },
 )
 class KnowledgeGraphView(APIView):
     """Return the full knowledge graph accessible to the user."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         relations = Relation.objects.accessible(user=request.user)

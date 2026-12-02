@@ -1,6 +1,7 @@
 import { TooltipHint } from '@/components/custom/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
 import type { NoteIssueRow } from '@/utils/editor/note-issues';
 import {
     CaretUpIcon,
@@ -12,6 +13,7 @@ import {
     XCircleIcon,
 } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
+import upperFirst from 'lodash/upperFirst';
 import { type ReactNode, useState } from 'react';
 import type { ConnectionNotice } from './connection-toast';
 import type { getSaveStatus } from './status-indicators';
@@ -34,7 +36,7 @@ export function formatNoteStatusLabel(
     status: NoteProcessingStatus | undefined,
 ): string {
     if (!status) return '—';
-    return status.charAt(0).toUpperCase() + status.slice(1);
+    return upperFirst(status);
 }
 
 // The footer is a size container: below 40rem chars and a healthy Live drop,
@@ -196,7 +198,7 @@ function NoteIssuesPopover({
     onIssueSelect: (pos: number) => void;
 }) {
     const [open, setOpen] = useState(false);
-    const count = `${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`;
+    const count = pluralize(issues.length, 'issue');
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger

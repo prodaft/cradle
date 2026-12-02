@@ -4,7 +4,7 @@ import django_filters
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 
-from core.query_lang import search_q
+from core.filters import QuerySearchFilter
 from entries.enums import EntryType
 from entries.models import Entry
 from notes.models import Note
@@ -41,12 +41,8 @@ class EntryFilter(django_filters.FilterSet):
         method="filter_referenced_in",
         help_text="Filter by UUID of notes that reference this entry",
     )
-    search = django_filters.CharFilter(
-        method="filter_search",
-        help_text=(
-            "Search across name, subtype, and description. Supports AND/OR/NOT (or -term), "
-            '"quoted phrases", =exact matches and * wildcards.'
-        ),
+    search = QuerySearchFilter(
+        ("name", "entry_class__subtype", "description"), scope="Search across name, subtype, and description."
     )
 
     class Meta:
@@ -101,10 +97,3 @@ class EntryFilter(django_filters.FilterSet):
             return queryset.none()
         accessible_note_ids = Note.objects.get_accessible_notes(req.user).filter(id=value).values_list("id", flat=True)
         return queryset.filter(notes__id__in=accessible_note_ids)
-
-    _SEARCH_FIELDS = ("name", "entry_class__subtype", "description")
-
-    def filter_search(self, queryset, name, value):
-        """Boolean/wildcard search (core.query_lang) across name, subtype, description."""
-        q = search_q(value, self._SEARCH_FIELDS)
-        return queryset if q is None else queryset.filter(q)

@@ -4,13 +4,14 @@ import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import {
     sortFromUrl,
     sortToOrderBy,
     sortToUrl,
     type SearchState,
 } from '@/lib/search-query/search-schema';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -178,18 +179,21 @@ export default function EnrichmentList({
         [isScoped, navigateSearch],
     );
 
-    const deleteRequest = useMutation({
-        mutationFn: async (id: string) => {
+    const deleteRequests = useBulkDelete(
+        async (id) => {
             const { error, response } = await fetchClient.DELETE(
                 '/enrichments/{enrichment_id}/',
                 { params: { path: { enrichment_id: id } } },
             );
             if (error) throw { response, error };
         },
-        meta: {
-            invalidateQueries: invalidate(queryKeys.enrichment.requests.lists()),
+        { singular: 'enrichment request' },
+        {
+            meta: {
+                invalidateQueries: invalidate(queryKeys.enrichment.requests.lists()),
+            },
         },
-    });
+    );
 
     const rerunRequest = useMutation({
         mutationFn: async (id: string) => {
@@ -214,26 +218,12 @@ export default function EnrichmentList({
         }
     };
 
-    const deleteRequests = async (ids: string[]) => {
-        if (!ids?.length) return false;
-
-        try {
-            await Promise.all(ids.map((id) => deleteRequest.mutateAsync(id)));
-            toast.success(`Deleted ${ids.length} enrichment request(s)`);
-            return true;
-        } catch {
-            return false;
-        }
-    };
-
     const rerunRequests = async (ids: string[]) => {
         if (ids.length === 0) return false;
 
         try {
             await Promise.all(ids.map((id) => rerunRequest.mutateAsync(id)));
-            toast.success(
-                `Retrying ${ids.length} enrichment request${ids.length > 1 ? 's' : ''}`,
-            );
+            toast.success(`Retrying ${pluralize(ids.length, 'enrichment request')}`);
             return true;
         } catch {
             return false;
@@ -283,7 +273,7 @@ export default function EnrichmentList({
                     onPageSizeChange={changePageSize}
                     searchState={searchState}
                     onSearchApply={applySearch}
-                    onDelete={deleteRequests}
+                    onDelete={deleteRequests.mutate}
                     onRerun={rerunRequests}
                 />
             </div>

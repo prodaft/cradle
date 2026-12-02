@@ -1,16 +1,15 @@
 """Views for listing user and entity access privileges (admin only)."""
 
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from entries.exceptions import EntriesErrorCodes
 from entries.models import Entry
 from teams.permissions import CanViewEntityAccess
-from user.authentication import CookieJWTAuthentication
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 from user.permissions import HasAdminRole
@@ -26,16 +25,7 @@ from ..serializers import AccessEntitySerializer, AccessUserSerializer
         description="Returns a list of all entities with their access types for a specific user. Only available to admin users.",  # noqa: E501
         parameters=[
             *pagination_parameters(),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search entities by name or description, or by numeric id. Supports "
-                    'AND/OR/NOT, -term, "phrases", =exact and * wildcards.'
-                ),
-                required=False,
-            ),
+            search_parameter("Search entities by name or description, or by numeric id."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(AccessEntitySerializer),
@@ -44,14 +34,12 @@ from ..serializers import AccessEntitySerializer, AccessUserSerializer
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class UserAccessList(ListAPIView):
     """List entities and their access types for a given user (admin only)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, HasAdminRole]
     serializer_class = AccessEntitySerializer
     pagination_class = TotalPagesPagination
@@ -78,16 +66,7 @@ class UserAccessList(ListAPIView):
         summary="Get entity access privileges",
         description="Returns a list of all users with their access types for a specific entity. Available to managers and the leads of the entity's owning team.",  # noqa: E501
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search users by username, or by user ID. Supports AND/OR/NOT, -term, "
-                    '"phrases", =exact and * wildcards.'
-                ),
-                required=False,
-            ),
+            search_parameter("Search users by username, or by user ID."),
             *pagination_parameters(),
         ],
         responses={
@@ -97,14 +76,12 @@ class UserAccessList(ListAPIView):
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class EntityAccessList(ListAPIView):
     """List users and their access types for a given entity (managers and owning-team leads)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, CanViewEntityAccess]
     pagination_class = TotalPagesPagination
     serializer_class = AccessUserSerializer

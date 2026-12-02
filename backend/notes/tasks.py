@@ -11,12 +11,7 @@ from django.utils import timezone
 
 from core.decorators import distributed_lock
 from core.exceptions import CradleAPIException
-from entries.constants import (
-    INTERNAL_ENTRY_CLASS_DEFAULTS,
-    SUBTYPE_ALIAS,
-    SUBTYPE_FILE,
-    SUBTYPE_NOTE,
-)
+from entries.constants import SUBTYPE_ALIAS, SUBTYPE_FILE, SUBTYPE_NOTE
 from entries.enums import EntryType, RelationReason
 from entries.exceptions import InvalidEntryException
 from entries.models import Entry, EntryClass, Relation
@@ -60,14 +55,7 @@ def smart_linker_task(note_id, user_id=None):
             reason=RelationReason.NOTE,
         ).delete()
 
-        note_ec, _ = EntryClass.objects.get_or_create(
-            subtype=SUBTYPE_NOTE,
-            defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_NOTE],
-        )
-        note_entry, _ = Entry.objects.get_or_create(
-            name=str(note.id),
-            entry_class=note_ec,
-        )
+        note_entry = Entry.objects.internal(SUBTYPE_NOTE, str(note.id))
         note.entries.add(note_entry)
 
         entries_list = list(note.entries.all().select_related("entry_class"))
@@ -201,8 +189,8 @@ def entry_class_creation_task(note_id, user_id=None):
     if user_id:
         user = CradleUser.objects.get(id=user_id)
 
-    EntryClass.objects.get_or_create(subtype=SUBTYPE_NOTE, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_NOTE])
-    EntryClass.objects.get_or_create(subtype=SUBTYPE_FILE, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_FILE])
+    EntryClass.objects.internal(SUBTYPE_NOTE)
+    EntryClass.objects.internal(SUBTYPE_FILE)
 
     try:
         unique_subtypes = {r.key for r in note.reference_tree.all_links()}
@@ -356,9 +344,7 @@ def connect_aliases(note_id, user_id=None):
     """
     from entries.tasks import refresh_edges_materialized_view
 
-    alias_class, _ = EntryClass.objects.get_or_create(
-        subtype=SUBTYPE_ALIAS, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_ALIAS]
-    )
+    alias_class = EntryClass.objects.internal(SUBTYPE_ALIAS)
 
     note = Note.objects.get(id=note_id)
     user = CradleUser.objects.get(id=user_id) if user_id else None

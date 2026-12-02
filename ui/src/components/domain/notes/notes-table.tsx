@@ -29,13 +29,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-table';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import { parseMarkdownInline } from '@/utils/parser';
@@ -278,50 +279,18 @@ export default function NotesTable({
 
     const { goToPage, changePageSize } = useSearchParamPaging('notes');
 
-    const deleteNote = useMutation({
-        mutationFn: async (id: string) => {
+    const deleteNotes = useBulkDelete(
+        async (id) => {
             const { error, response } = await fetchClient.DELETE('/notes/{note_id}/', {
                 params: { path: { note_id: id } },
             });
             if (error) throw { response, error };
         },
-        meta: {
-            invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }],
-            suppressNotification: true,
+        { singular: 'note' },
+        {
+            meta: { invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }] },
         },
-    });
-
-    const deleteNotes = async (noteIds: string[]) => {
-        try {
-            const results = await Promise.allSettled(
-                noteIds.map((id) => deleteNote.mutateAsync(id)),
-            );
-
-            const successes = results.filter((r) => r.status === 'fulfilled').length;
-            const failures = results.filter((r) => r.status === 'rejected').length;
-
-            if (failures === 0) {
-                toast.success(
-                    `Successfully deleted ${successes} note${successes > 1 ? 's' : ''}`,
-                );
-            } else if (successes === 0) {
-                const firstRejected = results.find(
-                    (r) => r.status === 'rejected',
-                ) as PromiseRejectedResult;
-                const parsed = await parseAPIError(firstRejected.reason);
-                toast.error(getDisplayMessage(parsed));
-            } else {
-                toast.warning(
-                    `Deleted ${successes} note${successes > 1 ? 's' : ''}, ${failures} failed`,
-                );
-            }
-
-            clearSelection();
-        } catch (error) {
-            const parsed = await parseAPIError(error);
-            toast.error(getDisplayMessage(parsed));
-        }
-    };
+    );
 
     const relinkNotes = async (noteIds: string[]) => {
         const results = await Promise.allSettled(
@@ -333,7 +302,7 @@ export default function NotesTable({
 
         if (failures === 0) {
             toast.success(
-                `Relinking ${successes} note${successes > 1 ? 's' : ''} in the background`,
+                `Relinking ${pluralize(successes, 'note')} in the background`,
             );
         } else if (successes === 0) {
             const firstRejected = results.find(
@@ -343,7 +312,7 @@ export default function NotesTable({
             toast.error(getDisplayMessage(parsed));
         } else {
             toast.warning(
-                `Relinking ${successes} note${successes > 1 ? 's' : ''}, ${failures} could not be started`,
+                `Relinking ${pluralize(successes, 'note')}, ${failures} could not be started`,
             );
         }
 
@@ -759,8 +728,7 @@ export default function NotesTable({
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} note
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'note')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -817,14 +785,14 @@ export default function NotesTable({
                 }}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length} note
-                        {pendingDeleteIds.length > 1 ? 's' : ''}? This action is
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'note')}? This action is
                         irreversible.
                     </>
                 }
-                onConfirm={async () => {
+                onConfirm={() => {
                     if (pendingDeleteIds.length > 0) {
-                        await deleteNotes(pendingDeleteIds);
+                        deleteNotes.mutate(pendingDeleteIds);
                         setPendingDeleteIds([]);
                     }
                 }}
@@ -845,9 +813,9 @@ export default function NotesTable({
                 title='Confirm Relinking'
                 description={
                     <>
-                        Are you sure you want to relink {pendingRelinkIds.length} note
-                        {pendingRelinkIds.length > 1 ? 's' : ''}? This will reprocess
-                        the relationships between{' '}
+                        Are you sure you want to relink{' '}
+                        {pluralize(pendingRelinkIds.length, 'note')}? This will
+                        reprocess the relationships between{' '}
                         {pendingRelinkIds.length > 1 ? 'these notes' : 'this note'} and
                         entities.
                     </>

@@ -14,14 +14,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
-from core.query_lang import matches_text, parse_search, search_q
-from core.utils import validate_order_by
+from core.query_lang import apply_search, filter_matching, search_q
+from core.utils import apply_ordering
 from core.validators import validate_choice_param, validate_optional_int_param
 from entries.models import Entry
 from query.exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from query.utils import parse_query
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 from user.permissions import HasAdminRole
 
 from ..constants import (
@@ -56,7 +57,7 @@ class EnrichmentRequestObjectMixin:
 
     def get_enrichment_request(self, pk, user) -> EnrichmentRequest:
         """Return the EnrichmentRequest by pk if user has access, else raise EnrichmentNotFoundException."""
-        queryset = EnrichmentRequest.objects.get_accessible_by(user)
+        queryset = EnrichmentRequest.objects.accessible_by(user)
         try:
             return queryset.prefetch_related(*self.enrichment_prefetch).get(pk=pk)
         except EnrichmentRequest.DoesNotExist:
@@ -82,26 +83,18 @@ class EnrichmentRequestObjectMixin:
         summary="Get enrichment subclasses",
         description="Returns a list of all subclasses of BaseEnricher with their names.",
         parameters=[
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search enrichment types by display name or class name. Supports the search syntax: "
-                    'AND/OR/NOT (or -term), "quoted phrases", =exact, and * wildcards.'
-                ),
-                required=False,
-            ),
+            search_parameter("Search enrichment types by display name or class name."),
         ],
         responses={
             200: EnrichmentSubclassSerializer(many=True),
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class EnrichmentSubclassesAPIView(APIView):
     """DRF API view that returns all BaseEnricher subclasses with their names."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     def get(self, request: Request, *args, **kwargs) -> Response:
         subclasses = BaseEnricher.__subclasses__()
@@ -117,9 +110,9 @@ class EnrichmentSubclassesAPIView(APIView):
             for subclass in subclasses
         ]
 
-        node = parse_search(request.query_params.get("search"))
-        if node is not None:
-            subclass_data = [s for s in subclass_data if matches_text(node, [s["name"], s["class"]])]
+        subclass_data = filter_matching(
+            subclass_data, request.query_params.get("search"), lambda s: [s["name"], s["class"]]
+        )
 
         serializer = EnrichmentSubclassSerializer(subclass_data, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -132,7 +125,6 @@ class EnrichmentSubclassesAPIView(APIView):
         responses={
             200: EnrichmentSettingsSerializer,
             **get_error_responses(IntelIOErrorCodes.UNKNOWN_ENRICHMENT_OPTION),
-            **get_common_error_responses(),
         },
     ),
     patch=extend_schema(
@@ -145,12 +137,14 @@ class EnrichmentSubclassesAPIView(APIView):
                 IntelIOErrorCodes.UNKNOWN_ENRICHMENT_OPTION,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EnrichmentSettingsAPIView(GenericAPIView):
-    """Get, create and update enrichment settings."""
+    """Get, create and update enrichment settings.
+
+    Login only: the settings hold third-party credentials, which an API key must not be able to read or replace.
+    """
 
     permission_classes = [IsAuthenticated, HasAdminRole]
     serializer_class = EnrichmentSettingsSerializer
@@ -187,23 +181,8 @@ class EnrichmentSettingsAPIView(GenericAPIView):
                 description="Filter by user username (case-insensitive partial match)",
                 required=False,
             ),
-            OpenApiParameter(
-                name="title",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search titles (case-insensitive). Supports the search syntax: AND/OR/NOT (or -term), "
-                    '"quoted phrases", =exact, and * wildcards.'
-                ),
-                required=False,
-            ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="Search titles and usernames, with the same syntax as `title`",
-                required=False,
-            ),
+            search_parameter("Search titles.", name="title"),
+            search_parameter("Search titles and usernames."),
             OpenApiParameter(
                 name="status",
                 type=str,
@@ -237,7 +216,6 @@ class EnrichmentSettingsAPIView(GenericAPIView):
                 CoreErrorCodes.INVALID_REQUEST,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
     post=extend_schema(
@@ -251,7 +229,6 @@ class EnrichmentSettingsAPIView(GenericAPIView):
         responses={
             201: EnrichmentRequestSerializer,
             **get_error_responses(include_validation_error=True),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -262,24 +239,22 @@ class EnrichmentAPIView(APIView):
     POST: Create a new enrichment request (optional entity IDs for access scope).
     """
 
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
     serializer_class = EnrichmentRequestSerializer
     pagination_class = TotalPagesPagination
 
     def get(self, request: Request) -> Response:
         """List enrichment requests with optional filters, sorting, and pagination."""
-        queryset = EnrichmentRequest.objects.get_accessible_by(request.user)
+        queryset = EnrichmentRequest.objects.accessible_by(request.user)
 
         user_username = request.query_params.get("user")
         if user_username:
             queryset = queryset.filter(user__username__icontains=user_username)
 
-        title_q = search_q(request.query_params.get("title"), ["title"], param="title")
-        if title_q is not None:
-            queryset = queryset.filter(title_q)
+        queryset = apply_search(queryset, request.query_params.get("title"), ["title"], param="title")
 
-        search = search_q(request.query_params.get("search"), ["title", "user__username"])
-        if search is not None:
-            queryset = queryset.filter(search)
+        queryset = apply_search(queryset, request.query_params.get("search"), ["title", "user__username"])
 
         entry_id = validate_optional_int_param(request.query_params.get("entry_id"), param_name="entry_id")
         if entry_id is not None:
@@ -291,19 +266,13 @@ class EnrichmentAPIView(APIView):
             except Entry.DoesNotExist:
                 queryset = queryset.filter(id__in=[])
 
-        order_by = request.query_params.get("order_by", "-created_at")
         valid_order_fields = {
             "created_at": "created_at",
             "title": "title",
             "user": "user__username",
             "status": "status",
         }
-
-        order_fields = validate_order_by(order_by, valid_order_fields)
-        if order_fields:
-            queryset = queryset.order_by(*order_fields)
-        else:
-            queryset = queryset.order_by("-created_at")
+        queryset = apply_ordering(queryset, request.query_params.get("order_by"), valid_order_fields)
 
         status_val = validate_choice_param(
             request.query_params.get("status"),
@@ -345,9 +314,7 @@ class EnrichmentAPIView(APIView):
             200: EnrichmentRequestDetailSerializer,
             **get_error_responses(
                 IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
             ),
-            **get_common_error_responses(),
         },
     ),
     delete=extend_schema(
@@ -357,9 +324,7 @@ class EnrichmentAPIView(APIView):
             204: None,
             **get_error_responses(
                 IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -369,6 +334,8 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
     GET: Retrieve enrichment request details.
     DELETE: Delete an enrichment request.
     """
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     def get(self, request: Request, enrichment_id: uuid.UUID) -> Response:
         """Retrieve enrichment request details."""
@@ -400,9 +367,7 @@ class EnrichmentDetailAPIView(EnrichmentRequestObjectMixin, APIView):
             **get_error_responses(
                 IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
                 IntelIOErrorCodes.ENRICHMENT_RUNNING,
-                CoreErrorCodes.PERMISSION_DENIED,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -411,6 +376,8 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
 
     POST: Restart an enrichment request.
     """
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     serializer_class = EnrichmentRequestDetailSerializer
 
@@ -483,16 +450,9 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
                 description="Filter by details, matched with a simple contains search (ignored if `search` is set)",
                 required=False,
             ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description=(
-                    "Search either endpoint's name or subtype, or the JSON `details` (case-insensitive). "
-                    'Supports the search syntax: AND/OR/NOT (or -term), "quoted phrases", =exact, and * '
-                    "wildcards. When set, `query` and `details` are ignored."
-                ),
-                required=False,
+            search_parameter(
+                "Search either endpoint's name or subtype, or the JSON `details`.",
+                note="When set, `query` and `details` are ignored.",
             ),
         ],
         responses={
@@ -500,14 +460,12 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
             **get_error_responses(
                 IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
                 IntelIOErrorCodes.ENRICHMENT_OPTION_NOT_FOUND,
-                CoreErrorCodes.PERMISSION_DENIED,
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
                 CoreErrorCodes.INVALID_REQUEST,
                 QueryErrorCodes.INVALID_SEARCH_SYNTAX,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
@@ -516,6 +474,8 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
 
     GET: Retrieve relations from all enrichers of the request, optionally limited to some of them.
     """
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     pagination_class = TotalPagesPagination
     enrichment_prefetch = ("enrichers_settings",)

@@ -1,11 +1,14 @@
+import json
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from intelio.models.base import EnricherSettings
 from user.testing import session_access_token
 
 from ..managers import hash_api_key
-from ..models import CradleUser
+from ..models import CradleUser, UserRoles
 from .utils import UserTestCase
 
 API_KEY = "test-api-key"
@@ -63,3 +66,56 @@ class APIKeyAuthenticationTest(UserTestCase):
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(query_count, 1)
+
+
+class APIKeyScopeTest(UserTestCase):
+    """API keys reach the intel workflow, not account or key management."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = CradleUser.objects.create_user(
+            username="admin", password="pw", email="admin@x.y", is_active=True, role=UserRoles.ADMIN
+        )
+        self.admin_key = self.admin.generate_api_key()
+        self.user = CradleUser.objects.create_user(username="user", password="pw", email="user@x.y", is_active=True)
+        self.user_key = self.user.generate_api_key()
+        self.other = CradleUser.objects.create_user(username="other", password="pw", email="other@x.y", is_active=True)
+
+    def call(self, method, url, key, data=None):
+        return getattr(self.client, method)(
+            url, data=json.dumps(data or {}), content_type="application/json", HTTP_API_KEY=key
+        )
+
+    def test_key_cannot_create_or_revoke_api_keys(self):
+        url = reverse("user_api_key", kwargs={"user_id": self.user.id})
+        self.assertEqual(self.call("post", url, self.user_key).status_code, 401)
+        self.assertEqual(self.call("delete", url, self.user_key).status_code, 401)
+        self.assertEqual(self.client.get(reverse("user_detail_me"), HTTP_API_KEY=self.user_key).status_code, 200)
+
+    def test_admin_key_cannot_manage_users(self):
+        detail = reverse("user_detail", kwargs={"user_id": self.other.id})
+        self.assertEqual(self.client.get(reverse("user_list"), HTTP_API_KEY=self.admin_key).status_code, 401)
+        new_admin = {"username": "backdoor", "email": "b@evil.test", "password": "Backdoor-Pass-99!", "role": "admin"}
+        self.assertEqual(self.call("post", reverse("user_list"), self.admin_key, new_admin).status_code, 401)
+        self.assertEqual(self.call("patch", detail, self.admin_key, {"role": "admin"}).status_code, 401)
+        self.assertEqual(self.call("patch", detail, self.admin_key, {"email": "t@evil.test"}).status_code, 401)
+        self.assertEqual(self.call("delete", detail, self.admin_key).status_code, 401)
+
+        self.assertFalse(CradleUser.objects.filter(username="backdoor").exists())
+        self.other.refresh_from_db()
+        self.assertEqual((self.other.role, self.other.email), (UserRoles.USER, "other@x.y"))
+
+    def test_key_self_edit_cannot_change_role_username_or_email(self):
+        for change in ({"role": "admin"}, {"username": "renamed"}, {"email": "t@evil.test"}):
+            self.call("patch", reverse("user_detail_me"), self.user_key, change)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.role, self.user.username, self.user.email), (UserRoles.USER, "user", "user@x.y"))
+
+    def test_admin_key_cannot_read_or_replace_enricher_credentials(self):
+        EnricherSettings.objects.create(enricher_type="VirusTotalEnricher", settings={"api_key": "VT-SECRET"})
+        url = reverse("enrichment_schema", kwargs={"enricher_type": "VirusTotalEnricher"})
+        self.assertEqual(self.client.get(url, HTTP_API_KEY=self.admin_key).status_code, 401)
+        replace = {"settings": {"api_key": "ATTACKER"}}
+        self.assertEqual(self.call("patch", url, self.admin_key, replace).status_code, 401)
+        stored = EnricherSettings.objects.get(enricher_type="VirusTotalEnricher").settings
+        self.assertEqual(stored["api_key"], "VT-SECRET")

@@ -24,18 +24,19 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { cn, formatDateTime } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import {
     createDashboardLink,
     FILE_DASHBOARD_SUBTYPE,
     truncateText,
 } from '@/utils/dashboard';
+import { formatFileSize } from '@/utils/files';
 import { useDroppable } from '@dnd-kit/core';
 import {
     ArrowClockwiseIcon,
@@ -48,7 +49,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import bytes from 'bytes';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -198,7 +198,7 @@ export default function FilesList({
                 checkedIds.filter((id) => id).map((id) => downloadFile.mutateAsync(id)),
             );
             toast.info(
-                `Attempted to download ${checkedIds.length} file(s). Your browser may block some.`,
+                `Attempted to download ${pluralize(checkedIds.length, 'file')}. Your browser may block some.`,
             );
         } catch {
             // Error toast shown by global mutation handler
@@ -211,7 +211,7 @@ export default function FilesList({
         try {
             await Promise.all(checkedIds.map((id) => reprocessFile.mutateAsync(id)));
             toast.success(
-                `Queued ${checkedIds.length} file${checkedIds.length > 1 ? 's' : ''} for reprocessing`,
+                `Queued ${pluralize(checkedIds.length, 'file')} for reprocessing`,
             );
             clearSelection();
         } catch (_error) {
@@ -219,39 +219,24 @@ export default function FilesList({
         }
     }, [checkedIds, reprocessFile, clearSelection]);
 
-    const deleteFile = useMutation({
-        mutationFn: async (id: string) => {
+    const deleteFiles = useBulkDelete(
+        async (id) => {
             const { error, response } = await fetchClient.DELETE('/files/{file_id}/', {
-                params: {
-                    path: {
-                        file_id: id,
-                    },
-                },
+                params: { path: { file_id: id } },
             });
             if (error) throw { response, error };
         },
-        meta: {
-            invalidateQueries: [
-                { queryKey: queryKeys.files.apiList() },
-                { queryKey: queryKeys.files.apiDetails() },
-                { queryKey: queryKeys.notes.apiDetails() },
-            ],
-            suppressNotification: true,
+        { singular: 'file' },
+        {
+            meta: {
+                invalidateQueries: [
+                    { queryKey: queryKeys.files.apiList() },
+                    { queryKey: queryKeys.files.apiDetails() },
+                    { queryKey: queryKeys.notes.apiDetails() },
+                ],
+            },
         },
-    });
-
-    const deleteFiles = async (fileIds: string[]) => {
-        try {
-            await Promise.all(fileIds.map((id) => deleteFile.mutateAsync(id)));
-            toast.success(
-                `Deleted ${fileIds.length} file${fileIds.length > 1 ? 's' : ''}`,
-            );
-            clearSelection();
-        } catch (error) {
-            const parsed = await parseAPIError(error);
-            toast.error(getDisplayMessage(parsed));
-        }
-    };
+    );
 
     const confirmDelete = useCallback(
         (item?: FileRow) => {
@@ -374,11 +359,7 @@ export default function FilesList({
                     const item = row.original;
                     return (
                         <div className='w-24'>
-                            {item.size != null
-                                ? bytes.format(item.size, {
-                                      unitSeparator: ' ',
-                                  })
-                                : '-'}
+                            {item.size != null ? formatFileSize(item.size) : '-'}
                         </div>
                     );
                 },
@@ -568,8 +549,7 @@ export default function FilesList({
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} file
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'file')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -615,12 +595,12 @@ export default function FilesList({
                 }}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length} file
-                        {pendingDeleteIds.length > 1 ? 's' : ''}?
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'file')}?
                     </>
                 }
                 onConfirm={() => {
-                    deleteFiles(pendingDeleteIds);
+                    deleteFiles.mutate(pendingDeleteIds);
                     setPendingDeleteIds([]);
                     setIsDeleteOpen(false);
                 }}

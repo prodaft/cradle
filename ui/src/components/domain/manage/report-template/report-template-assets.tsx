@@ -3,6 +3,7 @@ import { FieldDescription } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { formatFileSize } from '@/utils/files';
 import { TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -75,12 +76,6 @@ const FILE_LISTS: {
         empty: 'No stylesheet files.',
     },
 ];
-
-function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 const ASSET_INVALIDATION = invalidate(
     queryKeys.reportTemplates.details(),
@@ -180,7 +175,7 @@ function AssetRow({
             <div className='min-w-0'>
                 <div className='text-sm truncate'>{asset.filename}</div>
                 <div className='text-xs text-muted-foreground'>
-                    {formatSize(asset.size)}
+                    {formatFileSize(asset.size)}
                 </div>
             </div>
             {editable && asset.id && (

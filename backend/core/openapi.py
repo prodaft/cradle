@@ -14,7 +14,7 @@ from .exceptions import CoreErrorCodes
 class CradleAutoSchema(AutoSchema):
     """DRF Spectacular schema that derives tags from app label and trims api_ prefix from operation IDs.
 
-    Used to improve OpenAPI documentation organization and readability.
+    It also documents the common 401/403/500 error responses on every operation (see ``_get_response_bodies``).
     """
 
     def get_tags(self):
@@ -36,6 +36,58 @@ class CradleAutoSchema(AutoSchema):
         if operation_id.startswith("api_") and len(operation_id) > 4:
             return operation_id[4:]
         return operation_id
+
+    def _get_response_bodies(self, direction="response"):
+        """Add the common 401/403/500 error responses to every operation.
+
+        A status the view already documents keeps its own examples; the common
+        examples are appended to it rather than replacing it. Views that cannot
+        produce these errors opt out with ``include_common_error_responses = False``.
+        """
+        responses = super()._get_response_bodies(direction)
+        if not getattr(self.view, "include_common_error_responses", True):
+            return responses
+
+        for status_code, common in get_common_error_responses().items():
+            code = str(status_code)
+            common_body = self._get_response_for_code(common, code, direction=direction)
+            existing = responses.get(code)
+            if existing is None:
+                responses[code] = common_body
+                continue
+            existing_json = existing.get("content", {}).get("application/json")
+            if existing_json is None or "examples" not in existing_json:
+                continue
+            common_examples = common_body["content"]["application/json"]["examples"]
+            for key, example in common_examples.items():
+                existing_json["examples"].setdefault(key, example)
+            names = [example.get("summary", key) for key, example in existing_json["examples"].items()]
+            existing["description"] = "; ".join(names)
+        return responses
+
+
+SEARCH_SYNTAX_HINT = (
+    'Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive).'
+)
+"""How every ``core.query_lang`` search parameter documents its syntax."""
+
+
+def search_parameter(scope: str, *, name: str = "search", note: str = "") -> OpenApiParameter:
+    """Query parameter for a ``core.query_lang`` search.
+
+    *scope* says what is searched (e.g. ``"Search teams by name."``); *note* is appended after
+    the syntax hint for endpoint-specific behavior.
+    """
+    description = f"{scope} {SEARCH_SYNTAX_HINT}"
+    if note:
+        description = f"{description} {note}"
+    return OpenApiParameter(
+        name=name,
+        type=str,
+        location=OpenApiParameter.QUERY,
+        description=description,
+        required=False,
+    )
 
 
 def _validation_error_example():
@@ -131,21 +183,10 @@ def get_error_responses(*error_codes, include_validation_error=False):
 def get_common_error_responses():
     """Get common error responses that apply to most authenticated endpoints.
 
+    ``CradleAutoSchema`` adds these to every operation, so views do not list them.
+
     Returns:
         dict: Common error responses (401, 403, 500).
-
-    Example:
-        from core.openapi import get_common_error_responses
-        from drf_spectacular.utils import extend_schema
-
-        @extend_schema(
-            responses={
-                200: MySerializer,
-                **get_common_error_responses()
-            }
-        )
-        def my_view(request):
-            ...
     """
     return get_error_responses(
         CoreErrorCodes.UNAUTHENTICATED,

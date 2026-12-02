@@ -14,3 +14,15 @@ export function formatDateTime(
 ): string {
     return value ? format(new Date(value), 'dd/MM/yyyy, HH:mm') : fallback;
 }
+
+/**
+ * A count with its noun, e.g. "1 file", "0 files", "3 files". Only exactly one is singular;
+ * pass `plural` for irregular nouns ("entity" -> "entities").
+ */
+export function pluralize(
+    count: number,
+    singular: string,
+    plural = `${singular}s`,
+): string {
+    return `${count} ${count === 1 ? singular : plural}`;
+}

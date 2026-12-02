@@ -1,7 +1,7 @@
 """Shared utilities for model introspection and query parameter validation.
 
-Provides fields_to_form (Django model -> form schema) and
-validate_order_by for order_by query parameter validation.
+Provides fields_to_form (Django model -> form schema), validate_order_by for order_by
+query parameter validation, and apply_ordering to order a queryset by it.
 """
 
 from django.db import models
@@ -93,3 +93,8 @@ def validate_order_by(order_by: str | None, valid_fields: list[str] | dict[str, 
             )
 
     return order_fields
+
+
+def apply_ordering(queryset, order_by: str | None, valid_fields: list[str] | dict[str, str]):
+    """Order *queryset* by the validated ``order_by`` param (see :func:`validate_order_by`), newest first if blank."""
+    return queryset.order_by(*(validate_order_by(order_by, valid_fields) or ["-created_at"]))

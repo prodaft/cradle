@@ -9,11 +9,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from entries.exceptions import EntityNotFoundException, EntriesErrorCodes
 from entries.models import Entry
 from notifications.models import AccessRequestNotification
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 
 from ..enums import AccessType
@@ -39,14 +38,12 @@ from ..serializers import RequestAccessSerializer, RequestEntitiesAccessSerializ
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class RequestAccess(APIView):
     """Request access to an entity; notifies users with read-write access."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = RequestAccessSerializer
 
     def post(self, request: Request, entity_id: int) -> Response:
@@ -94,14 +91,12 @@ def _request_read_write(user: CradleUser, entities: QuerySet[Entry]) -> None:
         responses={
             201: {"description": "Access request sent successfully"},
             **get_error_responses(EntriesErrorCodes.ENTITY_NOT_FOUND, include_validation_error=True),
-            **get_common_error_responses(),
         },
     )
 )
 class RequestEntitiesAccess(APIView):
     """Request access to several entities in one go."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = RequestEntitiesAccessSerializer
 
     def post(self, request: Request) -> Response:

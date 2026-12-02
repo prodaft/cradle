@@ -27,12 +27,13 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -40,11 +41,10 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import AddEntityForm from './add-entity-form';
 
 type Entity = components['schemas']['Entity'];
@@ -105,30 +105,25 @@ export default function EntitiesList() {
         [router],
     );
 
-    const deleteEntities = useMutation({
-        mutationFn: async (entityIds: string[]) => {
-            await Promise.all(
-                entityIds.map(async (entityId) => {
-                    const { error, response } = await fetchClient.DELETE(
-                        '/entities/{entity_id}/',
-                        { params: { path: { entity_id: Number(entityId) } } },
-                    );
-                    if (error) throw { response, error };
-                }),
+    const deleteEntities = useBulkDelete(
+        async (entityId) => {
+            const { error, response } = await fetchClient.DELETE(
+                '/entities/{entity_id}/',
+                {
+                    params: { path: { entity_id: Number(entityId) } },
+                },
             );
+            if (error) throw { response, error };
         },
-        onSuccess: (_, entityIds) => {
-            toast.success(
-                `Successfully deleted ${entityIds.length} ${entityIds.length > 1 ? 'entities' : 'entity'}`,
-            );
-            clearSelection();
+        { singular: 'entity', plural: 'entities' },
+        {
+            onSettled: () => {
+                for (const queryKey of queryKeys.entryLists()) {
+                    queryClient.invalidateQueries({ queryKey });
+                }
+            },
         },
-        onSettled: () => {
-            for (const queryKey of queryKeys.entryLists()) {
-                queryClient.invalidateQueries({ queryKey });
-            }
-        },
-    });
+    );
 
     const confirmDelete = useCallback((ids: string[]) => {
         if (ids.length === 0) return;
@@ -354,8 +349,7 @@ export default function EntitiesList() {
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} entit
-                    {checkedIds.length !== 1 ? 'ies' : 'y'} selected
+                    {pluralize(checkedIds.length, 'entity', 'entities')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -392,9 +386,9 @@ export default function EntitiesList() {
                 }}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length} entit
-                        {pendingDeleteIds.length > 1 ? 'ies' : 'y'}? This will keep
-                        their related notes but remove the links to them.
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'entity', 'entities')}? This
+                        will keep their related notes but remove the links to them.
                     </>
                 }
                 confirmPhrase={deletePhrase}

@@ -48,8 +48,12 @@ contract, image build and network policy are documented in [`../enrichers/README
 2. **Container** - add `enrichers/<name>/` with `enricher.py`, `pyproject.toml` and a `Dockerfile` (copy an
    existing one). `enricher.py` implements `enrich(job: dict) -> dict` and calls `main(enrich)` from
    `_base/enricher_base.py`, which loads the job, writes the result JSON to stdout and turns uncaught exceptions
-   into structured errors. Use `make_relation` and `enrichment_entry` from the same module to build relations.
-   Report recoverable problems in `warnings` and fatal ones in `errors`; both are shown to the user.
+   into structured errors. Use `make_relation`, `sentinel_relation` and `enrichment_entry` from the same module to
+   build relations, `error_result` for an early fatal return, and `missing_mapping_warning` /
+   `unmapped_types_warning` for the standard type-mapping warnings.
+   Report recoverable problems in `warnings` and fatal ones in `errors`; both are shown to the user. `main`
+   replaces the values of secret settings (names containing `key`, `password`, `secret` or `token`) in them with
+   `[redacted]`, since library errors can quote them (e.g. a URL carrying the API key).
 
 3. **Runner wiring** on the enricher class (read by `intelio/runner/docker_runner.py`):
    - set `needs_external_network = True` if it calls external services (otherwise it runs with no network);

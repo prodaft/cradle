@@ -1,8 +1,8 @@
 import { fileIdFromDownloadPath } from '@/utils/links';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import matter from 'gray-matter';
 import { load as loadYaml } from 'js-yaml';
+import escapeHtml from 'lodash/escape';
 import type { MarkdownIt, Token } from 'markdown-it';
 import { prependLinks } from '../links';
 
@@ -58,13 +58,29 @@ function safeCssColor(value: string, fallback: string): string {
     return SAFE_CSS_COLOR.test(value) ? value : fallback;
 }
 
-function escapeHtml(str: string): string {
-    return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+type FrontMatter = Record<string, any>;
+
+const FRONT_MATTER_OPEN = /^\uFEFF?---\r?\n/;
+const FRONT_MATTER_CLOSE = /^---\r?$\n?/m;
+
+/**
+ * Split YAML front matter (between two `---` lines) from a note's body. Nothing is ever evaluated:
+ * `---js` and other language-tagged openers are not front matter, which matches the editor.
+ * Invalid YAML gives empty metadata; an unclosed block is treated as all front matter.
+ */
+function splitFrontMatter(text: string): { data: FrontMatter; content: string } {
+    const open = FRONT_MATTER_OPEN.exec(text);
+    if (!open) return { data: {}, content: text.replace(/^\uFEFF/, '') };
+    const rest = text.slice(open[0].length);
+    const close = FRONT_MATTER_CLOSE.exec(rest);
+    let data: FrontMatter;
+    try {
+        data = (loadYaml(close ? rest.slice(0, close.index) : rest) ??
+            {}) as FrontMatter;
+    } catch {
+        data = {};
+    }
+    return { data, content: close ? rest.slice(close.index + close[0].length) : '' };
 }
 
 function renderCradleLink(
@@ -211,24 +227,8 @@ export async function parseWithExtensions(
         return `<img ${attrs}>`;
     };
 
-    let metadata: Record<string, any>;
-    try {
-        const note = matter(mdContent, {
-            engines: {
-                yaml: (data) => {
-                    try {
-                        return loadYaml(data) as Record<string, any>;
-                    } catch {
-                        return {};
-                    }
-                },
-            },
-        });
-        mdContent = note.content;
-        metadata = note.data;
-    } catch {
-        metadata = {};
-    }
+    const { data: metadata, content: body } = splitFrontMatter(mdContent);
+    mdContent = body;
 
     // Preprocess to preserve multiple consecutive empty lines
     // Replace patterns of 3+ consecutive newlines (representing 2+ empty lines)
@@ -262,11 +262,7 @@ export async function parseWithExtensions(
 export function parseWithExtensionsInline(md: MarkdownIt, mdContent: string): string {
     ensureCradleLinkRule(md);
 
-    try {
-        mdContent = matter(mdContent).content;
-    } catch {
-        // ignore invalid frontmatter
-    }
+    mdContent = splitFrontMatter(mdContent).content;
 
     const tokens = md.parse(mdContent, {});
     const plainText = extractPlainText(tokens);

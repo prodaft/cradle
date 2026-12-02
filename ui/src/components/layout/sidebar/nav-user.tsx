@@ -2,6 +2,7 @@ import { Badge } from '@/components/custom/badge';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { $api } from '@services/openapi/client';
 import { useRouter } from '@tanstack/react-router';
+import upperFirst from 'lodash/upperFirst';
 import { LogOut, Settings, User } from 'lucide-react';
 
 import {
@@ -78,7 +79,7 @@ export function NavUser() {
                                         variant={getRoleBadgeVariant(role)}
                                         size='sm'
                                     >
-                                        {role.charAt(0).toUpperCase() + role.slice(1)}
+                                        {upperFirst(role)}
                                     </Badge>
                                 )}
                             </div>
@@ -108,8 +109,7 @@ export function NavUser() {
                                                     variant={getRoleBadgeVariant(role)}
                                                     size='sm'
                                                 >
-                                                    {role.charAt(0).toUpperCase() +
-                                                        role.slice(1)}
+                                                    {upperFirst(role)}
                                                 </Badge>
                                             )}
                                         </div>

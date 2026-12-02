@@ -1,10 +1,10 @@
 """Create initial admin user when no users exist."""
 
 import os
-import random
 import string
 
 from django.core.management.base import BaseCommand
+from django.utils.crypto import get_random_string
 
 from ...models import CradleUser
 
@@ -24,7 +24,7 @@ class Command(BaseCommand):
 
             alphabet = string.ascii_letters + string.digits + string.punctuation
 
-            password = os.environ.get("CRADLE_ADMIN_PASSWORD", "".join(random.choices(alphabet, k=20)))
+            password = os.environ.get("CRADLE_ADMIN_PASSWORD", get_random_string(20, alphabet))
             email = os.environ.get("CRADLE_ADMIN_EMAIL", "admin@prodaft.com")
             self.stdout.write(f"Creating admin account: {username}")
             self.stdout.write(f"With password {password}")

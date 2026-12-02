@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import requests
-from _base.enricher_base import enrichment_entry, main, make_relation
+from _base.enricher_base import enrichment_entry, error_result, main, sentinel_relation
 
 VT_API_URL = "https://www.virustotal.com/vtapi/v2/file/report"
 
@@ -45,11 +45,7 @@ def enrich(job: dict) -> dict:
     min_detections = settings.get("min_detections", 1)
 
     if not api_key:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": ["Add your VirusTotal API key before running this enrichment."],
-        }
+        return error_result("Add your VirusTotal API key before running this enrichment.")
 
     relations = []
     warnings = []
@@ -89,15 +85,7 @@ def enrich(job: dict) -> dict:
             "permalink": data.get("permalink", ""),
         }
 
-        relations.append(
-            make_relation(
-                e1_name=entry["name"],
-                e1_class=entry["entry_class"],
-                e2_name=sentinel["name"],
-                e2_class=sentinel["entry_class"],
-                details=details,
-            )
-        )
+        relations.append(sentinel_relation(entry, sentinel, details=details))
 
     return {"relations": relations, "warnings": warnings, "errors": []}
 

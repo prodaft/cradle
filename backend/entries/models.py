@@ -37,6 +37,7 @@ from .managers import (
     ArtifactManager,
     EdgeManager,
     EntityManager,
+    EntryClassManager,
     EntryManager,
     RelationManager,
 )
@@ -124,6 +125,8 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
     )
 
     created_at: models.DateTimeField = models.DateTimeField(auto_now_add=True, help_text="When this class was created")
+
+    objects = EntryClassManager()
 
     @classmethod
     def normalize_subtype(cls, subtype: str) -> str:

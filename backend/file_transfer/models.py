@@ -10,8 +10,8 @@ import uuid
 from django.db import models
 from django_lifecycle import AFTER_CREATE, LifecycleModelMixin, hook
 
-from entries.constants import INTERNAL_ENTRY_CLASS_DEFAULTS, SUBTYPE_FILE
-from entries.models import Entry, EntryClass
+from entries.constants import SUBTYPE_FILE
+from entries.models import Entry
 from management.settings import system_settings
 from user.models import CradleUser
 
@@ -141,16 +141,7 @@ class FileReference(LifecycleModelMixin, models.Model):
     @property
     def entry(self) -> Entry:
         """Artifact entry representing this file (for relations and linking)."""
-        file_class, _ = EntryClass.objects.get_or_create(
-            subtype=SUBTYPE_FILE, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[SUBTYPE_FILE]
-        )
-
-        entry, _ = Entry.objects.get_or_create(
-            entry_class=file_class,
-            name=f"{self.id}-{self.file_name}",
-        )
-
-        return entry
+        return Entry.objects.internal(SUBTYPE_FILE, f"{self.id}-{self.file_name}")
 
     def process_file(self):
         """Process the file after it is created.

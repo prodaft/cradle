@@ -11,12 +11,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_entity
 from notifications.models import AccessGrantedNotification, MessageNotification
 from teams.rules import can_set_user_access
-from user.authentication import CookieJWTAuthentication
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 
@@ -44,14 +43,12 @@ from ..serializers import AccessSerializer
                 CoreErrorCodes.INVALID_REQUEST,
                 include_validation_error=True,
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class UpdateAccess(APIView):
     """Update a user's direct access level for an entity (see ``teams.rules``)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     serializer_class = AccessSerializer
 
     def put(self, request: Request, user_id: UUID, entity_id: int) -> Response:

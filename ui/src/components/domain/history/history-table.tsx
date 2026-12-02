@@ -8,7 +8,7 @@ import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { EMPTY_SEARCH_STATE } from '@/lib/search-query/search-schema';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import {
     CaretDownIcon,
     CubeIcon,
@@ -268,8 +268,7 @@ export default function HistoryTable({
                     if (search) {
                         return (
                             <span className='text-muted-foreground'>
-                                {search.notes} {search.notes === 1 ? 'note' : 'notes'}{' '}
-                                found
+                                {pluralize(search.notes, 'note')} found
                             </span>
                         );
                     }

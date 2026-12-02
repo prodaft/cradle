@@ -44,22 +44,20 @@ def sanitize_upload_filename(name: str | None, *, default: str | None = None) ->
 
     If default is set, return it on invalid input; otherwise raise InvalidFileNameException.
     """
-    if not name or not name.strip():
+
+    def _on_empty(_=None):
         if default is not None:
             return default
         raise InvalidFileNameException(detail="The file name is invalid or missing.")
+
+    if not name or not name.strip():
+        return _on_empty()
 
     # Treat backslashes as separators too: Windows paths (e.g. C:\fakepath\x.png) must not survive as names.
     base = os.path.basename(name.strip().replace("\\", "/"))
-    if not base:
-        if default is not None:
-            return default
-        raise InvalidFileNameException(detail="The file name is invalid or missing.")
-
-    def _on_empty(_):
-        if default is not None:
-            return default
-        raise InvalidFileNameException(detail="The file name is invalid or missing.")
+    # "." and ".." name directories, not files; they would otherwise pass through sanitize_filename unchanged.
+    if base in ("", ".", ".."):
+        return _on_empty()
 
     try:
         safe = sanitize_filename(

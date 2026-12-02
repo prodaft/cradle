@@ -7,10 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_int_list_param
-from user.authentication import CookieJWTAuthentication
 
 from ..enums import RelationReason
 from ..exceptions import (
@@ -25,7 +24,6 @@ from ..serializers import RelationSerializer
 class RelationListView(APIView):
     """List relations between specified entries (requires 'relates' query param)."""
 
-    authentication_classes = [CookieJWTAuthentication]
     pagination_class = TotalPagesPagination
 
     @extend_schema(
@@ -51,7 +49,6 @@ class RelationListView(APIView):
                 CoreErrorCodes.INVALID_PAGE_SIZE,
                 CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
             ),
-            **get_common_error_responses(),
         },
     )
     def get(self, request: Request) -> Response:

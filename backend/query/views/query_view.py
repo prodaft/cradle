@@ -10,11 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses, pagination_parameters
+from core.openapi import get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
-from core.validators import validate_str_list_param
+from core.validators import validate_bool_param, validate_str_list_param
 from entries.models import Entry
 from entries.serializers import EntryResponseSerializer
+from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from ..filters import EntryFilter
@@ -43,11 +44,12 @@ def _get_accessible_entries(user):
             CoreErrorCodes.INVALID_PAGE_SIZE,
             CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
         ),
-        **get_common_error_responses(),
     },
 )
 class EntryListQuery(ListAPIView):
     """List entries with filters (type, subtype, name, search, referenced_in)."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     serializer_class = EntryResponseSerializer
     filter_backends = [DjangoFilterBackend]
@@ -63,6 +65,8 @@ class EntryListQuery(ListAPIView):
 
 class AdvancedQueryView(APIView):
     """Advanced query: entry type and name separated by a colon, with wildcards."""
+
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     pagination_class = TotalPagesPagination
 
@@ -99,7 +103,6 @@ class AdvancedQueryView(APIView):
                 CoreErrorCodes.INVALID_REQUEST,
                 QueryErrorCodes.INVALID_SEARCH_SYNTAX,
             ),
-            **get_common_error_responses(),
         },
         request=None,
     )
@@ -113,7 +116,7 @@ class AdvancedQueryView(APIView):
         raw_queries = request.query_params.getlist("query", [])
         queries = validate_str_list_param(raw_queries, param_name="query", max_length=50)
 
-        if request.query_params.get("wildcard") == "true":
+        if validate_bool_param(request.query_params.get("wildcard"), "wildcard"):
             queries = [f"{query}*" for query in queries]
 
         query_filter = Q()

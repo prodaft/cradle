@@ -6,9 +6,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
+from core.exceptions import CoreErrorCodes
 from core.ndjson import NDJSON_MEDIA_TYPE, ndjson_streaming_response
-from core.openapi import get_common_error_responses, get_error_responses
-from user.authentication import CookieJWTAuthentication
+from core.openapi import get_error_responses, search_parameter
+from core.validators import validate_bool_param
 from user.permissions import EntityListPermission, EntryClassListPermission
 
 from ..exceptions import AdminOnlyViewCountException, EntriesErrorCodes
@@ -30,14 +31,12 @@ from ..serializers import EntryClassSerializer, EntryClassSerializerCount, Entry
                 response=EntryResponseSerializer,
                 description="``application/x-ndjson`` body: one entity per line (schema is a single line).",
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntityListStreamView(APIView):
     """Stream entities as NDJSON."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, EntityListPermission]
 
     def get(self, request: Request):
@@ -74,12 +73,7 @@ class EntityListStreamView(APIView):
                 location=OpenApiParameter.QUERY,
                 description="Annotate entry counts (admin only, same as paginated list).",
             ),
-            OpenApiParameter(
-                name="search",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="Filter by subtype or description (substring).",
-            ),
+            search_parameter("Search subtype and description."),
         ],
         responses={
             (200, NDJSON_MEDIA_TYPE): OpenApiResponse(
@@ -91,15 +85,14 @@ class EntityListStreamView(APIView):
             ),
             **get_error_responses(
                 EntriesErrorCodes.ADMIN_ONLY_VIEW_COUNT,
+                CoreErrorCodes.INVALID_REQUEST,
             ),
-            **get_common_error_responses(),
         },
     ),
 )
 class EntryClassListStreamView(APIView):
     """Stream entry classes as NDJSON."""
 
-    authentication_classes = [CookieJWTAuthentication]
     permission_classes = [IsAuthenticated, EntryClassListPermission]
 
     def get(self, request: Request):
@@ -107,14 +100,14 @@ class EntryClassListStreamView(APIView):
             return ndjson_streaming_response(iter(()))
 
         qs = EntryClass.objects.prefetch_related("children", "teams")
-        if request.query_params.get("show_count") == "true":
+        if validate_bool_param(request.query_params.get("show_count"), "show_count"):
             if not request.user.is_admin:
                 raise AdminOnlyViewCountException(detail="Only administrators can view the entry type count.")
             qs = qs.annotate(entry_count=Count("entries"))
 
         qs = EntryClassFilter(request.GET, queryset=qs).qs
 
-        if request.query_params.get("show_count") == "true":
+        if validate_bool_param(request.query_params.get("show_count"), "show_count"):
             serializer = EntryClassSerializerCount(context={"request": request})
         else:
             serializer = EntryClassSerializer(context={"request": request})

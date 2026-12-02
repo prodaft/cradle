@@ -12,7 +12,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import mwdblib
 import mwdblib.exc
-from _base.enricher_base import enrichment_entry, main, make_relation
+from _base.enricher_base import (
+    enrichment_entry,
+    error_result,
+    main,
+    make_relation,
+    missing_mapping_warning,
+    sentinel_relation,
+    unmapped_types_warning,
+)
 
 
 def enrich(job: dict) -> dict:
@@ -28,21 +36,18 @@ def enrich(job: dict) -> dict:
     extract_hashes = settings.get("extract_hashes", True)
 
     if not api_key:
-        return {"relations": [], "warnings": [], "errors": ["Add your MWDB API key before running this enrichment."]}
+        return error_result("Add your MWDB API key before running this enrichment.")
 
     warnings = []
     relations = []
 
     if extract_hashes and not mwdb_typemapping:
-        warnings.append(
-            "No MWDB type mappings are configured. "
-            "Related hash extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("MWDB", "Related hash extraction"))
 
     try:
         mwdb = mwdblib.MWDB(api_url=mwdb_url, api_key=api_key)
     except Exception as exc:
-        return {"relations": [], "warnings": [], "errors": [f"Could not connect to MWDB: {exc}"]}
+        return error_result(f"Could not connect to MWDB: {exc}")
 
     for entry in entries:
         try:
@@ -64,15 +69,7 @@ def enrich(job: dict) -> dict:
                     warnings.append("Some details from the malware database could not be retrieved.")
                 result["permalink"] = f"{mwdb_url}/file/{entry['name']}"
 
-            relations.append(
-                make_relation(
-                    e1_name=entry["name"],
-                    e1_class=entry["entry_class"],
-                    e2_name=sentinel["name"],
-                    e2_class=sentinel["entry_class"],
-                    details=result,
-                )
-            )
+            relations.append(sentinel_relation(entry, sentinel, details=result))
 
             if extract_hashes and not result.get("not_found"):
                 data = result.get("data", {})
@@ -121,11 +118,7 @@ def enrich(job: dict) -> dict:
                                 )
 
                 if unmapped_types:
-                    warnings.append(
-                        f"Some related artifact types were skipped because no mapping exists for them: "
-                        f"{', '.join(unmapped_types)}. "
-                        f"An administrator can add MWDB type mappings in the admin site."
-                    )
+                    warnings.append(unmapped_types_warning("related artifact types", "MWDB", unmapped_types))
 
         except Exception as exc:
             warnings.append(f"MWDB enrichment failed for {entry['name']}: {exc}")

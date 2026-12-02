@@ -13,18 +13,17 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { TooltipHint } from '@/components/custom/tooltip';
+import { useBulkDelete } from '@/hooks/use-bulk-delete';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
-import { formatDateTime } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import { truncateText } from '@/utils/dashboard';
 import { TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
 
 type DigestRow = components['schemas']['BaseDigest'];
 
@@ -213,44 +212,21 @@ export default function DigestsTable({
         setIsDeleteOpen(true);
     }, [checkedIds]);
 
-    const deleteDigests = async (digestIds: string[]) => {
-        try {
-            const results = await Promise.allSettled(
-                digestIds.map(async (id) => {
-                    const { error, response } = await fetchClient.DELETE(
-                        '/digests/{digest_id}/',
-                        { params: { path: { digest_id: id } } },
-                    );
-                    if (error) throw { response, error };
-                }),
+    const deleteDigests = useBulkDelete(
+        async (id) => {
+            const { error, response } = await fetchClient.DELETE(
+                '/digests/{digest_id}/',
+                {
+                    params: { path: { digest_id: id } },
+                },
             );
-
-            const successes = results.filter((r) => r.status === 'fulfilled').length;
-            const failures = results.filter((r) => r.status === 'rejected').length;
-
-            if (failures === 0) {
-                toast.success(
-                    `Successfully deleted ${successes} digest${successes > 1 ? 's' : ''}`,
-                );
-            } else if (successes === 0) {
-                const firstRejected = results.find(
-                    (r) => r.status === 'rejected',
-                ) as PromiseRejectedResult;
-                const parsed = await parseAPIError(firstRejected.reason);
-                toast.error(getDisplayMessage(parsed));
-            } else {
-                toast.warning(
-                    `Deleted ${successes} digest${successes > 1 ? 's' : ''}, ${failures} failed`,
-                );
-            }
-
-            clearSelection();
-            if (onRefresh) onRefresh();
-        } catch (error) {
-            const parsed = await parseAPIError(error);
-            toast.error(getDisplayMessage(parsed));
-        }
-    };
+            if (error) throw { response, error };
+        },
+        { singular: 'digest' },
+        {
+            onSettled: () => onRefresh?.(),
+        },
+    );
 
     return (
         <>
@@ -275,8 +251,7 @@ export default function DigestsTable({
                 }}
             >
                 <ActionBarSelection>
-                    {checkedIds.length} digest
-                    {checkedIds.length !== 1 ? 's' : ''} selected
+                    {pluralize(checkedIds.length, 'digest')} selected
                 </ActionBarSelection>
                 <ActionBarSeparator />
                 <ActionBarGroup>
@@ -302,13 +277,13 @@ export default function DigestsTable({
                 }}
                 description={
                     <>
-                        Are you sure you want to delete {pendingDeleteIds.length} digest
-                        {pendingDeleteIds.length > 1 ? 's' : ''}?
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'digest')}?
                     </>
                 }
                 onConfirm={() => {
                     if (pendingDeleteIds.length > 0) {
-                        deleteDigests(pendingDeleteIds);
+                        deleteDigests.mutate(pendingDeleteIds);
                         setPendingDeleteIds([]);
                     }
                 }}

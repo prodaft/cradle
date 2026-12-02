@@ -10,11 +10,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import BadRequestException, CoreErrorCodes
-from core.openapi import get_common_error_responses, get_error_responses
+from core.openapi import get_error_responses
 from entries.constants import INTERNAL_SUBTYPES
 from entries.enums import EntryType
 from entries.models import EntryClass
-from user.authentication import CookieJWTAuthentication
 from user.models import CradleUser
 
 from ..serializers import LspEntryClassSerializer
@@ -35,14 +34,11 @@ from ..utils import get_lsp_pack
                     )
                 },
             ),
-            **get_common_error_responses(),
         },
     )
 )
 class LspTypes(APIView):
     """Returns LSP type definitions (subtype -> type definition) for the editor."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         """Return types grouped by subtype, excluding internal types."""
@@ -75,14 +71,11 @@ class LspTypes(APIView):
                 "description": "Successful retrieval of completion trie data",
             },
             **get_error_responses(CoreErrorCodes.BAD_REQUEST),
-            **get_common_error_responses(),
         },
     )
 )
 class CompletionTrie(APIView):
     """Returns serialized completion tries for LSP autocomplete (entities and option-based types)."""
-
-    authentication_classes = [CookieJWTAuthentication]
 
     def get(self, request: Request) -> Response:
         """Return completion trie(s) for the given prefix and optional type filter."""

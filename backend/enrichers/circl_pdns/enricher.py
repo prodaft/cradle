@@ -13,7 +13,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from urllib.parse import urlparse
 
 import pypdns
-from _base.enricher_base import main, make_relation
+from _base.enricher_base import (
+    error_result,
+    main,
+    make_relation,
+    missing_mapping_warning,
+    unmapped_types_warning,
+)
 
 PDNS_URL = "https://www.circl.lu/pdns/query"
 
@@ -46,35 +52,20 @@ def enrich(job: dict) -> dict:
     timeout = settings.get("timeout", 5)
 
     if not username:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": ["Add your CIRCL PDNS username before running this enrichment."],
-        }
+        return error_result("Add your CIRCL PDNS username before running this enrichment.")
     if not password:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": ["Add your CIRCL PDNS password before running this enrichment."],
-        }
+        return error_result("Add your CIRCL PDNS password before running this enrichment.")
 
     warnings = []
     relations = []
 
     if not dns_typemapping:
-        warnings.append(
-            "No DNS type mappings are configured. "
-            "IP address extraction will be disabled until an administrator adds them in the admin site."
-        )
+        warnings.append(missing_mapping_warning("DNS", "IP address extraction"))
 
     try:
         pdns = pypdns.PyPDNS(url=PDNS_URL, basic_auth=(username, password))
     except Exception as exc:
-        return {
-            "relations": [],
-            "warnings": [],
-            "errors": [f"Could not connect to CIRCL PDNS: {exc}"],
-        }
+        return error_result(f"Could not connect to CIRCL PDNS: {exc}")
 
     unmapped_types: set[str] = set()
 
@@ -127,11 +118,7 @@ def enrich(job: dict) -> dict:
             )
 
     if unmapped_types:
-        warnings.append(
-            f"Some DNS record types were skipped because no mapping exists for them: "
-            f"{', '.join(sorted(unmapped_types))}. "
-            f"An administrator can add DNS type mappings in the admin site."
-        )
+        warnings.append(unmapped_types_warning("DNS record types", "DNS", unmapped_types))
 
     return {"relations": relations, "warnings": warnings, "errors": []}
 
