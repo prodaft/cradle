@@ -18,7 +18,7 @@ from core.openapi import get_error_responses, pagination_parameters, search_para
 from core.pagination import TotalPagesPagination
 from core.query_lang import filter_matching
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
-from user.permissions import HasAdminRole
+from user.permissions import APIKeyReadOnly, HasAdminRole
 
 from ..exceptions import (
     PublishErrorCodes,
@@ -135,12 +135,12 @@ def _summary_data(template_id: str, name: str, description: str, source: str, *,
 
 
 class _AdminWritesMixin:
-    """Reads for any signed-in user, writes for admins."""
+    """Reads for any signed-in user, writes for admins (signed in, not by API key)."""
 
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
-        return [IsAuthenticated(), HasAdminRole()]
+        return [IsAuthenticated(), HasAdminRole(), APIKeyReadOnly()]
 
 
 @extend_schema_view(
@@ -270,7 +270,7 @@ class ReportTemplateDetailAPIView(APIView):
 
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
-    permission_classes = [IsAuthenticated, HasAdminRole]
+    permission_classes = [IsAuthenticated, HasAdminRole, APIKeyReadOnly]
 
     def get(self, request: Request, template_id: str) -> Response:
         template = get_custom_template(template_id)
@@ -309,8 +309,6 @@ class ReportTemplateDetailAPIView(APIView):
 )
 class ReportTemplateDefaultAPIView(APIView):
     """Make a report template the default one."""
-
-    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 
@@ -369,8 +367,6 @@ class ReportTemplatePreviewAPIView(APIView):
 class ReportTemplateAssetListAPIView(APIView):
     """Upload an asset to a custom report template."""
 
-    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
-
     permission_classes = [IsAuthenticated, HasAdminRole]
     parser_classes = [MultiPartParser]
 
@@ -411,8 +407,6 @@ class ReportTemplateAssetListAPIView(APIView):
 )
 class ReportTemplateAssetDetailAPIView(APIView):
     """Remove an asset from a custom report template."""
-
-    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     permission_classes = [IsAuthenticated, HasAdminRole]
 

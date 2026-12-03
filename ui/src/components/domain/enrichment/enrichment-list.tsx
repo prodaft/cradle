@@ -4,7 +4,7 @@ import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import {
     sortFromUrl,
     sortToOrderBy,
@@ -14,7 +14,6 @@ import {
 import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
-import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -179,6 +178,26 @@ export default function EnrichmentList({
         [isScoped, navigateSearch],
     );
 
+    const rerunRequests = useBulkAction(
+        async (id) => {
+            const { error, response } = await fetchClient.POST(
+                '/enrichments/{enrichment_id}/restart/',
+                { params: { path: { enrichment_id: id } } },
+            );
+            if (error) throw { response, error };
+        },
+        {
+            success: (n) => `Retrying ${pluralize(n, 'enrichment request')}`,
+            partial: (done, failed) =>
+                `Retrying ${pluralize(done, 'enrichment request')}, ${failed} failed`,
+        },
+        {
+            meta: {
+                invalidateQueries: invalidate(queryKeys.enrichment.requests.lists()),
+            },
+        },
+    );
+
     const deleteRequests = useBulkDelete(
         async (id) => {
             const { error, response } = await fetchClient.DELETE(
@@ -195,38 +214,12 @@ export default function EnrichmentList({
         },
     );
 
-    const rerunRequest = useMutation({
-        mutationFn: async (id: string) => {
-            const { data, error, response } = await fetchClient.POST(
-                '/enrichments/{enrichment_id}/restart/',
-                { params: { path: { enrichment_id: id } } },
-            );
-            if (error) throw { response, error };
-            return data;
-        },
-        meta: {
-            invalidateQueries: invalidate(queryKeys.enrichment.requests.lists()),
-        },
-    });
-
     const changePageSize = (size: number) => {
         if (isScoped) {
             setScopedPageSize(size);
             setScopedPage(1);
         } else {
             navigateSearch({ page: 1, pagesize: String(size) });
-        }
-    };
-
-    const rerunRequests = async (ids: string[]) => {
-        if (ids.length === 0) return false;
-
-        try {
-            await Promise.all(ids.map((id) => rerunRequest.mutateAsync(id)));
-            toast.success(`Retrying ${pluralize(ids.length, 'enrichment request')}`);
-            return true;
-        } catch {
-            return false;
         }
     };
 
@@ -274,7 +267,7 @@ export default function EnrichmentList({
                     searchState={searchState}
                     onSearchApply={applySearch}
                     onDelete={deleteRequests.mutate}
-                    onRerun={rerunRequests}
+                    onRerun={rerunRequests.mutate}
                 />
             </div>
             {!hidePageHeader && (

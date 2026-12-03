@@ -8,6 +8,7 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import { groupBy } from '@/lib/utils';
 import { createDashboardLink } from '@/utils/dashboard';
 import {
     ArrowSquareOutIcon,
@@ -184,15 +185,13 @@ function EntryCard({
 
     const groups = useMemo(() => {
         const query = filter.trim().toLowerCase();
-        const bySubtype = new Map<string, Node[]>();
-        for (const connection of connections) {
-            if (query && !displayName(connection).toLowerCase().includes(query))
-                continue;
-            const subtype = connection.subtype || 'other';
-            const list = bySubtype.get(subtype) ?? [];
-            list.push(connection);
-            bySubtype.set(subtype, list);
-        }
+        const bySubtype = groupBy(
+            connections.filter(
+                (connection) =>
+                    !query || displayName(connection).toLowerCase().includes(query),
+            ),
+            (connection) => connection.subtype || 'other',
+        );
         return [...bySubtype.entries()]
             .map(([subtype, members]) => ({
                 subtype,

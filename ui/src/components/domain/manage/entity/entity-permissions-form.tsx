@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
+import { useBulkSave } from '@/hooks/use-bulk-action';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
@@ -23,7 +24,7 @@ import {
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     useCallback,
     useEffect,
@@ -188,60 +189,40 @@ export default function EntityPermissionsForm({
         return false;
     }, [originalAccess, currentAccess]);
 
-    const saveAccess = useMutation({
-        mutationFn: async () => {
-            const keys = new Set([
-                ...Object.keys(originalAccess),
-                ...Object.keys(currentAccess),
-            ]);
-            const updates: Array<{ userId: string; accessType: AccessLevel }> = [];
-            for (const userId of keys) {
-                const original = originalAccess[userId];
-                const current = currentAccess[userId];
-                if (original !== current && current !== undefined) {
-                    updates.push({
-                        userId,
-                        accessType: current,
-                    });
-                }
-            }
-
-            if (updates.length === 0) return;
-
-            await Promise.all(
-                updates.map(async (update) => {
-                    const { error, response } = await fetchClient.PUT(
-                        '/entities/{entity_id}/access/users/{user_id}/',
-                        {
-                            params: {
-                                path: {
-                                    user_id: update.userId,
-                                    entity_id: entityId,
-                                },
-                            },
-                            body: { access_type: update.accessType },
-                        },
-                    );
-                    if (error) throw { response, error };
-                }),
+    const saveAccess = useBulkSave(
+        async (userId) => {
+            const { error, response } = await fetchClient.PUT(
+                '/entities/{entity_id}/access/users/{user_id}/',
+                {
+                    params: { path: { user_id: userId, entity_id: entityId } },
+                    body: { access_type: accessMapsRef.current.current[userId]! },
+                },
             );
+            if (error) throw { response, error };
         },
-        meta: {
-            successMessage: 'Permissions updated successfully',
+        'Permissions updated successfully',
+        {
+            onSuccess: ({ done }) => {
+                const current = accessMapsRef.current.current;
+                setOriginalAccess((prev) => ({
+                    ...prev,
+                    ...Object.fromEntries(
+                        done.map((userId) => [userId, current[userId]!]),
+                    ),
+                }));
+            },
+            onSettled: () =>
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.access.entityUsers(entityId),
+                }),
         },
-        onSuccess: () => {
-            const saved = { ...accessMapsRef.current.current };
-            setOriginalAccess(saved);
-            setCurrentAccess(saved);
-            queryClient.invalidateQueries({
-                queryKey: queryKeys.access.entityUsers(entityId),
-            });
-        },
-    });
+    );
 
     const save = () => {
-        if (!isDirty) return;
-        saveAccess.mutate();
+        const changed = Object.keys(currentAccess).filter(
+            (userId) => currentAccess[userId] !== originalAccess[userId],
+        );
+        saveAccess.mutate(changed);
     };
 
     const emptyMessage = appliedSearch

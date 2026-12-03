@@ -9,6 +9,7 @@
  * node inside its parent's slice of the circle; groups that share links are placed next to each other.
  */
 
+import { groupBy } from '@/lib/utils';
 import type { Edge } from './graph-filter-utils';
 
 type Point = { x: number; y: number };
@@ -94,11 +95,7 @@ export function entityLayout(
     }
     const tree = buildTree(ids, neighbours, isEntity);
 
-    const children = new Map<string, string[]>();
-    for (const [child, parent] of tree.parent) {
-        if (!children.has(parent)) children.set(parent, []);
-        children.get(parent)!.push(child);
-    }
+    const children = groupBy(tree.parent.keys(), (child) => tree.parent.get(child)!);
     const weight = new Map<string, number>();
     for (const id of [...ids].sort((a, b) => tree.depth.get(b)! - tree.depth.get(a)!)) {
         weight.set(
@@ -114,12 +111,7 @@ export function entityLayout(
         list.sort((a, b) => weight.get(b)! - weight.get(a)! || a.localeCompare(b));
     }
 
-    const members = new Map<string, string[]>();
-    for (const id of ids) {
-        const group = tree.group.get(id)!;
-        if (!members.has(group)) members.set(group, []);
-        members.get(group)!.push(id);
-    }
+    const members = groupBy(ids, (id) => tree.group.get(id)!);
 
     const meanDiameter =
         (2 * ids.reduce((sum, id) => sum + sizeOf(id), 0)) / Math.max(1, ids.length);

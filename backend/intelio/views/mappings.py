@@ -17,7 +17,7 @@ from core.openapi import get_error_responses, search_parameter
 from core.query_lang import filter_matching
 from core.utils import FORM_FIELD_TYPES, fields_to_form
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
-from user.permissions import HasManagerRole
+from user.permissions import APIKeyReadOnly, HasManagerRole
 
 from ..exceptions import (
     DataConflictException,
@@ -201,7 +201,7 @@ class MappingSchemaView(APIView):
 
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
-    permission_classes = [IsAuthenticated, HasManagerRole]
+    permission_classes = [IsAuthenticated, HasManagerRole, APIKeyReadOnly]
 
     def get(self, request: Request, class_name: str) -> Response:
         mapping_class = _get_mapping_class(class_name)
@@ -278,7 +278,7 @@ class MappingDetailView(APIView):
 
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
-    permission_classes = [IsAuthenticated, HasManagerRole]
+    permission_classes = [IsAuthenticated, HasManagerRole, APIKeyReadOnly]
 
     def get(self, request: Request, class_name: str, mapping_id: uuid.UUID) -> Response:
         mapping_class = _get_mapping_class(class_name)

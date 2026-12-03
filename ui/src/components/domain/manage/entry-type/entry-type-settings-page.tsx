@@ -132,16 +132,7 @@ export default function EntryTypeSettingsPage() {
             ) : (
                 <EntryTypeForm
                     id={subtype}
-                    onAdd={(newEntryType: EntryClass) => {
-                        queryClient.invalidateQueries({
-                            queryKey: queryKeys.entryTypes.apiList(),
-                        });
-                        queryClient.invalidateQueries({
-                            queryKey: queryKeys.entryTypes.stream(),
-                        });
-                        queryClient.invalidateQueries({
-                            queryKey: queryKeys.entryTypes.apiDetail(subtype),
-                        });
+                    onSaved={(newEntryType: EntryClass) => {
                         if (newEntryType.subtype && newEntryType.subtype !== subtype) {
                             queryClient.invalidateQueries({
                                 queryKey: queryKeys.entryTypes.apiDetail(

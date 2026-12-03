@@ -20325,9 +20325,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -20525,9 +20522,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {
@@ -20689,9 +20683,6 @@
                 "security": [
                     {
                         "CookieJWT": []
-                    },
-                    {
-                        "ApiKey": []
                     }
                 ],
                 "responses": {

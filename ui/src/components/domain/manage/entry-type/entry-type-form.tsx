@@ -57,8 +57,10 @@ type EntryClassRequest = components['schemas']['EntryClassRequest'];
 const INTERNAL_SUBTYPES = new Set(['alias', 'note', 'file', 'digest', 'enrichment']);
 
 interface EntryTypeFormProps {
-    id?: string | null;
-    onAdd?: (result: EntryClass) => void;
+    /** Subtype of the entry type being edited. */
+    id: string;
+    /** Called after a save with the saved entry type, whose subtype may have changed. */
+    onSaved?: (result: EntryClass) => void;
 }
 
 interface ChildOption extends SelectOption<string> {
@@ -138,13 +140,13 @@ function getEntryTypeFormFromApi(
     };
 }
 
-export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) {
+export default function EntryTypeForm({ id, onSaved }: EntryTypeFormProps) {
     const formId = useId();
     const { isAdmin } = useAuthState();
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [confirmText, setConfirmText] = useState('');
-    const canDelete = isAdmin && !!id && !INTERNAL_SUBTYPES.has(id);
+    const canDelete = isAdmin && !INTERNAL_SUBTYPES.has(id);
     const colorGenerator = useMemo(() => new GoldenRatioColorGenerator(0.5, 0.65), []);
     const defaultColor = useMemo(() => colorGenerator.nextHexColor(), [colorGenerator]);
     const entryTypeDefaults = useMemo(
@@ -171,9 +173,8 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
     } = $api.useQuery(
         'get',
         '/entry-classes/{class_subtype}/',
-        { params: { path: { class_subtype: id! } } },
+        { params: { path: { class_subtype: id } } },
         {
-            enabled: !!id,
             meta: { showErrorToast: true },
         },
     );
@@ -205,14 +206,14 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
     }, [id, entryClass, colorGenerator, reset]);
 
     const isPageLoading = isClassesLoading || isEntryClassLoading;
-    const isOffline = (Boolean(id) && isEntryClassPaused) || isClassesPaused;
+    const isOffline = isEntryClassPaused || isClassesPaused;
 
     const saveEntryClass = useMutation({
         mutationFn: async (payload: EntryClassRequest) => {
             const { data, error, response } = await fetchClient.PUT(
                 '/entry-classes/{class_subtype}/',
                 {
-                    params: { path: { class_subtype: id! } },
+                    params: { path: { class_subtype: id } },
                     body: payload,
                 },
             );
@@ -224,12 +225,12 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
             invalidateQueries: [
                 { queryKey: queryKeys.entryTypes.apiList() },
                 { queryKey: queryKeys.entryTypes.stream() },
-                ...(id ? [{ queryKey: queryKeys.entryTypes.apiDetail(id) }] : []),
+                { queryKey: queryKeys.entryTypes.apiDetail(id) },
                 ...queryKeys.entryLists().map((queryKey) => ({ queryKey })),
             ],
         },
         onSuccess: (result) => {
-            if (onAdd) onAdd(result);
+            onSaved?.(result);
         },
     });
 
@@ -237,7 +238,7 @@ export default function EntryTypeForm({ id = null, onAdd }: EntryTypeFormProps) 
         mutationFn: async () => {
             const { error, response } = await fetchClient.DELETE(
                 '/entry-classes/{class_subtype}/',
-                { params: { path: { class_subtype: id! } } },
+                { params: { path: { class_subtype: id } } },
             );
             if (error) throw { response, error };
         },

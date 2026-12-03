@@ -13,7 +13,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { TooltipHint } from '@/components/custom/tooltip';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';

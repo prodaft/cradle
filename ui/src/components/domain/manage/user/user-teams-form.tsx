@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { useBulkSave } from '@/hooks/use-bulk-action';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
@@ -21,7 +22,7 @@ import {
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { type components } from '@services/openapi/schema';
-import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
@@ -54,7 +55,6 @@ export default function UserTeamsForm({
     userId,
     readOnly = false,
 }: UserTeamsFormProps) {
-    const queryClient = useQueryClient();
     const [appliedSearch, setAppliedSearch] = useState('');
     const [edits, setEdits] = useState<Record<string, Membership>>({});
     const paging = usePaging();
@@ -138,41 +138,38 @@ export default function UserTeamsForm({
         setEdits((prev) => ({ ...prev, [teamId]: membership }));
     }, []);
 
-    const saveMemberships = useMutation({
-        mutationFn: async () => {
-            await Promise.all(
-                changes.map(async ([teamId, membership]) => {
-                    const path = { team_id: teamId, user_id: userId };
-                    const current = serverMembership[teamId] ?? 'none';
-                    const { error, response } =
-                        membership === 'none'
-                            ? await fetchClient.DELETE(
-                                  '/teams/{team_id}/members/{user_id}/',
-                                  { params: { path } },
-                              )
-                            : current === 'none'
-                              ? await fetchClient.POST('/teams/{team_id}/members/', {
-                                    params: { path: { team_id: teamId } },
-                                    body: { user_id: userId, role: membership },
-                                })
-                              : await fetchClient.PATCH(
-                                    '/teams/{team_id}/members/{user_id}/',
-                                    { params: { path }, body: { role: membership } },
-                                );
-                    if (error) throw { response, error };
+    const saveMemberships = useBulkSave(
+        async (teamId) => {
+            const membership = edits[teamId]!;
+            const current = serverMembership[teamId] ?? 'none';
+            const path = { team_id: teamId, user_id: userId };
+            const { error, response } =
+                membership === 'none'
+                    ? await fetchClient.DELETE('/teams/{team_id}/members/{user_id}/', {
+                          params: { path },
+                      })
+                    : current === 'none'
+                      ? await fetchClient.POST('/teams/{team_id}/members/', {
+                            params: { path: { team_id: teamId } },
+                            body: { user_id: userId, role: membership },
+                        })
+                      : await fetchClient.PATCH('/teams/{team_id}/members/{user_id}/', {
+                            params: { path },
+                            body: { role: membership },
+                        });
+            if (error) throw { response, error };
+        },
+        'Teams updated',
+        {
+            meta: { invalidateQueries: INVALIDATE_ON_CHANGE },
+            onSuccess: ({ done }) =>
+                setEdits((prev) => {
+                    const next = { ...prev };
+                    for (const teamId of done) delete next[teamId];
+                    return next;
                 }),
-            );
         },
-        meta: {
-            successMessage: 'Teams updated',
-            invalidateQueries: INVALIDATE_ON_CHANGE,
-        },
-        onSuccess: () => setEdits({}),
-        onError: () =>
-            INVALIDATE_ON_CHANGE.forEach((target) =>
-                queryClient.invalidateQueries(target),
-            ),
-    });
+    );
 
     const searchState = useMemo<SearchState>(
         () =>
@@ -305,7 +302,9 @@ export default function UserTeamsForm({
                     <SettingsSaveButton
                         isDirty={isDirty}
                         saving={saveMemberships.isPending}
-                        onSave={() => saveMemberships.mutate()}
+                        onSave={() =>
+                            saveMemberships.mutate(changes.map(([teamId]) => teamId))
+                        }
                     />
                 </SettingsHeaderActionsPortal>
             )}

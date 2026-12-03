@@ -119,3 +119,42 @@ class APIKeyScopeTest(UserTestCase):
         self.assertEqual(self.call("patch", url, self.admin_key, replace).status_code, 401)
         stored = EnricherSettings.objects.get(enricher_type="VirusTotalEnricher").settings
         self.assertEqual(stored["api_key"], "VT-SECRET")
+
+    def test_admin_key_reads_but_cannot_change_mappings_or_templates(self):
+        uid = "00000000-0000-0000-0000-000000000001"
+        mappings = reverse("mapping_schema", kwargs={"class_name": "DNSMapping"})
+        templates = reverse("report_template_list")
+        self.assertEqual(self.client.get(mappings, HTTP_API_KEY=self.admin_key).status_code, 200)
+        self.assertEqual(self.client.get(templates, HTTP_API_KEY=self.admin_key).status_code, 200)
+
+        writes = [
+            ("post", mappings),
+            ("patch", reverse("mapping_detail", kwargs={"class_name": "DNSMapping", "mapping_id": uid})),
+            ("delete", reverse("mapping_detail", kwargs={"class_name": "DNSMapping", "mapping_id": uid})),
+            ("post", templates),
+            ("patch", reverse("report_template_detail", kwargs={"template_id": "custom"})),
+            ("delete", reverse("report_template_detail", kwargs={"template_id": "custom"})),
+        ]
+        for method, url in writes:
+            response = self.call(method, url, self.admin_key)
+            self.assertEqual(response.status_code, 403, (method, url))
+            self.assertIn("API keys can only read this", str(response.data), (method, url))
+
+        # Write-only endpoints do not accept API keys at all.
+        write_only = [
+            ("post", reverse("report_template_default", kwargs={"template_id": "custom"})),
+            ("post", reverse("report_template_assets", kwargs={"template_id": "custom"})),
+            ("delete", reverse("report_template_asset_detail", kwargs={"template_id": "custom", "asset_id": uid})),
+        ]
+        for method, url in write_only:
+            self.assertEqual(self.call(method, url, self.admin_key).status_code, 401, (method, url))
+
+    def test_signed_in_admin_still_changes_templates(self):
+        cookie = {"HTTP_COOKIE": f"access_token={session_access_token(self.admin)}"}
+        response = self.client.post(
+            reverse("report_template_list"),
+            data=json.dumps({"name": "Probe template"}),
+            content_type="application/json",
+            **cookie,
+        )
+        self.assertEqual(response.status_code, 201, response.data)

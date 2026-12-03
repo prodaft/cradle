@@ -1,6 +1,8 @@
 """Role-based permissions for user, entity, and entry class views."""
 
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
+
+from .authentication import APIKeyAuthentication
 
 
 class HasAdminRole(BasePermission):
@@ -15,6 +17,18 @@ class HasManagerRole(BasePermission):
 
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_manager)
+
+
+class APIKeyReadOnly(BasePermission):
+    """API keys may read; changing anything needs a signed-in session.
+
+    For org-wide configuration that a leaked key must not be able to tamper with silently.
+    """
+
+    message = "API keys can only read this. Sign in to change it."
+
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS or not isinstance(request.successful_authenticator, APIKeyAuthentication)
 
 
 class EntryClassListPermission(BasePermission):

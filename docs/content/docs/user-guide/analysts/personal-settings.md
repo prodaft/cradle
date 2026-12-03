@@ -13,11 +13,13 @@ you are signed in and lets you revoke access from other devices.
 
 ## API keys
 Generate API keys for programmatic access and rotate them if they are
-exposed or shared. A key works for searching entries, digests, enrichments,
-type mappings, report templates and published reports, and for reading your
-own profile. It cannot manage users or API keys, change enricher settings
-(they hold third-party credentials), or delete your account: sign in to do
-those, so a leaked key cannot take over accounts or expose those credentials.
+exposed or shared. A key works for searching entries, digests, enrichments and
+published reports, for reading type mappings and report templates, and for
+reading your own profile. It cannot manage users or API keys, change enricher
+settings (they hold third-party credentials), change type mappings or report
+templates, or delete your account: sign in to do those, so a leaked key cannot
+take over accounts, expose those credentials or quietly alter what is imported
+and published.
 
 ## Two-factor authentication
 Enable two-factor authentication for additional account security and store

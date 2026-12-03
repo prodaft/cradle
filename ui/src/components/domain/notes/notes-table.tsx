@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
@@ -37,7 +37,6 @@ import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-tabl
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import { parseMarkdownInline } from '@/utils/parser';
 import {
@@ -52,11 +51,9 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
-import { useMutation } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { type CellContext, flexRender } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { NotePreviewContent } from './note-preview-content';
 import {
     NOTES_SEARCH_SCHEMA,
@@ -191,22 +188,6 @@ export default function NotesTable({
     const [isRelinkOpen, setIsRelinkOpen] = useState(false);
     const [pendingRelinkIds, setPendingRelinkIds] = useState<string[]>([]);
 
-    const relinkNote = useMutation({
-        mutationFn: async (id: string) => {
-            const { error, response } = await fetchClient.POST(
-                '/notes/{note_id}/relink/',
-                { params: { path: { note_id: id } }, body: undefined },
-            );
-            if (error) throw { response, error };
-        },
-        meta: {
-            invalidateQueries: [
-                { queryKey: queryKeys.notes.apiList() },
-                { queryKey: queryKeys.notes.apiDetails() },
-            ],
-            suppressNotification: true,
-        },
-    });
     const pageSize = Number(search?.notes_pagesize ?? 20) || 20;
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -279,6 +260,32 @@ export default function NotesTable({
 
     const { goToPage, changePageSize } = useSearchParamPaging('notes');
 
+    const relinkNotes = useBulkAction(
+        async (id) => {
+            const { error, response } = await fetchClient.POST(
+                '/notes/{note_id}/relink/',
+                {
+                    params: { path: { note_id: id } },
+                    body: undefined,
+                },
+            );
+            if (error) throw { response, error };
+        },
+        {
+            success: (n) => `Relinking ${pluralize(n, 'note')} in the background`,
+            partial: (done, failed) =>
+                `Relinking ${pluralize(done, 'note')}, ${failed} could not be started`,
+        },
+        {
+            meta: {
+                invalidateQueries: [
+                    { queryKey: queryKeys.notes.apiList() },
+                    { queryKey: queryKeys.notes.apiDetails() },
+                ],
+            },
+        },
+    );
+
     const deleteNotes = useBulkDelete(
         async (id) => {
             const { error, response } = await fetchClient.DELETE('/notes/{note_id}/', {
@@ -291,33 +298,6 @@ export default function NotesTable({
             meta: { invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }] },
         },
     );
-
-    const relinkNotes = async (noteIds: string[]) => {
-        const results = await Promise.allSettled(
-            noteIds.map((id) => relinkNote.mutateAsync(id)),
-        );
-
-        const successes = results.filter((r) => r.status === 'fulfilled').length;
-        const failures = results.filter((r) => r.status === 'rejected').length;
-
-        if (failures === 0) {
-            toast.success(
-                `Relinking ${pluralize(successes, 'note')} in the background`,
-            );
-        } else if (successes === 0) {
-            const firstRejected = results.find(
-                (r) => r.status === 'rejected',
-            ) as PromiseRejectedResult;
-            const parsed = await parseAPIError(firstRejected.reason);
-            toast.error(getDisplayMessage(parsed));
-        } else {
-            toast.warning(
-                `Relinking ${pluralize(successes, 'note')}, ${failures} could not be started`,
-            );
-        }
-
-        clearSelection();
-    };
 
     const confirmDelete = useCallback(
         (item?: NoteRow) => {
@@ -822,7 +802,7 @@ export default function NotesTable({
                 }
                 confirmLabel='Relink'
                 variant='default'
-                onConfirm={() => relinkNotes(pendingRelinkIds)}
+                onConfirm={() => relinkNotes.mutate(pendingRelinkIds)}
             />
         </>
     );

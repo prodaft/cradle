@@ -38,7 +38,7 @@ interface EnrichmentTableProps {
     searchState: SearchState;
     onSearchApply: (state: SearchState) => void;
     onDelete?: (ids: string[]) => void;
-    onRerun?: (ids: string[]) => Promise<boolean> | void;
+    onRerun?: (ids: string[]) => void;
 }
 
 export default function EnrichmentTable({
@@ -53,7 +53,7 @@ export default function EnrichmentTable({
     searchState,
     onSearchApply,
     onDelete,
-    onRerun = () => {},
+    onRerun,
 }: EnrichmentTableProps) {
     const router = useRouter();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -206,9 +206,7 @@ export default function EnrichmentTable({
                         Delete
                     </ActionBarItem>
                     <ActionBarItem
-                        onClick={async () => {
-                            if (await onRerun(checkedIds)) clearSelection();
-                        }}
+                        onClick={() => onRerun?.(checkedIds)}
                         disabled={
                             isLoading || rows.length === 0 || checkedIds.length === 0
                         }

@@ -23,7 +23,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
@@ -35,7 +35,6 @@ import {
     type SearchState,
 } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { truncateText } from '@/utils/dashboard';
 import {
     ArrowsClockwiseIcon,
@@ -172,6 +171,23 @@ export default function ReportsList() {
 
     const { goToPage, changePageSize } = useSearchParamPaging('reports');
 
+    const { mutate: retryReports } = useBulkAction(
+        async (id) => {
+            const { error, response } = await fetchClient.POST(
+                '/reports/{report_id}/retry/',
+                {
+                    params: { path: { report_id: id } },
+                },
+            );
+            if (error) throw { response, error };
+        },
+        {
+            success: (n) => `Retry requested for ${pluralize(n, 'report')}.`,
+            partial: (done, failed) =>
+                `Retry requested for ${pluralize(done, 'report')}, ${failed} failed.`,
+        },
+    );
+
     const deleteReports = useBulkDelete(
         async (id) => {
             const { error, response } = await fetchClient.DELETE(
@@ -194,83 +210,18 @@ export default function ReportsList() {
         setIsDeleteOpen(true);
     }, []);
 
-    const { mutateAsync: retryReport } = useMutation({
-        mutationFn: async (id: string) => {
-            const { error, response } = await fetchClient.POST(
-                '/reports/{report_id}/retry/',
-                {
-                    params: { path: { report_id: id } },
-                },
-            );
-            if (error) throw { response, error };
+    const { mutate: downloadReports } = useBulkAction(
+        async (id) => {
+            const report = await fetchReport({ id, downloadUrl: true });
+            if (!report.report_url)
+                throw new Error(`Report URL not found for report ${report.title}`);
+            window.open(report.report_url, '_blank', 'noopener');
         },
-        meta: {
-            suppressNotification: true,
+        {
+            success: (n) => `Downloaded ${pluralize(n, 'report')}`,
+            partial: (done, failed) =>
+                `Downloaded ${pluralize(done, 'report')}, ${failed} failed`,
         },
-    });
-
-    const retry = useCallback(
-        async (ids: string | string[]) => {
-            const list = Array.isArray(ids) ? ids : [ids];
-
-            if (list.length === 0) return;
-
-            try {
-                const results = await Promise.allSettled(
-                    list.map((id) => retryReport(id)),
-                );
-
-                const successes = results.filter(
-                    (r) => r.status === 'fulfilled',
-                ).length;
-                const failures = results.filter((r) => r.status === 'rejected').length;
-
-                if (failures === 0) {
-                    toast.success(
-                        `Retry requested for ${pluralize(successes, 'report')}.`,
-                    );
-                } else if (successes === 0) {
-                    toast.error(`Failed to retry ${pluralize(failures, 'report')}.`);
-                } else {
-                    toast.info(
-                        `Retry requested for ${pluralize(successes, 'report')}, ${failures} failed.`,
-                    );
-                }
-
-                clearSelection();
-            } catch (error) {
-                const parsed = await parseAPIError(error);
-                toast.error(getDisplayMessage(parsed));
-            }
-        },
-        [retryReport, clearSelection],
-    );
-
-    const download = useCallback(
-        async (ids: string | string[]) => {
-            const list = Array.isArray(ids) ? ids : [ids];
-            try {
-                const fetched = await Promise.all(
-                    list.map((id) => fetchReport({ id, downloadUrl: true })),
-                );
-
-                fetched.forEach((item) => {
-                    if (item.report_url) {
-                        window.open(item.report_url, '_blank', 'noopener');
-                    } else {
-                        toast.error('Report URL not found for report ' + item.title);
-                    }
-                });
-
-                toast.success(
-                    `${list.length > 1 ? 'Reports' : 'Report'} downloaded successfully`,
-                );
-            } catch (error) {
-                const parsed = await parseAPIError(error);
-                toast.error(getDisplayMessage(parsed));
-            }
-        },
-        [fetchReport],
     );
 
     const columns = useMemo<DataTableColumnDef<ReportRow>[]>(
@@ -375,13 +326,13 @@ export default function ReportsList() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align='end'>
                                         <DropdownMenuItem
-                                            onClick={() => download(item.id!)}
+                                            onClick={() => downloadReports([item.id!])}
                                         >
                                             <DownloadIcon weight='bold' />
                                             Download
                                         </DropdownMenuItem>
                                         <DropdownMenuItem
-                                            onClick={() => retry(item.id!)}
+                                            onClick={() => retryReports([item.id!])}
                                         >
                                             <ArrowsClockwiseIcon weight='bold' />
                                             Retry
@@ -403,7 +354,7 @@ export default function ReportsList() {
                 enableSorting: false,
             },
         ],
-        [download, confirmDelete, retry],
+        [downloadReports, confirmDelete, retryReports],
     );
 
     const table = useServerTable({
@@ -473,7 +424,7 @@ export default function ReportsList() {
                 <ActionBarSeparator />
                 <ActionBarGroup>
                     <ActionBarItem
-                        onClick={() => download(checkedIds)}
+                        onClick={() => downloadReports(checkedIds)}
                         disabled={
                             isLoading || rows.length === 0 || checkedIds.length === 0
                         }
@@ -482,7 +433,7 @@ export default function ReportsList() {
                         Download
                     </ActionBarItem>
                     <ActionBarItem
-                        onClick={() => retry(checkedIds)}
+                        onClick={() => retryReports(checkedIds)}
                         disabled={
                             isLoading || rows.length === 0 || checkedIds.length === 0
                         }

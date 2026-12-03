@@ -19,7 +19,7 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
@@ -107,8 +107,8 @@ export default function ReportTemplatesList() {
         },
         { singular: 'report template' },
         {
-            onSuccess: ({ deleted }) => {
-                if (page > 1 && deleted.length >= rows.length) goToPage(page - 1);
+            onSuccess: ({ done }) => {
+                if (page > 1 && done.length >= rows.length) goToPage(page - 1);
             },
             onSettled: () => {
                 for (const queryKey of [

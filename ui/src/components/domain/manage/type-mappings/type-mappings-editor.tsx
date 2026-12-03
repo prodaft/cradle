@@ -43,6 +43,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useNdjsonQuery } from '@/hooks/query';
+import { useBulkAction } from '@/hooks/use-bulk-action';
 import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
@@ -318,15 +319,23 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         },
     });
 
-    const saveAllMappings = useMutation({
-        mutationFn: async (dataToSave: MappingRequestBody[]) => {
-            const promises = dataToSave.map(sendMapping);
-            return await Promise.all(promises);
+    const saveAllMappings = useBulkAction(
+        async (rowIndex) => {
+            const idx = Number(rowIndex);
+            const saved = await sendMapping(buildRequestBody(rows[idx]!));
+            setRows((prevRows) =>
+                prevRows.map((r, i) =>
+                    i === idx ? { ...r, id: saved?.id ?? r.id, edited: false } : r,
+                ),
+            );
         },
-        meta: {
-            successMessage: 'All mappings saved successfully',
+        {
+            success: () => 'All mappings saved successfully',
+            partial: (done, failed) =>
+                `Saved ${pluralize(done, 'mapping')}, ${failed} failed`,
         },
-    });
+        { onSuccess: () => onSave?.() },
+    );
 
     const allColumns = columnDefinitions
         ? [
@@ -564,29 +573,14 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
             return;
         }
 
-        const editedIndices = rows.flatMap((row, idx) => (row.edited ? [idx] : []));
-        const dataToSave = editedIndices.map((idx) => buildRequestBody(rows[idx]!));
-
-        if (dataToSave.length === 0) {
+        const editedIndices = rows.flatMap((row, idx) =>
+            row.edited ? [String(idx)] : [],
+        );
+        if (editedIndices.length === 0) {
             toast.info('No changes to save');
             return;
         }
-
-        saveAllMappings.mutate(dataToSave, {
-            onSuccess: (saved) => {
-                const savedIds = new Map(
-                    editedIndices.map((rowIdx, i) => [rowIdx, saved[i]?.id]),
-                );
-                setRows((prevRows) =>
-                    prevRows.map((r, idx) =>
-                        savedIds.has(idx)
-                            ? { ...r, id: savedIds.get(idx) ?? r.id, edited: false }
-                            : r,
-                    ),
-                );
-                onSave?.();
-            },
-        });
+        saveAllMappings.mutate(editedIndices);
     };
 
     if (isPageLoading || !columnDefinitions) {

@@ -16,6 +16,7 @@ import { selectColumn } from '@/components/custom/data-table/data-table-select-c
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { useBulkAction } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
@@ -26,14 +27,11 @@ import {
     type SearchState,
 } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 interface ActiveSessionsProps {
     userId: string;
@@ -105,80 +103,22 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         [rowSelection, rows],
     );
 
-    const { mutateAsync: revokeSession } = useMutation({
-        mutationFn: async (sessionId: string) => {
-            const { data, error, response } = await fetchClient.DELETE(
+    const revokeSessions = useBulkAction(
+        async (sessionId) => {
+            const { error, response } = await fetchClient.DELETE(
                 '/users/{user_id}/sessions/{session_id}/',
                 { params: { path: { user_id: userId, session_id: sessionId } } },
             );
             if (error) throw { response, error };
-            return data;
         },
-        meta: {
-            invalidateQueries: [{ queryKey: queryKeys.users.sessions() }],
-            suppressNotification: true,
+        {
+            success: (n) => `Successfully revoked ${pluralize(n, 'session')}`,
+            partial: (done, failed) =>
+                `Revoked ${pluralize(done, 'session')}, ${failed} failed`,
         },
-    });
-
-    const revoke = useCallback(
-        async (targetIds: string[]) => {
-            try {
-                const results = await Promise.allSettled(
-                    targetIds.map((id) => revokeSession(id)),
-                );
-                const succeededIds = targetIds.filter(
-                    (_, i) => results[i]?.status === 'fulfilled',
-                );
-                const successes = succeededIds.length;
-                const failures = results.length - successes;
-
-                if (targetIds.length === 1) {
-                    if (failures === 0) {
-                        toast.success('Session revoked successfully');
-                    } else {
-                        const parsed = await parseAPIError(
-                            (results[0] as PromiseRejectedResult).reason,
-                        );
-                        toast.error(getDisplayMessage(parsed));
-                    }
-                } else if (failures === 0) {
-                    toast.success(
-                        `Successfully revoked ${pluralize(successes, 'session')}`,
-                    );
-                } else if (successes === 0) {
-                    const firstRejected = results.find(
-                        (r) => r.status === 'rejected',
-                    ) as PromiseRejectedResult;
-                    const parsed = await parseAPIError(firstRejected.reason);
-                    toast.error(getDisplayMessage(parsed));
-                } else {
-                    toast.warning(
-                        `Revoked ${pluralize(successes, 'session')}, ${failures} failed`,
-                    );
-                }
-
-                if (successes === 0) return;
-
-                const revoked = rows.filter((row) =>
-                    succeededIds.includes(row.id || ''),
-                );
-                const isCurrentSessionRevoked = revoked.some((row) => row.is_current);
-
-                if (isCurrentSessionRevoked) {
-                    logOut();
-                } else {
-                    setRowSelection((prev) => {
-                        const next = { ...prev };
-                        for (const id of succeededIds) delete next[id];
-                        return next;
-                    });
-                }
-            } catch (error) {
-                const parsed = await parseAPIError(error);
-                toast.error(getDisplayMessage(parsed));
-            }
+        {
+            meta: { invalidateQueries: [{ queryKey: queryKeys.users.sessions() }] },
         },
-        [rows, logOut, revokeSession, setRowSelection],
     );
 
     const confirmRevoke = useCallback((target: string | string[]) => {
@@ -417,7 +357,25 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                 }
                 confirmLabel='Confirm'
                 variant='default'
-                onConfirm={() => revoke(pendingRevokeIds)}
+                onConfirm={() => {
+                    const currentId = rows.find((row) => row.is_current)?.id;
+                    revokeSessions
+                        .mutateAsync(pendingRevokeIds)
+                        .then(({ done }) => {
+                            if (currentId && done.includes(currentId)) {
+                                logOut();
+                                return;
+                            }
+                            setRowSelection((prev) => {
+                                const next = { ...prev };
+                                for (const id of done) delete next[id];
+                                return next;
+                            });
+                        })
+                        .catch(() => {
+                            // Every revoke failed; the global mutation error handler reported it.
+                        });
+                }}
             />
         </div>
     );

@@ -26,3 +26,18 @@ export function pluralize(
 ): string {
     return `${count} ${count === 1 ? singular : plural}`;
 }
+
+/**
+ * Group items into a Map by key, keeping first-seen order of keys and items (like
+ * `Map.groupBy`, which the browsers this app supports do not all have yet).
+ */
+export function groupBy<T, K>(items: Iterable<T>, keyOf: (item: T) => K): Map<K, T[]> {
+    const groups = new Map<K, T[]>();
+    for (const item of items) {
+        const key = keyOf(item);
+        const group = groups.get(key);
+        if (group) group.push(item);
+        else groups.set(key, [item]);
+    }
+    return groups;
+}

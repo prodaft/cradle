@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { useBulkSave } from '@/hooks/use-bulk-action';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
@@ -23,7 +24,6 @@ import {
 } from '@/lib/search-query/search-schema';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
-import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
@@ -133,34 +133,37 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         setEdits((prev) => ({ ...prev, [teamId]: access }));
     }, []);
 
-    const saveAccess = useMutation({
-        mutationFn: async () => {
-            await Promise.all(
-                changes.map(async ([teamId, accessType]) => {
-                    const { error, response } = await fetchClient.PUT(
-                        '/entities/{entity_id}/access/teams/{team_id}/',
-                        {
-                            params: { path: { team_id: teamId, entity_id: entityId } },
-                            body: { access_type: accessType },
-                        },
-                    );
-                    if (error) throw { response, error };
-                }),
-            );
-        },
-        meta: {
-            successMessage: 'Team access updated',
-            invalidateQueries: [
-                ...invalidate(...queryKeys.teams.all()),
+    const saveAccess = useBulkSave(
+        async (teamId) => {
+            const { error, response } = await fetchClient.PUT(
+                '/entities/{entity_id}/access/teams/{team_id}/',
                 {
-                    queryKey: queryKeys.access.entityUsers(entityId),
+                    params: { path: { team_id: teamId, entity_id: entityId } },
+                    body: { access_type: edits[teamId]! },
                 },
-                { queryKey: queryKeys.entities.details() },
-                { queryKey: queryKeys.access.users() },
-            ],
+            );
+            if (error) throw { response, error };
         },
-        onSuccess: () => setEdits({}),
-    });
+        'Team access updated',
+        {
+            meta: {
+                invalidateQueries: [
+                    ...invalidate(...queryKeys.teams.all()),
+                    {
+                        queryKey: queryKeys.access.entityUsers(entityId),
+                    },
+                    { queryKey: queryKeys.entities.details() },
+                    { queryKey: queryKeys.access.users() },
+                ],
+            },
+            onSuccess: ({ done }) =>
+                setEdits((prev) => {
+                    const next = { ...prev };
+                    for (const teamId of done) delete next[teamId];
+                    return next;
+                }),
+        },
+    );
 
     const searchState = useMemo<SearchState>(
         () =>
@@ -289,7 +292,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 <SettingsSaveButton
                     isDirty={isDirty}
                     saving={saveAccess.isPending}
-                    onSave={() => saveAccess.mutate()}
+                    onSave={() => saveAccess.mutate(changes.map(([teamId]) => teamId))}
                 />
             </SettingsHeaderActionsPortal>
             <DataTable

@@ -24,7 +24,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/hooks/query';
-import { useBulkDelete } from '@/hooks/use-bulk-delete';
+import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
@@ -47,7 +47,6 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
-import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -98,19 +97,6 @@ export default function FilesList({
 
     const downloadFile = useFileDownload();
 
-    const reprocessFile = useMutation({
-        mutationFn: async (id: string) => {
-            const { error, response } = await fetchClient.POST(
-                '/files/{file_id}/process/',
-                { params: { path: { file_id: id } } },
-            );
-            if (error) throw { response, error };
-        },
-        meta: {
-            successMessage: 'File queued for reprocessing',
-        },
-    });
-
     const { setNodeRef } = useDroppable({
         id: 'files-droppable',
     });
@@ -134,6 +120,23 @@ export default function FilesList({
     }, [page, pageSize, orderBy, scope, searchState]);
     const { rowSelection, setRowSelection, clearSelection } =
         usePageRowSelection(listQuery);
+
+    const { mutate: reprocessFiles } = useBulkAction(
+        async (id) => {
+            const { error, response } = await fetchClient.POST(
+                '/files/{file_id}/process/',
+                {
+                    params: { path: { file_id: id } },
+                },
+            );
+            if (error) throw { response, error };
+        },
+        {
+            success: (n) => `Queued ${pluralize(n, 'file')} for reprocessing`,
+            partial: (done, failed) =>
+                `Queued ${pluralize(done, 'file')} for reprocessing, ${failed} failed`,
+        },
+    );
 
     const {
         data: filesPage,
@@ -184,10 +187,9 @@ export default function FilesList({
 
     const reprocess = useCallback(
         (item: FileRow) => {
-            if (!item.id) return;
-            reprocessFile.mutate(item.id);
+            if (item.id) reprocessFiles([item.id]);
         },
-        [reprocessFile],
+        [reprocessFiles],
     );
 
     const downloadAll = useCallback(async () => {
@@ -205,19 +207,9 @@ export default function FilesList({
         }
     }, [checkedIds, downloadFile]);
 
-    const reprocessAll = useCallback(async () => {
-        if (checkedIds.length === 0) return;
-
-        try {
-            await Promise.all(checkedIds.map((id) => reprocessFile.mutateAsync(id)));
-            toast.success(
-                `Queued ${pluralize(checkedIds.length, 'file')} for reprocessing`,
-            );
-            clearSelection();
-        } catch (_error) {
-            // Error handled by mutation
-        }
-    }, [checkedIds, reprocessFile, clearSelection]);
+    const reprocessAll = useCallback(() => {
+        reprocessFiles(checkedIds);
+    }, [checkedIds, reprocessFiles]);
 
     const deleteFiles = useBulkDelete(
         async (id) => {
