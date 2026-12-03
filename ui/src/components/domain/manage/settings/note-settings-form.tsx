@@ -19,7 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/utils/api';
+import { getSuccessMessage } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowClockwiseIcon, PlusIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';

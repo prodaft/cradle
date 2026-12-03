@@ -9,7 +9,7 @@ from access.models import Access
 from entries.models import Entry
 from file_transfer.models import FileReference
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import Note, NoteShare
 from .utils import NotesTestCase

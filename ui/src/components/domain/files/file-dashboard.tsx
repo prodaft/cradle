@@ -7,10 +7,10 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { type DataTableColumnDef } from '@/lib/data-table';
+import { formatFileSize } from '@/lib/files';
 import { formatDateTime } from '@/lib/utils';
-import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
-import { formatFileSize } from '@/utils/files';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -35,7 +35,7 @@ const LINKED_ENTRY_COLUMNS: DataTableColumnDef<LinkedEntry>[] = [
     {
         accessorKey: 'subtype',
         id: 'type',
-        header: 'Type',
+        header: 'Class',
         cell: ({ row }) => (
             <Badge
                 variant={row.original.color ? 'default' : 'secondary'}

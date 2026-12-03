@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from notes.views.note_view import FileEntries, NoteFiles
+from notes.views.notes import FileEntries, NoteFiles
 
 from .views import FileDetail, FileDownload, FileProcess, FileUpload, FileUploadFinalize
 

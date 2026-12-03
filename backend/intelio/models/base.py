@@ -501,12 +501,12 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LockedJSONFieldsMixin, Lifecy
         try:
             EnrichmentRequestArtifactSchema(**self.artifact)
         except PydanticValidationError:
-            raise ValidationError({"artifact": "Include an entry type (entry_class) and a name for that type."})
+            raise ValidationError({"artifact": "Include an entry class (entry_class) and a name for it."})
 
         subtype = self.artifact["entry_class"]
         if not EntryClass.objects.filter(subtype=subtype, type=EntryType.ARTIFACT).exists():
             label = str(subtype).replace("_", " ").strip() or str(subtype)
-            raise ValidationError({"artifact": f'This entry type cannot be used for enrichment: "{label}".'})
+            raise ValidationError({"artifact": f'This entry class cannot be used for enrichment: "{label}".'})
 
     def save(self, *args, **kwargs):
         update_fields = kwargs.get("update_fields")

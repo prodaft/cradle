@@ -8,8 +8,8 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import { createDashboardLink } from '@/lib/dashboard';
 import { groupBy } from '@/lib/utils';
-import { createDashboardLink } from '@/utils/dashboard';
 import {
     ArrowSquareOutIcon,
     CaretDownIcon,

@@ -2,7 +2,7 @@ import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';

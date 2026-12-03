@@ -116,7 +116,7 @@ export const queryKeys = {
     },
 
     // Lists that display entries: the entities list, and notes and files with their linked entities.
-    // Refresh these whenever entries or entry types change.
+    // Refresh these whenever entries or entry classes change.
     entryLists: () =>
         [
             queryKeys.entities.lists(),
@@ -141,8 +141,8 @@ export const queryKeys = {
         lists: () => apiKey('/teams/'),
     },
 
-    // Entry Types
-    entryTypes: {
+    // Entry Classes
+    entryClasses: {
         apiList: () => apiKey('/entry-classes/'),
         stream: () => apiKey('/entry-classes/stream/'),
         apiDetail: (subtype: string) =>

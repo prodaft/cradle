@@ -38,16 +38,18 @@ import { Route as AuthenticatedNotesIdRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardsSubtypeNameRouteImport } from './routes/_authenticated/dashboards/$subtype/$name'
 import { Route as AuthenticatedManageManageAuthEnrichmentRouteImport } from './routes/_authenticated/manage/_manage-auth/enrichment'
 import { Route as AuthenticatedManageManageAuthEntitiesRouteImport } from './routes/_authenticated/manage/_manage-auth/entities'
-import { Route as AuthenticatedManageManageAuthEntryTypesRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-types'
+import { Route as AuthenticatedManageManageAuthEntryClassesRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-classes'
 import { Route as AuthenticatedManageManageAuthReportTemplatesRouteImport } from './routes/_authenticated/manage/_manage-auth/report-templates'
 import { Route as AuthenticatedManageManageAuthSettingsRouteImport } from './routes/_authenticated/manage/_manage-auth/settings'
 import { Route as AuthenticatedManageManageAuthTeamsRouteImport } from './routes/_authenticated/manage/_manage-auth/teams'
 import { Route as AuthenticatedManageManageAuthTypeMappingsRouteImport } from './routes/_authenticated/manage/_manage-auth/type-mappings'
 import { Route as AuthenticatedManageManageAuthUsersRouteImport } from './routes/_authenticated/manage/_manage-auth/users'
+import { Route as AuthenticatedManageEntryTypesIndexRouteImport } from './routes/_authenticated/manage/entry-types/index'
+import { Route as AuthenticatedManageEntryTypesIdRouteImport } from './routes/_authenticated/manage/entry-types/$id'
 import { Route as AuthenticatedManageManageAuthEntitiesIndexRouteImport } from './routes/_authenticated/manage/_manage-auth/entities/index'
 import { Route as AuthenticatedManageManageAuthEntitiesIdRouteImport } from './routes/_authenticated/manage/_manage-auth/entities/$id'
-import { Route as AuthenticatedManageManageAuthEntryTypesIndexRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-types/index'
-import { Route as AuthenticatedManageManageAuthEntryTypesIdRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-types/$id'
+import { Route as AuthenticatedManageManageAuthEntryClassesIndexRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-classes/index'
+import { Route as AuthenticatedManageManageAuthEntryClassesIdRouteImport } from './routes/_authenticated/manage/_manage-auth/entry-classes/$id'
 import { Route as AuthenticatedManageManageAuthReportTemplatesIndexRouteImport } from './routes/_authenticated/manage/_manage-auth/report-templates/index'
 import { Route as AuthenticatedManageManageAuthReportTemplatesIdRouteImport } from './routes/_authenticated/manage/_manage-auth/report-templates/$id'
 import { Route as AuthenticatedManageManageAuthTeamsIndexRouteImport } from './routes/_authenticated/manage/_manage-auth/teams/index'
@@ -207,10 +209,10 @@ const AuthenticatedManageManageAuthEntitiesRoute =
     path: '/entities',
     getParentRoute: () => AuthenticatedManageManageAuthRoute,
   } as any)
-const AuthenticatedManageManageAuthEntryTypesRoute =
-  AuthenticatedManageManageAuthEntryTypesRouteImport.update({
-    id: '/entry-types',
-    path: '/entry-types',
+const AuthenticatedManageManageAuthEntryClassesRoute =
+  AuthenticatedManageManageAuthEntryClassesRouteImport.update({
+    id: '/entry-classes',
+    path: '/entry-classes',
     getParentRoute: () => AuthenticatedManageManageAuthRoute,
   } as any)
 const AuthenticatedManageManageAuthReportTemplatesRoute =
@@ -243,6 +245,18 @@ const AuthenticatedManageManageAuthUsersRoute =
     path: '/users',
     getParentRoute: () => AuthenticatedManageManageAuthRoute,
   } as any)
+const AuthenticatedManageEntryTypesIndexRoute =
+  AuthenticatedManageEntryTypesIndexRouteImport.update({
+    id: '/entry-types/',
+    path: '/entry-types/',
+    getParentRoute: () => AuthenticatedManageRoute,
+  } as any)
+const AuthenticatedManageEntryTypesIdRoute =
+  AuthenticatedManageEntryTypesIdRouteImport.update({
+    id: '/entry-types/$id',
+    path: '/entry-types/$id',
+    getParentRoute: () => AuthenticatedManageRoute,
+  } as any)
 const AuthenticatedManageManageAuthEntitiesIndexRoute =
   AuthenticatedManageManageAuthEntitiesIndexRouteImport.update({
     id: '/',
@@ -255,17 +269,17 @@ const AuthenticatedManageManageAuthEntitiesIdRoute =
     path: '/$id',
     getParentRoute: () => AuthenticatedManageManageAuthEntitiesRoute,
   } as any)
-const AuthenticatedManageManageAuthEntryTypesIndexRoute =
-  AuthenticatedManageManageAuthEntryTypesIndexRouteImport.update({
+const AuthenticatedManageManageAuthEntryClassesIndexRoute =
+  AuthenticatedManageManageAuthEntryClassesIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => AuthenticatedManageManageAuthEntryTypesRoute,
+    getParentRoute: () => AuthenticatedManageManageAuthEntryClassesRoute,
   } as any)
-const AuthenticatedManageManageAuthEntryTypesIdRoute =
-  AuthenticatedManageManageAuthEntryTypesIdRouteImport.update({
+const AuthenticatedManageManageAuthEntryClassesIdRoute =
+  AuthenticatedManageManageAuthEntryClassesIdRouteImport.update({
     id: '/$id',
     path: '/$id',
-    getParentRoute: () => AuthenticatedManageManageAuthEntryTypesRoute,
+    getParentRoute: () => AuthenticatedManageManageAuthEntryClassesRoute,
   } as any)
 const AuthenticatedManageManageAuthReportTemplatesIndexRoute =
   AuthenticatedManageManageAuthReportTemplatesIndexRouteImport.update({
@@ -331,19 +345,21 @@ export interface FileRoutesByFullPath {
   '/dashboards/$subtype/$name': typeof AuthenticatedDashboardsSubtypeNameRoute
   '/manage/enrichment': typeof AuthenticatedManageManageAuthEnrichmentRoute
   '/manage/entities': typeof AuthenticatedManageManageAuthEntitiesRouteWithChildren
-  '/manage/entry-types': typeof AuthenticatedManageManageAuthEntryTypesRouteWithChildren
+  '/manage/entry-classes': typeof AuthenticatedManageManageAuthEntryClassesRouteWithChildren
   '/manage/report-templates': typeof AuthenticatedManageManageAuthReportTemplatesRouteWithChildren
   '/manage/settings': typeof AuthenticatedManageManageAuthSettingsRoute
   '/manage/teams': typeof AuthenticatedManageManageAuthTeamsRouteWithChildren
   '/manage/type-mappings': typeof AuthenticatedManageManageAuthTypeMappingsRoute
   '/manage/users': typeof AuthenticatedManageManageAuthUsersRouteWithChildren
+  '/manage/entry-types/$id': typeof AuthenticatedManageEntryTypesIdRoute
+  '/manage/entry-types/': typeof AuthenticatedManageEntryTypesIndexRoute
   '/manage/entities/$id': typeof AuthenticatedManageManageAuthEntitiesIdRoute
-  '/manage/entry-types/$id': typeof AuthenticatedManageManageAuthEntryTypesIdRoute
+  '/manage/entry-classes/$id': typeof AuthenticatedManageManageAuthEntryClassesIdRoute
   '/manage/report-templates/$id': typeof AuthenticatedManageManageAuthReportTemplatesIdRoute
   '/manage/teams/$id': typeof AuthenticatedManageManageAuthTeamsIdRoute
   '/manage/users/$id': typeof AuthenticatedManageManageAuthUsersIdRoute
   '/manage/entities/': typeof AuthenticatedManageManageAuthEntitiesIndexRoute
-  '/manage/entry-types/': typeof AuthenticatedManageManageAuthEntryTypesIndexRoute
+  '/manage/entry-classes/': typeof AuthenticatedManageManageAuthEntryClassesIndexRoute
   '/manage/report-templates/': typeof AuthenticatedManageManageAuthReportTemplatesIndexRoute
   '/manage/teams/': typeof AuthenticatedManageManageAuthTeamsIndexRoute
   '/manage/users/': typeof AuthenticatedManageManageAuthUsersIndexRoute
@@ -372,13 +388,15 @@ export interface FileRoutesByTo {
   '/manage/enrichment': typeof AuthenticatedManageManageAuthEnrichmentRoute
   '/manage/settings': typeof AuthenticatedManageManageAuthSettingsRoute
   '/manage/type-mappings': typeof AuthenticatedManageManageAuthTypeMappingsRoute
+  '/manage/entry-types/$id': typeof AuthenticatedManageEntryTypesIdRoute
+  '/manage/entry-types': typeof AuthenticatedManageEntryTypesIndexRoute
   '/manage/entities/$id': typeof AuthenticatedManageManageAuthEntitiesIdRoute
-  '/manage/entry-types/$id': typeof AuthenticatedManageManageAuthEntryTypesIdRoute
+  '/manage/entry-classes/$id': typeof AuthenticatedManageManageAuthEntryClassesIdRoute
   '/manage/report-templates/$id': typeof AuthenticatedManageManageAuthReportTemplatesIdRoute
   '/manage/teams/$id': typeof AuthenticatedManageManageAuthTeamsIdRoute
   '/manage/users/$id': typeof AuthenticatedManageManageAuthUsersIdRoute
   '/manage/entities': typeof AuthenticatedManageManageAuthEntitiesIndexRoute
-  '/manage/entry-types': typeof AuthenticatedManageManageAuthEntryTypesIndexRoute
+  '/manage/entry-classes': typeof AuthenticatedManageManageAuthEntryClassesIndexRoute
   '/manage/report-templates': typeof AuthenticatedManageManageAuthReportTemplatesIndexRoute
   '/manage/teams': typeof AuthenticatedManageManageAuthTeamsIndexRoute
   '/manage/users': typeof AuthenticatedManageManageAuthUsersIndexRoute
@@ -414,19 +432,21 @@ export interface FileRoutesById {
   '/_authenticated/dashboards/$subtype/$name': typeof AuthenticatedDashboardsSubtypeNameRoute
   '/_authenticated/manage/_manage-auth/enrichment': typeof AuthenticatedManageManageAuthEnrichmentRoute
   '/_authenticated/manage/_manage-auth/entities': typeof AuthenticatedManageManageAuthEntitiesRouteWithChildren
-  '/_authenticated/manage/_manage-auth/entry-types': typeof AuthenticatedManageManageAuthEntryTypesRouteWithChildren
+  '/_authenticated/manage/_manage-auth/entry-classes': typeof AuthenticatedManageManageAuthEntryClassesRouteWithChildren
   '/_authenticated/manage/_manage-auth/report-templates': typeof AuthenticatedManageManageAuthReportTemplatesRouteWithChildren
   '/_authenticated/manage/_manage-auth/settings': typeof AuthenticatedManageManageAuthSettingsRoute
   '/_authenticated/manage/_manage-auth/teams': typeof AuthenticatedManageManageAuthTeamsRouteWithChildren
   '/_authenticated/manage/_manage-auth/type-mappings': typeof AuthenticatedManageManageAuthTypeMappingsRoute
   '/_authenticated/manage/_manage-auth/users': typeof AuthenticatedManageManageAuthUsersRouteWithChildren
+  '/_authenticated/manage/entry-types/$id': typeof AuthenticatedManageEntryTypesIdRoute
+  '/_authenticated/manage/entry-types/': typeof AuthenticatedManageEntryTypesIndexRoute
   '/_authenticated/manage/_manage-auth/entities/$id': typeof AuthenticatedManageManageAuthEntitiesIdRoute
-  '/_authenticated/manage/_manage-auth/entry-types/$id': typeof AuthenticatedManageManageAuthEntryTypesIdRoute
+  '/_authenticated/manage/_manage-auth/entry-classes/$id': typeof AuthenticatedManageManageAuthEntryClassesIdRoute
   '/_authenticated/manage/_manage-auth/report-templates/$id': typeof AuthenticatedManageManageAuthReportTemplatesIdRoute
   '/_authenticated/manage/_manage-auth/teams/$id': typeof AuthenticatedManageManageAuthTeamsIdRoute
   '/_authenticated/manage/_manage-auth/users/$id': typeof AuthenticatedManageManageAuthUsersIdRoute
   '/_authenticated/manage/_manage-auth/entities/': typeof AuthenticatedManageManageAuthEntitiesIndexRoute
-  '/_authenticated/manage/_manage-auth/entry-types/': typeof AuthenticatedManageManageAuthEntryTypesIndexRoute
+  '/_authenticated/manage/_manage-auth/entry-classes/': typeof AuthenticatedManageManageAuthEntryClassesIndexRoute
   '/_authenticated/manage/_manage-auth/report-templates/': typeof AuthenticatedManageManageAuthReportTemplatesIndexRoute
   '/_authenticated/manage/_manage-auth/teams/': typeof AuthenticatedManageManageAuthTeamsIndexRoute
   '/_authenticated/manage/_manage-auth/users/': typeof AuthenticatedManageManageAuthUsersIndexRoute
@@ -460,19 +480,21 @@ export interface FileRouteTypes {
     | '/dashboards/$subtype/$name'
     | '/manage/enrichment'
     | '/manage/entities'
-    | '/manage/entry-types'
+    | '/manage/entry-classes'
     | '/manage/report-templates'
     | '/manage/settings'
     | '/manage/teams'
     | '/manage/type-mappings'
     | '/manage/users'
-    | '/manage/entities/$id'
     | '/manage/entry-types/$id'
+    | '/manage/entry-types/'
+    | '/manage/entities/$id'
+    | '/manage/entry-classes/$id'
     | '/manage/report-templates/$id'
     | '/manage/teams/$id'
     | '/manage/users/$id'
     | '/manage/entities/'
-    | '/manage/entry-types/'
+    | '/manage/entry-classes/'
     | '/manage/report-templates/'
     | '/manage/teams/'
     | '/manage/users/'
@@ -501,13 +523,15 @@ export interface FileRouteTypes {
     | '/manage/enrichment'
     | '/manage/settings'
     | '/manage/type-mappings'
-    | '/manage/entities/$id'
     | '/manage/entry-types/$id'
+    | '/manage/entry-types'
+    | '/manage/entities/$id'
+    | '/manage/entry-classes/$id'
     | '/manage/report-templates/$id'
     | '/manage/teams/$id'
     | '/manage/users/$id'
     | '/manage/entities'
-    | '/manage/entry-types'
+    | '/manage/entry-classes'
     | '/manage/report-templates'
     | '/manage/teams'
     | '/manage/users'
@@ -542,19 +566,21 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboards/$subtype/$name'
     | '/_authenticated/manage/_manage-auth/enrichment'
     | '/_authenticated/manage/_manage-auth/entities'
-    | '/_authenticated/manage/_manage-auth/entry-types'
+    | '/_authenticated/manage/_manage-auth/entry-classes'
     | '/_authenticated/manage/_manage-auth/report-templates'
     | '/_authenticated/manage/_manage-auth/settings'
     | '/_authenticated/manage/_manage-auth/teams'
     | '/_authenticated/manage/_manage-auth/type-mappings'
     | '/_authenticated/manage/_manage-auth/users'
+    | '/_authenticated/manage/entry-types/$id'
+    | '/_authenticated/manage/entry-types/'
     | '/_authenticated/manage/_manage-auth/entities/$id'
-    | '/_authenticated/manage/_manage-auth/entry-types/$id'
+    | '/_authenticated/manage/_manage-auth/entry-classes/$id'
     | '/_authenticated/manage/_manage-auth/report-templates/$id'
     | '/_authenticated/manage/_manage-auth/teams/$id'
     | '/_authenticated/manage/_manage-auth/users/$id'
     | '/_authenticated/manage/_manage-auth/entities/'
-    | '/_authenticated/manage/_manage-auth/entry-types/'
+    | '/_authenticated/manage/_manage-auth/entry-classes/'
     | '/_authenticated/manage/_manage-auth/report-templates/'
     | '/_authenticated/manage/_manage-auth/teams/'
     | '/_authenticated/manage/_manage-auth/users/'
@@ -774,11 +800,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManageManageAuthEntitiesRouteImport
       parentRoute: typeof AuthenticatedManageManageAuthRoute
     }
-    '/_authenticated/manage/_manage-auth/entry-types': {
-      id: '/_authenticated/manage/_manage-auth/entry-types'
-      path: '/entry-types'
-      fullPath: '/manage/entry-types'
-      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryTypesRouteImport
+    '/_authenticated/manage/_manage-auth/entry-classes': {
+      id: '/_authenticated/manage/_manage-auth/entry-classes'
+      path: '/entry-classes'
+      fullPath: '/manage/entry-classes'
+      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryClassesRouteImport
       parentRoute: typeof AuthenticatedManageManageAuthRoute
     }
     '/_authenticated/manage/_manage-auth/report-templates': {
@@ -816,6 +842,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManageManageAuthUsersRouteImport
       parentRoute: typeof AuthenticatedManageManageAuthRoute
     }
+    '/_authenticated/manage/entry-types/': {
+      id: '/_authenticated/manage/entry-types/'
+      path: '/entry-types'
+      fullPath: '/manage/entry-types/'
+      preLoaderRoute: typeof AuthenticatedManageEntryTypesIndexRouteImport
+      parentRoute: typeof AuthenticatedManageRoute
+    }
+    '/_authenticated/manage/entry-types/$id': {
+      id: '/_authenticated/manage/entry-types/$id'
+      path: '/entry-types/$id'
+      fullPath: '/manage/entry-types/$id'
+      preLoaderRoute: typeof AuthenticatedManageEntryTypesIdRouteImport
+      parentRoute: typeof AuthenticatedManageRoute
+    }
     '/_authenticated/manage/_manage-auth/entities/': {
       id: '/_authenticated/manage/_manage-auth/entities/'
       path: '/'
@@ -830,19 +870,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManageManageAuthEntitiesIdRouteImport
       parentRoute: typeof AuthenticatedManageManageAuthEntitiesRoute
     }
-    '/_authenticated/manage/_manage-auth/entry-types/': {
-      id: '/_authenticated/manage/_manage-auth/entry-types/'
+    '/_authenticated/manage/_manage-auth/entry-classes/': {
+      id: '/_authenticated/manage/_manage-auth/entry-classes/'
       path: '/'
-      fullPath: '/manage/entry-types/'
-      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryTypesIndexRouteImport
-      parentRoute: typeof AuthenticatedManageManageAuthEntryTypesRoute
+      fullPath: '/manage/entry-classes/'
+      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryClassesIndexRouteImport
+      parentRoute: typeof AuthenticatedManageManageAuthEntryClassesRoute
     }
-    '/_authenticated/manage/_manage-auth/entry-types/$id': {
-      id: '/_authenticated/manage/_manage-auth/entry-types/$id'
+    '/_authenticated/manage/_manage-auth/entry-classes/$id': {
+      id: '/_authenticated/manage/_manage-auth/entry-classes/$id'
       path: '/$id'
-      fullPath: '/manage/entry-types/$id'
-      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryTypesIdRouteImport
-      parentRoute: typeof AuthenticatedManageManageAuthEntryTypesRoute
+      fullPath: '/manage/entry-classes/$id'
+      preLoaderRoute: typeof AuthenticatedManageManageAuthEntryClassesIdRouteImport
+      parentRoute: typeof AuthenticatedManageManageAuthEntryClassesRoute
     }
     '/_authenticated/manage/_manage-auth/report-templates/': {
       id: '/_authenticated/manage/_manage-auth/report-templates/'
@@ -953,22 +993,22 @@ const AuthenticatedManageManageAuthEntitiesRouteWithChildren =
     AuthenticatedManageManageAuthEntitiesRouteChildren,
   )
 
-interface AuthenticatedManageManageAuthEntryTypesRouteChildren {
-  AuthenticatedManageManageAuthEntryTypesIdRoute: typeof AuthenticatedManageManageAuthEntryTypesIdRoute
-  AuthenticatedManageManageAuthEntryTypesIndexRoute: typeof AuthenticatedManageManageAuthEntryTypesIndexRoute
+interface AuthenticatedManageManageAuthEntryClassesRouteChildren {
+  AuthenticatedManageManageAuthEntryClassesIdRoute: typeof AuthenticatedManageManageAuthEntryClassesIdRoute
+  AuthenticatedManageManageAuthEntryClassesIndexRoute: typeof AuthenticatedManageManageAuthEntryClassesIndexRoute
 }
 
-const AuthenticatedManageManageAuthEntryTypesRouteChildren: AuthenticatedManageManageAuthEntryTypesRouteChildren =
+const AuthenticatedManageManageAuthEntryClassesRouteChildren: AuthenticatedManageManageAuthEntryClassesRouteChildren =
   {
-    AuthenticatedManageManageAuthEntryTypesIdRoute:
-      AuthenticatedManageManageAuthEntryTypesIdRoute,
-    AuthenticatedManageManageAuthEntryTypesIndexRoute:
-      AuthenticatedManageManageAuthEntryTypesIndexRoute,
+    AuthenticatedManageManageAuthEntryClassesIdRoute:
+      AuthenticatedManageManageAuthEntryClassesIdRoute,
+    AuthenticatedManageManageAuthEntryClassesIndexRoute:
+      AuthenticatedManageManageAuthEntryClassesIndexRoute,
   }
 
-const AuthenticatedManageManageAuthEntryTypesRouteWithChildren =
-  AuthenticatedManageManageAuthEntryTypesRoute._addFileChildren(
-    AuthenticatedManageManageAuthEntryTypesRouteChildren,
+const AuthenticatedManageManageAuthEntryClassesRouteWithChildren =
+  AuthenticatedManageManageAuthEntryClassesRoute._addFileChildren(
+    AuthenticatedManageManageAuthEntryClassesRouteChildren,
   )
 
 interface AuthenticatedManageManageAuthReportTemplatesRouteChildren {
@@ -1028,7 +1068,7 @@ const AuthenticatedManageManageAuthUsersRouteWithChildren =
 interface AuthenticatedManageManageAuthRouteChildren {
   AuthenticatedManageManageAuthEnrichmentRoute: typeof AuthenticatedManageManageAuthEnrichmentRoute
   AuthenticatedManageManageAuthEntitiesRoute: typeof AuthenticatedManageManageAuthEntitiesRouteWithChildren
-  AuthenticatedManageManageAuthEntryTypesRoute: typeof AuthenticatedManageManageAuthEntryTypesRouteWithChildren
+  AuthenticatedManageManageAuthEntryClassesRoute: typeof AuthenticatedManageManageAuthEntryClassesRouteWithChildren
   AuthenticatedManageManageAuthReportTemplatesRoute: typeof AuthenticatedManageManageAuthReportTemplatesRouteWithChildren
   AuthenticatedManageManageAuthSettingsRoute: typeof AuthenticatedManageManageAuthSettingsRoute
   AuthenticatedManageManageAuthTeamsRoute: typeof AuthenticatedManageManageAuthTeamsRouteWithChildren
@@ -1042,8 +1082,8 @@ const AuthenticatedManageManageAuthRouteChildren: AuthenticatedManageManageAuthR
       AuthenticatedManageManageAuthEnrichmentRoute,
     AuthenticatedManageManageAuthEntitiesRoute:
       AuthenticatedManageManageAuthEntitiesRouteWithChildren,
-    AuthenticatedManageManageAuthEntryTypesRoute:
-      AuthenticatedManageManageAuthEntryTypesRouteWithChildren,
+    AuthenticatedManageManageAuthEntryClassesRoute:
+      AuthenticatedManageManageAuthEntryClassesRouteWithChildren,
     AuthenticatedManageManageAuthReportTemplatesRoute:
       AuthenticatedManageManageAuthReportTemplatesRouteWithChildren,
     AuthenticatedManageManageAuthSettingsRoute:
@@ -1064,12 +1104,17 @@ const AuthenticatedManageManageAuthRouteWithChildren =
 interface AuthenticatedManageRouteChildren {
   AuthenticatedManageManageAuthRoute: typeof AuthenticatedManageManageAuthRouteWithChildren
   AuthenticatedManageIndexRoute: typeof AuthenticatedManageIndexRoute
+  AuthenticatedManageEntryTypesIdRoute: typeof AuthenticatedManageEntryTypesIdRoute
+  AuthenticatedManageEntryTypesIndexRoute: typeof AuthenticatedManageEntryTypesIndexRoute
 }
 
 const AuthenticatedManageRouteChildren: AuthenticatedManageRouteChildren = {
   AuthenticatedManageManageAuthRoute:
     AuthenticatedManageManageAuthRouteWithChildren,
   AuthenticatedManageIndexRoute: AuthenticatedManageIndexRoute,
+  AuthenticatedManageEntryTypesIdRoute: AuthenticatedManageEntryTypesIdRoute,
+  AuthenticatedManageEntryTypesIndexRoute:
+    AuthenticatedManageEntryTypesIndexRoute,
 }
 
 const AuthenticatedManageRouteWithChildren =

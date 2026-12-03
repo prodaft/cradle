@@ -5,11 +5,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from user.testing import session_access_token
-
 from ..models import CradleUser, ExternalIdentity, UserRoles
 from ..serializers import UserRetrieveSerializer
-from .utils import UserTestCase
+from .utils import UserTestCase, session_access_token
 
 
 class UserListQueryCountTest(UserTestCase):

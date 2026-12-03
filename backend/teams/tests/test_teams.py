@@ -10,7 +10,7 @@ from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from notifications.models import AccessRequestNotification, TeamMembershipNotification
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import TeamRole
 from ..models import Team, TeamAccess, TeamMembership
@@ -465,7 +465,7 @@ class PlainUserLeadTest(TeamsTestCase):
 
 
 class EntryClassTeamsTest(TeamsTestCase):
-    """Entity types linked to teams can only be created by admins and leads of those teams."""
+    """Entity classes linked to teams can only be created by admins and leads of those teams."""
 
     def setUp(self):
         super().setUp()
@@ -483,7 +483,7 @@ class EntryClassTeamsTest(TeamsTestCase):
     def test_other_team_lead_cannot_create_entity(self):
         response = self._create_entity(self.other_lead, "b", self.other_team)
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()["code"], "ENTRY_TYPE_TEAM_RESTRICTED")
+        self.assertEqual(response.json()["code"], "ENTRY_CLASS_TEAM_RESTRICTED")
         self.assertFalse(Entry.entities.filter(name="b").exists())
 
     def test_admin_creates_entity_for_any_team(self):
@@ -494,7 +494,7 @@ class EntryClassTeamsTest(TeamsTestCase):
         self.entry_class.teams.clear()
         self.assertEqual(self._create_entity(self.other_lead, "e", self.other_team).status_code, 201)
 
-    def test_manager_links_teams_to_entry_type(self):
+    def test_manager_links_teams_to_entry_class(self):
         url = reverse("entry_class_detail", kwargs={"class_subtype": "case"})
         response = self.client.put(
             url,
@@ -550,13 +550,13 @@ class EntryClassTeamsTest(TeamsTestCase):
         url = reverse("team_detail", kwargs={"team_id": self.team.id})
         response = self.client.delete(url, **self._auth(self.admin))
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["code"], "TEAM_RESERVES_ENTRY_TYPES")
+        self.assertEqual(response.json()["code"], "TEAM_RESERVES_ENTRY_CLASSES")
 
         self.entry_class.teams.add(self.other_team)
         self.assertEqual(self.client.delete(url, **self._auth(self.admin)).status_code, 204)
         self.assertEqual(list(self.entry_class.teams.all()), [self.other_team])
 
-    def test_non_managers_only_see_their_own_teams_on_entry_types(self):
+    def test_non_managers_only_see_their_own_teams_on_entry_classes(self):
         self.entry_class.teams.add(self.other_team)
         url = reverse("entry_class_detail", kwargs={"class_subtype": "case"})
 

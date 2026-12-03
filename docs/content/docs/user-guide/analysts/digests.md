@@ -19,7 +19,7 @@ visible to users who can access the entity the digest item belongs to.
 ## Common example
 Importing a JSON report from another CRADLE instance. When you create the
 digest, CRADLE automatically creates the artifacts and related objects in the
-backend, and links them into the graph. Missing entry types are created only
+backend, and links them into the graph. Missing entry classes are created only
 for managers and administrators, and missing entities only for administrators;
 anything skipped is listed in the digest's warnings.
 

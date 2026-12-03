@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from notes.models import Note
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import DownloadStrategies, PublishedReport, ReportTemplate, ReportTemplateAsset
 from ..report_templates import (

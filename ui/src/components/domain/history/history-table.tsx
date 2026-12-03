@@ -66,7 +66,7 @@ interface Row {
 /** What each kind of object is called in a sentence, and its icon (as on its pages' tabs). */
 const OBJECTS: Record<string, { noun: string; Icon: Icon }> = {
     entry: { noun: 'entry', Icon: SquaresFourIcon },
-    entryclass: { noun: 'entry type', Icon: StackIcon },
+    entryclass: { noun: 'entry class', Icon: StackIcon },
     note: { noun: 'note', Icon: FileTextIcon },
     team: { noun: 'team', Icon: UsersThreeIcon },
     cradleuser: { noun: 'user', Icon: UserIcon },
@@ -135,7 +135,7 @@ interface HistoryTableProps {
 }
 
 /**
- * History as a table: what happened, to what, by whom. Scoped to one object (an entry, an entry type, a
+ * History as a table: what happened, to what, by whom. Scoped to one object (an entry, an entry class, a
  * team), where events of linked objects name that object, or to one user, where each row names its object.
  * Note edits expand to their diff.
  */

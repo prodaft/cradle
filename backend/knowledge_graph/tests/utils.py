@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from entries.enums import EntryType, RelationReason
 from entries.models import Entry, EntryClass, Relation
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 
 class GraphTestCase(TestCase):

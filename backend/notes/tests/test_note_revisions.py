@@ -14,11 +14,11 @@ from entries.models import Entry, calculate_acvec
 from history.enums import EventType
 from history.models import HistoryEvent
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..collab.persist import persist_document
 from ..models import Note, NoteRevision, NoteShare
-from ..processor.task_scheduler import TaskScheduler
+from ..pipeline.scheduler import TaskScheduler
 from ..revisions import (
     REVISION_CO_EDIT_GAP,
     REVISION_IDLE_GAP,

@@ -30,7 +30,7 @@ class UserRoles(models.TextChoices):
     """User role levels for access control."""
 
     ADMIN = "admin"  # Superuser
-    MANAGER = "manager"  # Manages entities, entry types and access to entities
+    MANAGER = "manager"  # Manages entities, entry classes and access to entities
     USER = "author"  # Writer of notes
 
 
@@ -128,7 +128,7 @@ class CradleUser(AbstractUser, LoggableModelMixin):
 
     @property
     def is_manager(self) -> bool:
-        """True if user manages entities and entry types, and grants access to entities."""
+        """True if user manages entities and entry classes, and grants access to entities."""
         return self.role == UserRoles.MANAGER or self.is_admin
 
     @property

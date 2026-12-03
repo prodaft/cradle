@@ -7,11 +7,10 @@ from django.core.cache import cache
 from django.urls import reverse
 
 from management.models import Setting
-from user.testing import expired_link_token, session_access_token
 from user.utils.link_tokens import email_confirmation_tokens
 
 from ..models import CradleUser, UserRoles
-from .utils import UserTestCase
+from .utils import UserTestCase, expired_link_token, session_access_token
 
 BROKER_DOWN = patch("mail.models.send_email_task.delay", side_effect=ConnectionError("broker down"))
 

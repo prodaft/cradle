@@ -2,7 +2,7 @@ import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Spinner } from '@/components/ui/spinner';
-import { logger } from '@/utils/logger';
+import { logger } from '@/lib/logger';
 import { FunnelIcon, GearIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import {
     ControlsContainer,

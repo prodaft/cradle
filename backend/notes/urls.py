@@ -2,22 +2,15 @@
 
 from django.urls import path
 
-from .views.note_access_view import RequestNoteAccess
-from .views.note_history_view import (
+from .views.access import RequestNoteAccess
+from .views.history import (
     NoteOpen,
     NoteRevisionDetail,
     NoteRevisionDiff,
     NoteRevisionList,
     NoteRevisionRestore,
 )
-from .views.note_share_view import (
-    NoteShareDetail,
-    NoteShareJoin,
-    NoteShareLinkDetail,
-    NoteShareLinkList,
-    NoteShareList,
-)
-from .views.note_view import (
+from .views.notes import (
     NoteDetail,
     NoteGraph,
     NoteList,
@@ -26,7 +19,14 @@ from .views.note_view import (
     NoteRelinkAll,
     NoteUnpublish,
 )
-from .views.snippet_view import (
+from .views.shares import (
+    NoteShareDetail,
+    NoteShareJoin,
+    NoteShareLinkDetail,
+    NoteShareLinkList,
+    NoteShareList,
+)
+from .views.snippets import (
     AllAccessibleSnippetsListView,
     SnippetDetailView,
     SystemSnippetsView,

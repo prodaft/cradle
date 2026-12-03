@@ -42,7 +42,7 @@ const MANAGE_SETTINGS_ITEMS = [
         id: 'entries',
         label: 'Entry',
         icon: Layers,
-        description: 'Configure entry types and properties',
+        description: 'Configure entry classes and properties',
     },
     {
         id: 'search',

@@ -22,10 +22,10 @@ class TeamErrorCodes(ErrorCode):
         "Team Access Change Not Allowed",
         "team-access-change-not-allowed",
     )
-    TEAM_RESERVES_ENTRY_TYPES = (
+    TEAM_RESERVES_ENTRY_CLASSES = (
         status.HTTP_409_CONFLICT,
-        "Team Reserves Entry Types",
-        "team-reserves-entry-types",
+        "Team Reserves Entry Classes",
+        "team-reserves-entry-classes",
     )
 
 
@@ -65,10 +65,10 @@ class TeamAccessChangeNotAllowedException(CradleAPIException):
     error_code = TeamErrorCodes.TEAM_ACCESS_CHANGE_NOT_ALLOWED
 
 
-class TeamReservesEntryTypesException(CradleAPIException):
-    """Raised when deleting the only team an entity type is reserved for, which would open the type to everyone."""
+class TeamReservesEntryClassesException(CradleAPIException):
+    """Raised when deleting the only team an entity class is reserved for, which would open the class to everyone."""
 
-    error_code = TeamErrorCodes.TEAM_RESERVES_ENTRY_TYPES
+    error_code = TeamErrorCodes.TEAM_RESERVES_ENTRY_CLASSES
 
 
 __all__ = [
@@ -79,5 +79,5 @@ __all__ = [
     "TeamMemberNotFoundException",
     "TeamMemberAlreadyExistsException",
     "TeamAccessChangeNotAllowedException",
-    "TeamReservesEntryTypesException",
+    "TeamReservesEntryClassesException",
 ]

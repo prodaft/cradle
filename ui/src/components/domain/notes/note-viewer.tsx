@@ -44,13 +44,14 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth';
 import { apiKey, queryKeys } from '@/hooks/query';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { CradleEditor } from '@/lib/editor/enhancements';
+import extractHeaderHierarchy, { HeaderNode } from '@/lib/editor/outline';
+import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connection';
+import type { LivePeer } from '@/lib/editor/sync/remote-cursors';
+import { formatFileSize } from '@/lib/files';
+import { parseMarkdownInline } from '@/lib/parser';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
-import { CradleEditor } from '@/utils/editor/enhancements';
-import extractHeaderHierarchy, { HeaderNode } from '@/utils/editor/outline';
-import type { LiveNoteSession, LiveStatus } from '@/utils/editor/sync/live-connection';
-import type { LivePeer } from '@/utils/editor/sync/remote-cursors';
-import { parseMarkdownInline } from '@/utils/parser';
 import { Prec } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
 import {
@@ -64,7 +65,6 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useParams, useRouter, useSearch } from '@tanstack/react-router';
-import { formatFileSize } from '@utils/files';
 import React, {
     Fragment,
     useCallback,

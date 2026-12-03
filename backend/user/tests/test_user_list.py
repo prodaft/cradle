@@ -3,11 +3,9 @@ import json
 from django.urls import reverse
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from user.testing import login_tokens, session_access_token
-
 from ..models import BlacklistedToken, CradleUser, UserSession
 from ..serializers import UserRetrieveSerializer
-from .utils import UserTestCase
+from .utils import UserTestCase, login_tokens, session_access_token
 
 
 class CreateUserTest(UserTestCase):

@@ -59,7 +59,7 @@ interface AppliedSearch {
  *
  * Features:
  * - Full-screen overlay with search functionality
- * - Filters for entry type and artifact type
+ * - Filters by entry class
  * - Shows paginated search results
  * - Supports Enter to search
  * - Advanced search that bypasses filters

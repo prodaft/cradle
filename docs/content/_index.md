@@ -8,7 +8,7 @@ layout = "hextra-home"
 {{< hextra/hero-container
   class="cradle-hero"
   imageGallery="/images/screenshots/welcome.png|/images/screenshots/files-list.png|/images/screenshots/case-notes.png|/images/screenshots/graph-explorer.png|/images/screenshots/access-control.png|/images/screenshots/admin-panel-entry-type.png|/images/screenshots/case-relations.png|/images/screenshots/external-enrichment.png|/images/screenshots/hml-report.png"
-  imageGalleryTitles="Welcome Screen|Files List|Markdown Editor|Graph Explorer|Access Control|Admin Entry Types|Case Relations|External Enrichment|HTML Report"
+  imageGalleryTitles="Welcome Screen|Files List|Markdown Editor|Graph Explorer|Access Control|Admin Entry Classes|Case Relations|External Enrichment|HTML Report"
   imageGalleryClass="cradle-hero-carousel"
 >}}
 {{< hextra/hero-badge link="https://github.com/prodaft/cradle/tree/v3.0.0" >}}
@@ -61,7 +61,7 @@ Batteries-included knowledge management solution for cyber threat hunters and de
   <div class="cradle-feature-line">
     {{< hextra/feature-card
       title="Flexible & Schema-Free"
-      subtitle="Save your findings, in your way. CRADLE is here to adapt to your workflow and your needs. No more rigid forms, and predefined types. Define your own artifact types and just write down your findings in plain markdown. CRADLE will link everything for you!"
+      subtitle="Save your findings, in your way. CRADLE is here to adapt to your workflow and your needs. No more rigid forms, and predefined types. Define your own artifact classes and just write down your findings in plain markdown. CRADLE will link everything for you!"
       class="cradle-feature-card"
       image="images/screenshots/markdown-editor.png"
       imageClass="cradle-feature-card-image"

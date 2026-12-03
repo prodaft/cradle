@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.digest import (
+from .views.digests import (
     DigestAPIView,
     DigestDetailAPIView,
     DigestNotesAPIView,
@@ -11,7 +11,7 @@ from .views.digest import (
     DigestUploadAPIView,
     DigestUploadFinalizeAPIView,
 )
-from .views.enrichment import (
+from .views.enrichments import (
     EnrichmentAPIView,
     EnrichmentDetailAPIView,
     EnrichmentRelationsAPIView,

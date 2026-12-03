@@ -62,7 +62,7 @@ export function AppSidebar({
     const manageRoutes = [
         '/manage',
         '/manage/entities',
-        '/manage/entry-types',
+        '/manage/entry-classes',
         '/manage/type-mappings',
         '/manage/teams',
         '/manage/users',
@@ -156,8 +156,8 @@ export function AppSidebar({
                                       isActive: isManageActive,
                                       items: [
                                           {
-                                              title: 'Entry Types',
-                                              url: '/manage/entry-types',
+                                              title: 'Entry Classes',
+                                              url: '/manage/entry-classes',
                                               icon: Layers,
                                           },
                                           {

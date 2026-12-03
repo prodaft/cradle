@@ -1,7 +1,7 @@
 import Preview from '@/components/base/preview/preview';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { parseContent } from '@/utils/editor/text-editor';
+import { parseContent } from '@/lib/editor/text-editor';
 import type { components } from '@services/openapi/schema';
 import { useQuery } from '@tanstack/react-query';
 

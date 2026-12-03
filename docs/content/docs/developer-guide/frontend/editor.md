@@ -6,7 +6,7 @@ weight = 6
 +++
 
 The editor supports Markdown, live preview, and entry linking. It integrates an
-`LSP`-style completion for entry types and names.
+`LSP`-style completion for entry classes and names.
 
 ## Markdown and preview
 - Standard Markdown with CRADLE extensions for entry links.
@@ -17,4 +17,4 @@ The editor supports Markdown, live preview, and entry linking. It integrates an
 - Default templates can be applied on note creation.
 
 ## Autocomplete
-- `LSP` endpoints provide entry type completion and suggestions.
+- `LSP` endpoints provide entry class completion and suggestions.

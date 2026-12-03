@@ -2,10 +2,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from user.testing import login_tokens
-
 from ..models import CradleUser, UserSession
-from .utils import UserTestCase
+from .utils import UserTestCase, login_tokens
 
 
 class UserSessionsListTest(UserTestCase):

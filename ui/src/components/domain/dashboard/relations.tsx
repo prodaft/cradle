@@ -20,6 +20,7 @@ import { useNdjsonQuery } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { createDashboardLink } from '@/lib/dashboard';
 import {
     type DataTableColumnDef,
     type DataTableFeatures,
@@ -31,7 +32,6 @@ import type {
     SearchState,
 } from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
-import { createDashboardLink } from '@/utils/dashboard';
 import {
     CaretDownIcon,
     CheckIcon,
@@ -351,9 +351,9 @@ export default function Relations({ obj }: RelationsProps) {
         () => ({
             qualifiers: [
                 {
-                    key: 'type',
-                    aliases: ['subtype'],
-                    description: 'entry type',
+                    key: 'class',
+                    aliases: ['type', 'subtype'],
+                    description: 'entry class',
                     kind: 'enum',
                     multiple: true,
                     values: [...entrySubtypes]
@@ -368,7 +368,7 @@ export default function Relations({ obj }: RelationsProps) {
 
     const searchState = useMemo<SearchState>(() => {
         const values: Record<string, string[]> = {};
-        if (types.length > 0) values.type = types;
+        if (types.length > 0) values.class = types;
         if (depthValue) values.depth = [depthValue];
         return { q: appliedSearch || undefined, values, dates: {} };
     }, [appliedSearch, types, depthValue]);
@@ -424,7 +424,7 @@ export default function Relations({ obj }: RelationsProps) {
     const applySearch = useCallback(
         (state: SearchState) => {
             setAppliedSearch(state.q ?? '');
-            setTypes(state.values.type ?? []);
+            setTypes(state.values.class ?? []);
             setDepthValue(state.values.depth?.[0]);
             setPage(1);
         },
@@ -465,8 +465,8 @@ export default function Relations({ obj }: RelationsProps) {
             {
                 accessorKey: 'subtype',
                 id: 'type',
-                header: 'Type',
-                meta: { label: 'Type' },
+                header: 'Class',
+                meta: { label: 'Class' },
                 cell: ({ row }) => (
                     <Badge
                         variant={row.original.color ? 'default' : 'secondary'}
@@ -558,11 +558,11 @@ export default function Relations({ obj }: RelationsProps) {
         const selection = table.getFilteredSelectedRowModel().rows;
         if (selection.length === 0) return;
 
-        let csvContent = '"type","name"\n';
+        let csvContent = '"class","name"\n';
         selection.forEach((row) => {
-            const type = String(row.original.subtype).replace(/"/g, '""');
+            const entryClass = String(row.original.subtype).replace(/"/g, '""');
             const name = String(row.original.name).replace(/"/g, '""');
-            csvContent += `"${type}","${name}"\n`;
+            csvContent += `"${entryClass}","${name}"\n`;
         });
 
         navigator.clipboard

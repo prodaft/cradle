@@ -6,7 +6,7 @@ import {
     notificationDestructive,
     notificationIcon,
     notificationTitle,
-} from '@/utils/notification-titles';
+} from '@/lib/notifications/titles';
 import { EnvelopeIcon, EnvelopeOpenIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';

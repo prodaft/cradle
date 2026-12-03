@@ -16,7 +16,7 @@ from user.models import CradleUser
 from user.serializers import EssentialUserRetrieveSerializer
 
 from .models import Note, NoteRevision, NoteShare, NoteShareLink, Snippet
-from .processor.task_scheduler import TaskScheduler
+from .pipeline.scheduler import TaskScheduler
 from .revisions import record_revision, revision_details
 
 
@@ -289,10 +289,10 @@ class NoteStatusIssueSerializer(serializers.Serializer):
     """A problem link behind an invalid note status."""
 
     code = serializers.ChoiceField(
-        choices=["not_allowed", "unknown_type", "missing_entry", "invalid_value"], help_text="What is wrong."
+        choices=["not_allowed", "unknown_class", "missing_entry", "invalid_value"], help_text="What is wrong."
     )
-    key = serializers.CharField(help_text="Entry type of the link.")
-    value = serializers.CharField(allow_null=True, help_text="Linked value; null when every link of the type is.")
+    key = serializers.CharField(help_text="Entry class (subtype) of the link.")
+    value = serializers.CharField(allow_null=True, help_text="Linked value; null when every link of the class is.")
 
 
 class NoteRetrieveSerializer(serializers.ModelSerializer):

@@ -27,6 +27,7 @@ import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
+import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import {
     sortFromUrl,
@@ -35,7 +36,6 @@ import {
     type SearchState,
 } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { truncateText } from '@/utils/dashboard';
 import {
     ArrowsClockwiseIcon,
     DotsThreeIcon,
@@ -49,7 +49,6 @@ import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import startCase from 'lodash/startCase';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { parseParam } from './report-list-status';
 import { SEARCH_SCHEMA } from './reports-list-search-schema';
 
 type ReportRow = components['schemas']['ReportList'];
@@ -68,7 +67,7 @@ export default function ReportsList() {
         select: (state) => state.location,
     });
     const search = useSearch({ from: '/_authenticated/reports' });
-    const statusFilter = parseParam(search.status);
+    const statusFilter = search.status;
     const page = Number(search.reports_page ?? 1) || 1;
     const pageSize = Number(search.reports_pagesize ?? 20) || 20;
     const appliedSearch = search.search ?? '';
@@ -107,7 +106,7 @@ export default function ReportsList() {
                     ...search,
                     reports_page: 1,
                     search: state.q || undefined,
-                    status: parseParam(state.values.status?.[0]),
+                    status: state.values.status?.[0],
                     reports_sort_field: sort.field,
                     reports_sort_direction: sort.direction,
                 } as any,

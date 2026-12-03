@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';

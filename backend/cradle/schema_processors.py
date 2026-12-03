@@ -51,7 +51,7 @@ def schema_enum_values() -> dict[str, list[str]]:
     """Stable OpenAPI names for choice sets the UI imports as const arrays."""
     from access.enums import AccessType
     from core.utils import FORM_FIELD_TYPES
-    from entries.enums import EntryType, EntryTypeFormat, RelationReason
+    from entries.enums import EntryClassFormat, EntryType, RelationReason
     from history.enums import EventType
     from intelio.enums import DigestStatus, EnrichmentStatus
     from notes.enums import NoteListStatus, NoteStatus
@@ -65,7 +65,7 @@ def schema_enum_values() -> dict[str, list[str]]:
         "DownloadStrategyEnum": list(DownloadStrategies.values),
         "EnrichmentStatusEnum": list(EnrichmentStatus.values),
         "EntryTypeEnum": list(EntryType.values),
-        "EntryTypeFormatEnum": list(EntryTypeFormat.values),
+        "EntryClassFormatEnum": list(EntryClassFormat.values),
         "EventTypeEnum": list(EventType.values),
         "MappingFieldTypeEnum": list(FORM_FIELD_TYPES),
         "NoteListStatusEnum": list(NoteListStatus.values),

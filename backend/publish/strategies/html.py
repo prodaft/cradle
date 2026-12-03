@@ -34,7 +34,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _FIGURE_RE = re.compile(r"<p>\s*(<img [^>]*>)\s*</p>")
 _ALT_RE = re.compile(r'alt="([^"]*)"')
 _ENTRY_LINK_RE = re.compile(ENTRY_LINK_REGEX)
-# Entry type names and colors are written into a <style> block, so only plain values pass.
+# Entry class names and colors are written into a <style> block, so only plain values pass.
 _CSS_SUBTYPE_RE = re.compile(r"[\w .:/+-]+")
 # Entry colors get an alpha suffix appended, which only yields valid CSS for #rrggbb.
 _ENTRY_COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
@@ -174,7 +174,7 @@ class HTMLPublish(BasePublishStrategy):
         return rendered
 
     def _entry_styles(self) -> str:
-        """CSS rules tinting each entry type with its configured color."""
+        """CSS rules tinting each entry class with its configured color."""
         return "\n".join(
             f'[entry-type="{eclass.subtype}"] {{ background-color: {eclass.color}44; }}'
             for eclass in EntryClass.objects.all()
@@ -352,8 +352,8 @@ class HTMLPublish(BasePublishStrategy):
 
     def _collect_entries(self, body: str) -> list[dict[str, str]]:
         """Unique cradle entries in the report, sorted by type then name."""
-        unique = dict.fromkeys((unescape(entry_type), unescape(text)) for entry_type, text in _ENTRY_RE.findall(body))
-        entries = [{"type": entry_type, "text": text} for entry_type, text in unique]
+        unique = dict.fromkeys((unescape(subtype), unescape(text)) for subtype, text in _ENTRY_RE.findall(body))
+        entries = [{"type": subtype, "text": text} for subtype, text in unique]
         entries.sort(key=lambda entry: (entry["type"].lower(), entry["text"].lower()))
         return entries
 

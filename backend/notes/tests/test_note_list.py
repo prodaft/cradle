@@ -4,7 +4,7 @@ from datetime import timezone as dt_timezone
 from django.urls import reverse
 
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import NoteStatus
 from ..models import Note

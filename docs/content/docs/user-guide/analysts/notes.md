@@ -69,7 +69,7 @@ in the graph as a `note` node connected to those entities. Artifacts are not
 connected to each other, and a note that links no entities adds no connections.
 
 If an edit to a published note adds a link CRADLE can't use, such as an
-unknown entry type or an entity that doesn't exist, the edit is still saved,
+unknown entry class or an entity that doesn't exist, the edit is still saved,
 but the note is marked **Invalid**. Click the status in the editor's bottom bar
 to see every problem link with its line, and click one to jump to it. Until
 the problems are fixed, the note keeps the links it had at its last valid save.

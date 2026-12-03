@@ -4,10 +4,8 @@ from django.urls import reverse
 from django_otp.oath import TOTP
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from user.testing import session_access_token
-
 from ..models import CradleUser
-from .utils import UserTestCase
+from .utils import UserTestCase, session_access_token
 
 
 class StepUpAuthTest(UserTestCase):

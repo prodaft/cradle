@@ -2,9 +2,9 @@
 
 from django.urls import path
 
-from .views.access_view import EntityAccessList
-from .views.request_access_view import RequestAccess
-from .views.update_access_view import UpdateAccess
+from .views.access import EntityAccessList
+from .views.request_access import RequestAccess
+from .views.update_access import UpdateAccess
 
 urlpatterns = [
     path("access/users/", EntityAccessList.as_view(), name="entity_access_list"),

@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/utils/api';
+import { getSuccessMessage } from '@/lib/api';
 import { HardDrivesIcon, TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';

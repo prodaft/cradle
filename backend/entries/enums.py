@@ -21,7 +21,7 @@ class RelationReason(models.TextChoices):
     NOTE = "note", _("Note")
 
 
-class EntryTypeFormat(models.TextChoices):
+class EntryClassFormat(models.TextChoices):
     """Validation format for artifact entry classes."""
 
     REGEX = "regex", _("Regex")

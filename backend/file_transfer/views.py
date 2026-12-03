@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 
 from core.openapi import get_error_responses
 from notes.models import Note
-from notes.views.note_view import FileDetail as NoteFileDetail
+from notes.views.notes import FileDetail as NoteFileDetail
 
 from .constants import FILE_TRANSFER_PRESIGNED_DOWNLOAD_EXPIRY_SECONDS
 from .exceptions import (

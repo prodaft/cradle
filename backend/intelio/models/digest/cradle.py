@@ -7,7 +7,7 @@ from entries.constants import INTERNAL_SUBTYPES
 from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from file_transfer.storage import FileTransferStorage
-from notes.processor.task_scheduler import TaskScheduler
+from notes.pipeline.scheduler import TaskScheduler
 
 from ...tasks.cradle import download_file_for_note
 from ..base import BaseDigest
@@ -49,7 +49,7 @@ class CradleDigest(BaseDigest):
             entry_classes_imported += 1
         if skipped_entry_classes:
             self.append_warning(
-                f"Entry types not created, as you may not create them: {', '.join(skipped_entry_classes)}"
+                f"Entry classes not created, as you may not create them: {', '.join(skipped_entry_classes)}"
             )
 
         entity_subtypes = set(EntryClass.objects.filter(type=EntryType.ENTITY).values_list("subtype", flat=True))

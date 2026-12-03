@@ -18,7 +18,7 @@ export type DockPanelTabIcon =
     | 'manage'
     | 'manage-enrichment'
     | 'manage-entities'
-    | 'manage-entry-types'
+    | 'manage-entry-classes'
     | 'manage-report-templates'
     | 'manage-settings'
     | 'manage-teams'

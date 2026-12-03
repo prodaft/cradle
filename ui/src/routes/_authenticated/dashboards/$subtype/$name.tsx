@@ -2,7 +2,7 @@ import { PageLoader } from '@/components/base/page-loader';
 import Dashboard from '@/components/domain/dashboard/dashboard';
 import { dashboardValidateSearchSchema } from '@/components/domain/notes/notes-list-search-schema';
 import NotFound from '@/components/feedback/not-found';
-import { FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
+import { FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { fetchClient } from '@services/openapi/client';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 

@@ -37,7 +37,7 @@ function resolveColor(
 }
 
 /**
- * Inline toggle-chip filter for entry types in the search dialog.
+ * Inline toggle-chip filter for entry classes in the search dialog.
  * Shows selected filters as inline chips and a searchable popover
  * for browsing/toggling from the full list.
  */
@@ -153,9 +153,9 @@ export default function SearchFilterSection({
                 </PopoverTrigger>
                 <PopoverContent className='w-56 p-0' align='end'>
                     <Command>
-                        <CommandInput placeholder='Search types...' />
+                        <CommandInput placeholder='Search classes...' />
                         <CommandList className='max-h-[240px]'>
-                            <CommandEmpty>No types found.</CommandEmpty>
+                            <CommandEmpty>No classes found.</CommandEmpty>
                             <CommandGroup>
                                 {sortedSubtypes.map((subtype) => {
                                     const color = resolveColor(subtype, colors);

@@ -24,6 +24,14 @@ import {
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query/query-keys';
+import {
+    buildReferenceTag,
+    findFileReferences,
+    formatFileSize,
+    getFileKind,
+    type FileKind,
+    type FileReferenceLocation,
+} from '@/lib/files';
 import { cn } from '@/lib/utils';
 import type { FileReferenceWithNote } from '@/types/models';
 import {
@@ -47,14 +55,6 @@ import {
 } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import {
-    buildReferenceTag,
-    findFileReferences,
-    formatFileSize,
-    getFileKind,
-    type FileKind,
-    type FileReferenceLocation,
-} from '@utils/files';
 import {
     useCallback,
     useMemo,

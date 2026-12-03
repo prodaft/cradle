@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from entries.models import Entry
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import AccessRequestNotification, MessageNotification
 from .utils import NotificationsTestCase

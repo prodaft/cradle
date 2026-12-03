@@ -1,6 +1,6 @@
 """Entry and relation models for the knowledge graph.
 
-Defines EntryClass (entry type definitions), Entry (entities and artifacts),
+Defines EntryClass (entry classes), Entry (entities and artifacts),
 Relation (links between entries) and Edge (materialized graph edges).
 """
 
@@ -24,13 +24,13 @@ from django_lifecycle.mixins import LifecycleModelMixin
 from core.fields import BitStringField
 from history.models import LoggableModelMixin
 
-from .enums import EntryType, EntryTypeFormat, RelationReason
+from .enums import EntryClassFormat, EntryType, RelationReason
 from .exceptions import (
     EntityLimitExceededException,
-    EntryTypeRequiredException,
+    EntryClassRequiredException,
+    InvalidEntryClassSettingsException,
     InvalidEntryException,
     InvalidEntryHierarchyException,
-    InvalidEntryTypeSettingsException,
     InvalidPatternException,
 )
 from .managers import (
@@ -77,7 +77,7 @@ class Edge(LifecycleModel):
 
 
 class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
-    """Defines an entry type (subtype) with validation rules and display options."""
+    """Defines an entry class (subtype) with validation rules and display options."""
 
     type: models.CharField = models.CharField(max_length=20, choices=EntryType.choices, help_text="Entity or artifact")
     subtype: models.CharField = models.CharField(
@@ -88,7 +88,7 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
     )
     format: models.CharField = models.CharField(
         max_length=20,
-        choices=EntryTypeFormat.choices,
+        choices=EntryClassFormat.choices,
         default=None,
         null=True,
         help_text="Validation format: regex or options",
@@ -121,12 +121,15 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
         "teams.Team",
         blank=True,
         related_name="entry_classes",
-        help_text="Teams whose leads may create entities of this type; empty means any team",
+        help_text="Teams whose leads may create entities of this class; empty means any team",
     )
 
     created_at: models.DateTimeField = models.DateTimeField(auto_now_add=True, help_text="When this class was created")
 
     objects = EntryClassManager()
+
+    class Meta:
+        verbose_name_plural = "entry classes"
 
     @classmethod
     def normalize_subtype(cls, subtype: str) -> str:
@@ -152,9 +155,9 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
             if new_subtype == old_subtype:
                 return self
             if not new_subtype:
-                raise EntryTypeRequiredException(detail="Entry type name is required.")
+                raise EntryClassRequiredException(detail="Entry class name is required.")
             if EntryClass.objects.filter(subtype=new_subtype).exists():
-                raise InvalidEntryTypeSettingsException(detail="An entry type with this name already exists.")
+                raise InvalidEntryClassSettingsException(detail="An entry class with this name already exists.")
 
         notes = []
         for e in self.entries.all():
@@ -231,7 +234,7 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
 
         if self.type == EntryType.ARTIFACT:
             if self.regex and self.options:
-                raise InvalidEntryTypeSettingsException(
+                raise InvalidEntryClassSettingsException(
                     detail="You cannot use a pattern and a fixed list of options at the same time. Choose one."
                 )
 

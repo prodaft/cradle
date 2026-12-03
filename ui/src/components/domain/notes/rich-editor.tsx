@@ -1,42 +1,42 @@
 import { useOpenExternalLink } from '@/components/base/external-link-confirm/external-link-confirm';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { useNdjsonQuery } from '@/hooks/query';
-import { CradleEditor } from '@/utils/editor/enhancements';
+import { CradleEditor } from '@/lib/editor/enhancements';
 import {
     cradleLinkColorPlugin,
     cradleLinksPlugin,
     headingGutterLineClass,
     headingLineClassPlugin,
     hoveredGutterLineClass,
-} from '@/utils/editor/link-plugin';
+} from '@/lib/editor/link-plugin';
 import {
     highlightNoteIssues,
     locateNoteIssues,
     noteIssueHighlight,
-} from '@/utils/editor/note-issues';
-import { revealAfterPointerSelection } from '@/utils/editor/plugin-decoration-utils';
+} from '@/lib/editor/note-issues';
+import { revealAfterPointerSelection } from '@/lib/editor/plugin-decoration-utils';
 import {
     referenceLinksPlugin,
     referenceLinkSyntax,
-} from '@/utils/editor/reference-links';
-import { renderedCopy } from '@/utils/editor/rendered-copy';
-import { codemirrorEditorSyncPeerExtensions } from '@/utils/editor/sync/codemirror-peer';
+} from '@/lib/editor/reference-links';
+import { renderedCopy } from '@/lib/editor/rendered-copy';
+import { codemirrorEditorSyncPeerExtensions } from '@/lib/editor/sync/codemirror-peer';
 import {
     connectLiveNote,
     type LiveEditorSyncConnection,
     type LiveNoteSession,
     type LiveStatus,
-} from '@/utils/editor/sync/live-connection';
-import { ReconnectTimer } from '@/utils/editor/sync/reconnect-timer';
+} from '@/lib/editor/sync/live-connection';
+import { ReconnectTimer } from '@/lib/editor/sync/reconnect-timer';
 import {
     type LivePeer,
     remoteCursorExtensions,
-} from '@/utils/editor/sync/remote-cursors';
-import { tablePlugin } from '@/utils/editor/table-plugin';
-import { handleLinkClick } from '@/utils/editor/text-editor';
-import { createCradleTheme } from '@/utils/editor/theme';
-import { titleLineExtension } from '@/utils/editor/title-line';
-import { logger } from '@/utils/logger';
+} from '@/lib/editor/sync/remote-cursors';
+import { tablePlugin } from '@/lib/editor/table-plugin';
+import { handleLinkClick } from '@/lib/editor/text-editor';
+import { createCradleTheme } from '@/lib/editor/theme';
+import { titleLineExtension } from '@/lib/editor/title-line';
+import { logger } from '@/lib/logger';
 import {
     acceptCompletion,
     autocompletion,

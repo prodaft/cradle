@@ -3,8 +3,8 @@ import Dashboard from '@/components/domain/dashboard/dashboard';
 import KnowledgeGraphSearch from '@/components/domain/graph/knowledge-graph-search';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { canOpenManagePath } from '@/utils/auth';
-import { FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
+import { canOpenManagePath } from '@/lib/auth';
+import { FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { fetchClient } from '@services/openapi/client';
 import {
     createRootRoute,
@@ -51,36 +51,36 @@ const ManageEnrichmentList = lazy(
     () => import('@/components/domain/manage/enrichment/manage-enrichment-list'),
 );
 const EntitiesList = lazy(
-    () => import('@/components/domain/manage/entity/entities-list'),
+    () => import('@/components/domain/manage/entities/entities-list'),
 );
 const EntitySettingsPage = lazy(
-    () => import('@/components/domain/manage/entity/entity-settings-page'),
+    () => import('@/components/domain/manage/entities/entity-settings-page'),
 );
-const EntryTypesList = lazy(
-    () => import('@/components/domain/manage/entry-type/entry-types-list'),
+const EntryClassesList = lazy(
+    () => import('@/components/domain/manage/entry-classes/entry-classes-list'),
 );
-const EntryTypeSettingsPage = lazy(
-    () => import('@/components/domain/manage/entry-type/entry-type-settings-page'),
+const EntryClassSettingsPage = lazy(
+    () => import('@/components/domain/manage/entry-classes/entry-class-settings-page'),
 );
 const ManageSettingsPage = lazy(
     () => import('@/components/domain/manage/settings/manage-settings-page'),
 );
 const ReportTemplatesList = lazy(
-    () => import('@/components/domain/manage/report-template/report-templates-list'),
+    () => import('@/components/domain/manage/report-templates/report-templates-list'),
 );
 const ReportTemplatePage = lazy(
-    () => import('@/components/domain/manage/report-template/report-template-page'),
+    () => import('@/components/domain/manage/report-templates/report-template-page'),
 );
 const TypeMappingsList = lazy(
     () => import('@/components/domain/manage/type-mappings/type-mappings-list'),
 );
-const TeamsList = lazy(() => import('@/components/domain/manage/team/teams-list'));
+const TeamsList = lazy(() => import('@/components/domain/manage/teams/teams-list'));
 const TeamSettingsPage = lazy(
-    () => import('@/components/domain/manage/team/team-settings-page'),
+    () => import('@/components/domain/manage/teams/team-settings-page'),
 );
-const UsersList = lazy(() => import('@/components/domain/manage/user/users-list'));
+const UsersList = lazy(() => import('@/components/domain/manage/users/users-list'));
 const UserSettingsPage = lazy(
-    () => import('@/components/domain/manage/user/user-settings-page'),
+    () => import('@/components/domain/manage/users/user-settings-page'),
 );
 
 const tabSearch = z.object({
@@ -112,10 +112,10 @@ const entitiesSearch = z.object({
     entities_search: z.string().optional(),
 });
 
-const entryTypesSearch = z.object({
-    entry_types_page: z.coerce.number().optional(),
-    entry_types_pagesize: z.coerce.number().optional(),
-    entry_types_search: z.string().optional(),
+const entryClassesSearch = z.object({
+    entry_classes_page: z.coerce.number().optional(),
+    entry_classes_pagesize: z.coerce.number().optional(),
+    entry_classes_search: z.string().optional(),
 });
 
 const reportTemplatesSearch = z.object({
@@ -292,7 +292,7 @@ const manageIndexRoute = createRoute({
     path: '/',
     beforeLoad: () => {
         throw redirect({
-            to: '/manage/entry-types',
+            to: '/manage/entry-classes',
             replace: true,
         });
     },
@@ -367,24 +367,52 @@ const teamRoute = createRoute({
     component: TeamSettingsPage,
 });
 
-const entryTypesRoute = createRoute({
+const entryClassesRoute = createRoute({
     getParentRoute: () => manageAuthRoute,
+    path: 'entry-classes',
+    component: Outlet,
+});
+
+const entryClassesIndexRoute = createRoute({
+    getParentRoute: () => entryClassesRoute,
+    path: '/',
+    validateSearch: entryClassesSearch,
+    component: EntryClassesList,
+});
+
+const entryClassRoute = createRoute({
+    getParentRoute: () => entryClassesRoute,
+    path: '$id',
+    validateSearch: tabSearch,
+    component: EntryClassSettingsPage,
+});
+
+// Entry types were renamed to entry classes; tabs saved at the old paths redirect.
+const legacyEntryTypesRoute = createRoute({
+    getParentRoute: () => manageRoute,
     path: 'entry-types',
     component: Outlet,
 });
 
-const entryTypesIndexRoute = createRoute({
-    getParentRoute: () => entryTypesRoute,
+const legacyEntryTypesIndexRoute = createRoute({
+    getParentRoute: () => legacyEntryTypesRoute,
     path: '/',
-    validateSearch: entryTypesSearch,
-    component: EntryTypesList,
+    beforeLoad: () => {
+        throw redirect({ to: '/manage/entry-classes', replace: true });
+    },
 });
 
-const entryTypeRoute = createRoute({
-    getParentRoute: () => entryTypesRoute,
+const legacyEntryTypeRoute = createRoute({
+    getParentRoute: () => legacyEntryTypesRoute,
     path: '$id',
-    validateSearch: tabSearch,
-    component: EntryTypeSettingsPage,
+    beforeLoad: ({ params }) => {
+        throw redirect({
+            to: '/manage/entry-classes/$id',
+            params: { id: params.id },
+            search: true,
+            replace: true,
+        });
+    },
 });
 
 const typeMappingsRoute = createRoute({
@@ -447,11 +475,18 @@ export const panelRouteTree = rootRoute.addChildren([
         dashboardRoute,
         manageRoute.addChildren([
             manageIndexRoute,
+            legacyEntryTypesRoute.addChildren([
+                legacyEntryTypesIndexRoute,
+                legacyEntryTypeRoute,
+            ]),
             manageAuthRoute.addChildren([
                 usersRoute.addChildren([usersIndexRoute, userRoute]),
                 entitiesRoute.addChildren([entitiesIndexRoute, entityRoute]),
                 teamsRoute.addChildren([teamsIndexRoute, teamRoute]),
-                entryTypesRoute.addChildren([entryTypesIndexRoute, entryTypeRoute]),
+                entryClassesRoute.addChildren([
+                    entryClassesIndexRoute,
+                    entryClassRoute,
+                ]),
                 typeMappingsRoute,
                 manageSettingsRoute,
                 reportTemplatesRoute.addChildren([

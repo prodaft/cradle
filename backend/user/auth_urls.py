@@ -2,9 +2,9 @@
 
 from django.urls import path
 
-from .views.oauth_view import OAuthLoginView
-from .views.token_view import LogoutView, TokenObtainPairLogView, TokenRefreshLogView
-from .views.user_view import EmailConfirm, PasswordResetConfirm, PasswordResetRequest, SignupView, UserConfigView
+from .views.oauth import OAuthLoginView
+from .views.tokens import LogoutView, TokenObtainPairLogView, TokenRefreshLogView
+from .views.users import EmailConfirm, PasswordResetConfirm, PasswordResetRequest, SignupView, UserConfigView
 
 urlpatterns = [
     path("login/", TokenObtainPairLogView.as_view(), name="auth_login"),

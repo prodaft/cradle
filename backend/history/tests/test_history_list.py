@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import EventType
 from ..models import HistoryEvent

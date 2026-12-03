@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.notification_view import (
+from .views import (
     NotificationDetail,
     NotificationList,
     NotificationMarkRead,

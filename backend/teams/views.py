@@ -41,7 +41,7 @@ from .exceptions import (
     TeamErrorCodes,
     TeamMemberAlreadyExistsException,
     TeamMemberNotFoundException,
-    TeamReservesEntryTypesException,
+    TeamReservesEntryClassesException,
 )
 from .lookup import get_managed_team, get_visible_team
 from .models import Team, TeamAccess, TeamMembership
@@ -157,14 +157,14 @@ class TeamList(ListCreateAPIView):
         summary="Delete team",
         description=(
             "Deletes a team, its memberships and its entity access. Entities it owned become unowned. "
-            "Direct user grants are kept. Refused while the team is the only one an entity type is reserved for. "
+            "Direct user grants are kept. Refused while the team is the only one an entity class is reserved for. "
             "Only available to admins."
         ),
         responses={
             204: {"description": "Team deleted"},
             **get_error_responses(
                 TeamErrorCodes.TEAM_NOT_FOUND,
-                TeamErrorCodes.TEAM_RESERVES_ENTRY_TYPES,
+                TeamErrorCodes.TEAM_RESERVES_ENTRY_CLASSES,
             ),
         },
     ),
@@ -203,8 +203,8 @@ class TeamDetail(APIView):
             .values_list("subtype", flat=True)
         )
         if reserved:
-            raise TeamReservesEntryTypesException(
-                detail=f"This team is the only one these entity types are reserved for: {', '.join(reserved)}. "
+            raise TeamReservesEntryClassesException(
+                detail=f"This team is the only one these entity classes are reserved for: {', '.join(reserved)}. "
                 "Change their teams first."
             )
         with transaction.atomic():

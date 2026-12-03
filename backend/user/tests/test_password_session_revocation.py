@@ -2,11 +2,10 @@ import json
 
 from django.urls import reverse
 
-from user.testing import login_tokens
 from user.utils.link_tokens import password_reset_tokens
 
 from ..models import BlacklistedToken, CradleUser, UserSession
-from .utils import UserTestCase
+from .utils import UserTestCase, login_tokens
 
 PASSWORD = "userR1#1234112"
 NEW_PASSWORD = "newR1#9876543210"

@@ -19,7 +19,6 @@ import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { FilePlus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import UploadDigestDialog from './dialogs/upload-digest-dialog';
-import { parseParam } from './digest-list-status';
 import { SEARCH_SCHEMA } from './digests-list-search-schema';
 import DigestsTable from './digests-table';
 
@@ -34,7 +33,7 @@ export default function DigestsList() {
         select: (state) => state.location,
     });
     const search = useSearch({ from: '/_authenticated/digest-data/' });
-    const statusSlug = parseParam(search.status);
+    const statusSlug = search.status;
     const page = Number(search.digests_page ?? 1) || 1;
     const pageSize = (() => {
         const parsed = Number(search.digests_pagesize);
@@ -82,7 +81,7 @@ export default function DigestsList() {
                     digests_page: 1,
                     title: state.q || undefined,
                     user: state.values.user?.[0] || undefined,
-                    status: parseParam(state.values.status?.[0]),
+                    status: state.values.status?.[0],
                     created_at_gte: created?.after,
                     created_at_lte: created?.before,
                     digests_sort_field: sort.field,

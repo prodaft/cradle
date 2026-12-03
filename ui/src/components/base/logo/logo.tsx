@@ -1,8 +1,8 @@
 import { useTheme } from 'next-themes';
 import { JSX, useEffect, useState } from 'react';
 
-import logo_dark from '@/assets/logos/dark_notext.svg';
-import logo_light from '@/assets/logos/light_notext.svg';
+import logo_dark from '@/assets/logos/dark-no-text.svg';
+import logo_light from '@/assets/logos/light-no-text.svg';
 
 import text_logo_dark from '@/assets/logos/dark.svg';
 import text_logo_light from '@/assets/logos/light.svg';

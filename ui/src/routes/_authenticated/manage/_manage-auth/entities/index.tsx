@@ -3,7 +3,7 @@ import { lazy } from 'react';
 import * as z from 'zod';
 
 const EntitiesList = lazy(
-    () => import('@/components/domain/manage/entity/entities-list'),
+    () => import('@/components/domain/manage/entities/entities-list'),
 );
 
 export const Route = createFileRoute('/_authenticated/manage/_manage-auth/entities/')({

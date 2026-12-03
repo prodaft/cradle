@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { formatFileSize, uploadFile } from '@/utils/files';
+import { formatFileSize, uploadFile } from '@/lib/files';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
     CloudArrowUpIcon,

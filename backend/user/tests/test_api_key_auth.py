@@ -5,11 +5,10 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from intelio.models.base import EnricherSettings
-from user.testing import session_access_token
 
 from ..managers import hash_api_key
 from ..models import CradleUser, UserRoles
-from .utils import UserTestCase
+from .utils import UserTestCase, session_access_token
 
 API_KEY = "test-api-key"
 

@@ -1,15 +1,15 @@
 """Notes app constants."""
 
-from .processor.access_control_task import AccessControlTask
-from .processor.base_task import BaseTask
-from .processor.connect_aliases_task import AliasConnectionTask
-from .processor.entry_class_creation_task import EntryClassCreationTask
-from .processor.entry_population_task import EntryPopulationTask
-from .processor.finalize_note_task import FinalizeNoteTask
-from .processor.link_files_task import LinkFilesTask
-from .processor.metadata_process_task import MetadataProcessTask
-from .processor.smart_linker_task import SmartLinkerTask
-from .processor.validate_note_task import ValidateNoteTask
+from .pipeline.access_control import AccessControlTask
+from .pipeline.base import BaseTask
+from .pipeline.connect_aliases import AliasConnectionTask
+from .pipeline.entry_class_creation import EntryClassCreationTask
+from .pipeline.entry_population import EntryPopulationTask
+from .pipeline.finalize_note import FinalizeNoteTask
+from .pipeline.link_files import LinkFilesTask
+from .pipeline.metadata_process import MetadataProcessTask
+from .pipeline.smart_linker import SmartLinkerTask
+from .pipeline.validate_note import ValidateNoteTask
 
 NOTES_TASK_SCHEDULER_DEFAULT_PIPELINE: list[type[BaseTask]] = [
     ValidateNoteTask,

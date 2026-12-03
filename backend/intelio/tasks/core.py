@@ -49,7 +49,7 @@ def run_enricher(enricher_id: uuid.UUID, request_id: uuid.UUID):
         entries = request.entries(set(enricher_settings.for_eclasses.all().values_list("subtype", flat=True)))
     except EntryClass.DoesNotExist:
         request.fail_enricher(
-            enricher_settings.enricher_type, f"{label}: the artifact's entry type is no longer available."
+            enricher_settings.enricher_type, f"{label}: the artifact's entry class is no longer available."
         )
         return
 

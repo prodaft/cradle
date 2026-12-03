@@ -153,7 +153,7 @@ class AnonymizedMarkdownRenderer(MarkdownRenderer):
         if eclass is None:
             ks = str(key)
             label = (ks.replace("_", " ").strip() or ks) if key else "Unknown"
-            raise ValueError(f'The entry type "{label}" could not be found.')
+            raise ValueError(f'The entry class "{label}" could not be found.')
 
         anonymized_value = self.anonymizer.anonymize(eclass, value)
         prefix = "~" if hidden else ""

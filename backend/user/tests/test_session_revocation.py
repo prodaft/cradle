@@ -8,8 +8,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from ..models import CradleUser, UserSession
-from ..testing import login_tokens
-from .utils import UserTestCase
+from .utils import UserTestCase, login_tokens
 
 PASSWORD = "userR1#1234112"
 

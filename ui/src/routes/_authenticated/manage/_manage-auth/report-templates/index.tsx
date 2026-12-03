@@ -3,7 +3,7 @@ import { lazy } from 'react';
 import * as z from 'zod';
 
 const ReportTemplatesList = lazy(
-    () => import('@/components/domain/manage/report-template/report-templates-list'),
+    () => import('@/components/domain/manage/report-templates/report-templates-list'),
 );
 
 export const Route = createFileRoute(

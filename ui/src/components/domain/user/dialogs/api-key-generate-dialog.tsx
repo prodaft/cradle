@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroupButton } from '@/components/ui/input-group';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { CopyIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';

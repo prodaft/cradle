@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from entries.enums import RelationReason
 from entries.models import Entry, Relation
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import NoteStatus
 from ..models import Note
@@ -72,7 +72,7 @@ class NoteUnpublishTest(NotesTestCase):
         )
         self.url = reverse("note_unpublish", kwargs={"note_id": self.note.id})
 
-    @patch("notes.views.note_view.refresh_edges_materialized_view")
+    @patch("notes.views.notes.refresh_edges_materialized_view")
     def test_unpublish_removes_the_note_from_the_graph(self, refresh):
         with self.captureOnCommitCallbacks(execute=True):
             first = self.client.post(self.url, **self.headers)

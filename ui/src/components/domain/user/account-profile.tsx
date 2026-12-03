@@ -7,8 +7,8 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
+import { roleBadgeVariant, USER_ROLE_LABELS } from '@/lib/auth';
 import { cn } from '@/lib/utils';
-import { roleBadgeVariant, USER_ROLE_LABELS } from '@/utils/auth';
 import { $api } from '@services/openapi/client';
 
 import { Fragment } from 'react';

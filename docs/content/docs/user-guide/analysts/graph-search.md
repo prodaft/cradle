@@ -32,7 +32,7 @@ zoom into a cluster to tell its nodes apart.
 
 ### Inspect relationships
 Select a node to open it in the Explorer panel, which lists its connections
-grouped by type. **Focus** zooms the graph to the node and **Open** goes to its
+grouped by entry class. **Focus** zooms the graph to the node and **Open** goes to its
 dashboard, or to the note for note entries. Select an edge to see both of its
 nodes; on graphs with 5,000 links or more, edges can't be selected, to keep the
 graph responsive.

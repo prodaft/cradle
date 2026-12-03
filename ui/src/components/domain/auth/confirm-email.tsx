@@ -1,6 +1,6 @@
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { useAuthActions } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { Link, useRouter, useSearch } from '@tanstack/react-router';

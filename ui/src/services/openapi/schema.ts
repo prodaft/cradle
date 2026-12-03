@@ -479,7 +479,7 @@ export interface paths {
         put?: never;
         /**
          * Create entity
-         * @description Creates a new entity. Admins can create any entity; team leads can create entities owned by a team they lead (`team_id`). An entity type linked to teams can only be created, by non-admins, for one of those teams.
+         * @description Creates a new entity. Admins can create any entity; team leads can create entities owned by a team they lead (`team_id`). An entity class linked to teams can only be created, by non-admins, for one of those teams.
          */
         post: operations["entities_create"];
         delete?: never;
@@ -1052,6 +1052,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lsp/entry-classes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get LSP Entry Classes
+         * @description Returns entry class definitions for the editor, grouped by subtype, excluding internal classes (alias, note, file, digest, enrichment). Response is a map of subtype -> entry class definition.
+         */
+        get: operations["lsp_entry_classes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lsp/trie/": {
         parameters: {
             query?: never;
@@ -1061,29 +1081,9 @@ export interface paths {
         };
         /**
          * Get LSP Completion Trie
-         * @description Returns LSP completion trie data for entity types and types with options (excluding internal and regex-only types). Used for autocomplete suggestions in the LSP interface.
+         * @description Returns LSP completion trie data for entity classes and classes with options (excluding internal and regex-only classes). Used for autocomplete suggestions in the LSP interface.
          */
         get: operations["lsp_trie_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/lsp/types/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get LSP Types
-         * @description Returns LSP type definitions grouped by subtype, excluding internal types (alias, note, file, digest, enrichment). Response is a map of subtype -> type definition.
-         */
-        get: operations["lsp_types_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1789,7 +1789,7 @@ export interface paths {
         };
         /**
          * Advanced Query Entries
-         * @description Query entries you can access. Use an entry type, a colon, then a name; asterisks are wildcards. Repeat the query parameter to OR several filters together.
+         * @description Query entries you can access. Use an entry class, a colon, then a name; asterisks are wildcards. Repeat the query parameter to OR several filters together.
          */
         get: operations["query_advanced_retrieve"];
         put?: never;
@@ -2080,7 +2080,7 @@ export interface paths {
         post?: never;
         /**
          * Delete team
-         * @description Deletes a team, its memberships and its entity access. Entities it owned become unowned. Direct user grants are kept. Refused while the team is the only one an entity type is reserved for. Only available to admins.
+         * @description Deletes a team, its memberships and its entity access. Entities it owned become unowned. Direct user grants are kept. Refused while the team is the only one an entity class is reserved for. Only available to admins.
          */
         delete: operations["teams_destroy"];
         options?: never;
@@ -2890,7 +2890,7 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["EntryResponse"][];
         };
-        /** @description Serializer for artifact creation; the artifact type must already exist. */
+        /** @description Serializer for artifact creation; the artifact class must already exist. */
         ArtifactRequest: {
             /** @description Artifact name (unique per subtype) */
             name: string;
@@ -3400,7 +3400,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3490,7 +3490,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3521,7 +3521,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3533,14 +3533,14 @@ export interface components {
             /** @description Hex color for UI display */
             color?: string;
             readonly children?: components["schemas"]["EntryClassSerializerNoChildren"][];
-            /** @description Teams this entity type is reserved for, limited to the teams the requester may see */
+            /** @description Teams this entity class is reserved for, limited to the teams the requester may see */
             readonly teams?: components["schemas"]["TeamSummary"][];
             /**
              * Format: date-time
              * @description When this class was created
              */
             readonly created_at?: string;
-            /** @description Whether this entity type is reserved for teams; if not, any team may use it */
+            /** @description Whether this entity class is reserved for teams; if not, any team may use it */
             readonly is_team?: boolean;
         };
         /** @description Full entry class with its children (read) and child_subtypes (write). */
@@ -3562,7 +3562,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3575,7 +3575,7 @@ export interface components {
             color?: string;
             /** @description Subtypes of the child entry classes */
             child_subtypes?: string[];
-            /** @description Teams this entity type is reserved for; only admins and their leads may create such entities */
+            /** @description Teams this entity class is reserved for; only admins and their leads may create such entities */
             team_ids?: string[];
         };
         /** @description Entry class with its exact entry count (admin only). */
@@ -3597,7 +3597,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3609,14 +3609,14 @@ export interface components {
             /** @description Hex color for UI display */
             color?: string;
             readonly children?: components["schemas"]["EntryClassSerializerNoChildren"][];
-            /** @description Teams this entity type is reserved for, limited to the teams the requester may see */
+            /** @description Teams this entity class is reserved for, limited to the teams the requester may see */
             readonly teams?: components["schemas"]["TeamSummary"][];
             /**
              * Format: date-time
              * @description When this class was created
              */
             readonly created_at?: string;
-            /** @description Whether this entity type is reserved for teams; if not, any team may use it */
+            /** @description Whether this entity class is reserved for teams; if not, any team may use it */
             readonly is_team?: boolean;
             /** @description Exact entry count; callers must annotate the queryset with ``entry_count``. */
             readonly count?: number;
@@ -3654,7 +3654,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3685,7 +3685,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3716,7 +3716,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3748,7 +3748,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3830,7 +3830,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -3884,7 +3884,7 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Regex for generating child entries from parent text */
@@ -4168,15 +4168,15 @@ export interface components {
              *     * `regex` - Regex
              *     * `options` - Options
              */
-            format?: components["schemas"]["EntryTypeFormatEnum"] | null;
+            format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
             /** @description Hex color for UI display */
             color?: string;
         };
-        LspTypesResponse: {
-            /** @description Map of subtype to type definition. */
-            types: {
+        LspEntryClassesResponse: {
+            /** @description Map of subtype to entry class definition. */
+            entry_classes: {
                 [key: string]: components["schemas"]["LspEntryClass"];
             };
         };
@@ -4558,15 +4558,15 @@ export interface components {
              * @description What is wrong.
              *
              *     * `not_allowed` - not_allowed
-             *     * `unknown_type` - unknown_type
+             *     * `unknown_class` - unknown_class
              *     * `missing_entry` - missing_entry
              *     * `invalid_value` - invalid_value
              * @enum {string}
              */
-            code: "not_allowed" | "unknown_type" | "missing_entry" | "invalid_value";
-            /** @description Entry type of the link. */
+            code: "not_allowed" | "unknown_class" | "missing_entry" | "invalid_value";
+            /** @description Entry class (subtype) of the link. */
             key: string;
-            /** @description Linked value; null when every link of the type is. */
+            /** @description Linked value; null when every link of the class is. */
             value: string | null;
         };
         /** @description Note processing and linking settings. */
@@ -6114,7 +6114,7 @@ export interface components {
         /** @enum {string} */
         EntryTypeEnum: "entity" | "artifact";
         /** @enum {string} */
-        EntryTypeFormatEnum: "regex" | "options";
+        EntryClassFormatEnum: "regex" | "options";
         /** @enum {string} */
         EventTypeEnum: "create" | "delete" | "edit" | "fetch" | "login" | "publish" | "unpublish";
         /** @enum {string} */
@@ -6135,7 +6135,7 @@ export interface components {
          * @description Machine-readable error code
          * @enum {string}
          */
-        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_ENTRY_TYPE_DELETE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_ALIAS_ENTRY_TYPE" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_NOT_FOUND" | "ENTRY_TYPES_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "ENTRY_TYPE_NOT_FOUND" | "ENTRY_TYPE_REQUIRED" | "ENTRY_TYPE_TEAM_RESTRICTED" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_ENTRY_TYPE_SETTINGS" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TARGET_TYPE_REQUIRED" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_TYPES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
+        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_CLASS_DELETE" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_CLASS" | "CANNOT_EDIT_ALIAS_ENTRY_CLASS" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_CLASSES_NOT_FOUND" | "ENTRY_CLASS_NOT_FOUND" | "ENTRY_CLASS_REQUIRED" | "ENTRY_CLASS_TEAM_RESTRICTED" | "ENTRY_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_CLASS_SETTINGS" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_CLASSES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
         ErrorResponse: {
             /**
              * @description URI reference identifying the problem type
@@ -7955,7 +7955,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ADMIN_ONLY_ENTITY_CREATE; ENTRY_TYPE_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
+            /** @description ADMIN_ONLY_ENTITY_CREATE; ENTRY_CLASS_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8766,7 +8766,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9014,7 +9014,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9076,7 +9076,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9085,7 +9085,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9134,7 +9134,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_DELETE_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_DELETE; PERMISSION_DENIED */
+            /** @description CANNOT_DELETE_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_CLASS_DELETE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9143,7 +9143,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9201,7 +9201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTRY_TYPE_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10054,7 +10054,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith) */
+                /** @description Advanced entry filter: entry class, colon, then name (e.g. *:note, author:Smith) */
                 query?: string;
                 /** @description Free-text search across entry name, subtype and description. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). Ignored when `query` is set. */
                 search?: string;
@@ -10199,14 +10199,9 @@ export interface operations {
             };
         };
     };
-    lsp_trie_retrieve: {
+    lsp_entry_classes_retrieve: {
         parameters: {
-            query?: {
-                /** @description prefix text to filter completions (must be at least 3 characters if provided) */
-                prefix?: string;
-                /** @description Entry class subtype to filter by */
-                type?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -10218,16 +10213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["LspEntryClassesResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -10259,9 +10245,14 @@ export interface operations {
             };
         };
     };
-    lsp_types_retrieve: {
+    lsp_trie_retrieve: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description prefix text to filter completions (must be at least 3 characters if provided) */
+                prefix?: string;
+                /** @description Entry class subtype to filter by */
+                subtype?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10273,7 +10264,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LspTypesResponse"];
+                    "application/json": unknown;
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -10637,7 +10637,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description TARGET_TYPE_REQUIRED; VALIDATION_ERROR */
+            /** @description ENTRY_CLASS_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13186,7 +13186,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
-                /** @description Filter: entry type, colon, then name (examples: *:note, author:Smith, mytype:*). */
+                /** @description Filter: entry class, colon, then name (examples: *:note, author:Smith, mytype:*). */
                 query?: string[];
                 /** @description Run the query as if there is a * at the end of it. */
                 wildcard?: boolean;
@@ -14499,7 +14499,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description TEAM_RESERVES_ENTRY_TYPES */
+            /** @description TEAM_RESERVES_ENTRY_CLASSES */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17298,7 +17298,7 @@ export const entityTeamAccessAccess_typeValues: ReadonlyArray<FlattenedDeepRequi
 export const messageNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MessageNotification"]["type"]> = ["message_notification"];
 export const newUserNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NewUserNotification"]["type"]> = ["new_user_notification"];
 export const noteSharedNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteSharedNotification"]["type"]> = ["note_shared_notification"];
-export const noteStatusIssueCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteStatusIssue"]["code"]> = ["not_allowed", "unknown_type", "missing_entry", "invalid_value"];
+export const noteStatusIssueCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteStatusIssue"]["code"]> = ["not_allowed", "unknown_class", "missing_entry", "invalid_value"];
 export const publishReportRequestTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishReportRequest"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
 export const reportDetailTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportDetail"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
 export const reportListTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportList"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
@@ -17315,7 +17315,7 @@ export const digestStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const downloadStrategyEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DownloadStrategyEnum"]> = ["html", "plain", "json", "pdf"];
 export const enrichmentStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentStatusEnum"]> = ["waiting", "working", "warning", "done", "error"];
 export const entryTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryTypeEnum"]> = ["entity", "artifact"];
-export const entryTypeFormatEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryTypeFormatEnum"]> = ["regex", "options"];
+export const entryClassFormatEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryClassFormatEnum"]> = ["regex", "options"];
 export const eventTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventTypeEnum"]> = ["create", "delete", "edit", "fetch", "login", "publish", "unpublish"];
 export const mappingFieldTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MappingFieldTypeEnum"]> = ["string", "options", "number", "boolean", "url"];
 export const noteListStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteListStatusEnum"]> = ["fleeting", "published", "healthy", "processing", "warning", "invalid"];
@@ -17324,4 +17324,4 @@ export const relationReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const reportStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportStatusEnum"]> = ["working", "done", "error"];
 export const teamRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamRoleEnum"]> = ["lead", "member"];
 export const userRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRoleEnum"]> = ["admin", "manager", "author"];
-export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_ENTRY_TYPE_DELETE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_ALIAS_ENTRY_TYPE", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_NOT_FOUND", "ENTRY_TYPES_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "ENTRY_TYPE_NOT_FOUND", "ENTRY_TYPE_REQUIRED", "ENTRY_TYPE_TEAM_RESTRICTED", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_ENTRY_TYPE_SETTINGS", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TARGET_TYPE_REQUIRED", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_TYPES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];
+export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_CLASS_DELETE", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_CLASS", "CANNOT_EDIT_ALIAS_ENTRY_CLASS", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_CLASSES_NOT_FOUND", "ENTRY_CLASS_NOT_FOUND", "ENTRY_CLASS_REQUIRED", "ENTRY_CLASS_TEAM_RESTRICTED", "ENTRY_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_CLASS_SETTINGS", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_CLASSES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];

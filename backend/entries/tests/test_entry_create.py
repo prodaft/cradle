@@ -2,7 +2,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import EntryType
 from ..models import Entry, EntryClass

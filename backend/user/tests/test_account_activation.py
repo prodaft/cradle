@@ -5,10 +5,8 @@ from unittest.mock import patch
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from user.testing import session_access_token
-
 from ..models import CradleUser, UserRoles
-from .utils import UserTestCase
+from .utils import UserTestCase, session_access_token
 
 
 @patch("mail.models.send_email_task.delay")

@@ -4,7 +4,7 @@ import Prism from 'prismjs';
 import { useOpenExternalLink } from '@/components/base/external-link-confirm/external-link-confirm';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { handleLinkClick, NavigateHandler } from '@/utils/editor/text-editor';
+import { handleLinkClick, NavigateHandler } from '@/lib/editor/text-editor';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 

@@ -12,15 +12,15 @@ from teams.exceptions import TeamNotFoundException
 from teams.models import Team
 from teams.serializers import TeamSummarySerializer
 
-from .enums import EntryType, EntryTypeFormat
+from .enums import EntryClassFormat, EntryType
 from .exceptions import (
     AdminOnlyEntityCreateException,
     AdminOnlyEntityPublicStatusException,
     DuplicateEntityException,
+    EntryClassNotFoundException,
+    EntryClassRequiredException,
+    EntryClassTeamRestrictedException,
     EntryTypeMismatchException,
-    EntryTypeNotFoundException,
-    EntryTypeRequiredException,
-    EntryTypeTeamRestrictedException,
     InvalidAliasTargetException,
     InvalidEntryException,
 )
@@ -242,7 +242,7 @@ class EntryClassSerializerNoChildren(serializers.ModelSerializer):
     """Entry class without children relation (for nesting in entry serializers)."""
 
     format = serializers.ChoiceField(
-        choices=EntryTypeFormat.choices,
+        choices=EntryClassFormat.choices,
         allow_null=True,
         required=False,
         help_text="Validation format: regex or options.",
@@ -282,16 +282,16 @@ class EntryClassSerializer(serializers.ModelSerializer):
         many=True,
         write_only=True,
         required=False,
-        help_text="Teams this entity type is reserved for; only admins and their leads may create such entities",
+        help_text="Teams this entity class is reserved for; only admins and their leads may create such entities",
     )
     teams = serializers.SerializerMethodField(
-        help_text="Teams this entity type is reserved for, limited to the teams the requester may see"
+        help_text="Teams this entity class is reserved for, limited to the teams the requester may see"
     )
     is_team = serializers.SerializerMethodField(
-        help_text="Whether this entity type is reserved for teams; if not, any team may use it"
+        help_text="Whether this entity class is reserved for teams; if not, any team may use it"
     )
     format = serializers.ChoiceField(
-        choices=EntryTypeFormat.choices,
+        choices=EntryClassFormat.choices,
         allow_null=True,
         required=False,
         help_text="Validation format: regex or options.",
@@ -328,7 +328,7 @@ class EntryClassSerializer(serializers.ModelSerializer):
         entry_type = data.get("type", self.instance.type if self.instance else None)
         if "team_ids" in self.fields and entry_type != EntryType.ENTITY:
             if data.get("teams"):
-                raise serializers.ValidationError({"team_ids": "Only entity types can be reserved for teams."})
+                raise serializers.ValidationError({"team_ids": "Only entity classes can be reserved for teams."})
             data["teams"] = []
         return super().validate(data)
 
@@ -505,13 +505,13 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
         if not data.get("subtype"):
             if self.partial and self.instance is not None:
                 return super().to_internal_value(data)
-            raise EntryTypeRequiredException()
+            raise EntryClassRequiredException()
 
         internal = super().to_internal_value(data)
         try:
             internal["entry_class"] = EntryClass.objects.get(type=EntryType.ENTITY, subtype=data["subtype"])
         except EntryClass.DoesNotExist:
-            raise EntryTypeNotFoundException()
+            raise EntryClassNotFoundException()
         return internal
 
     def validate(self, data):
@@ -529,7 +529,7 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
             PermissionDeniedException: If a newly linked alias is not visible to the (non-admin) user.
             AdminOnlyEntityCreateException: If a non-admin creates an entity without a team they lead.
             AdminOnlyEntityPublicStatusException: If a non-admin creates a public entity.
-            EntryTypeTeamRestrictedException: If a non-admin creates an entity of a type linked to teams, or
+            EntryClassTeamRestrictedException: If a non-admin creates an entity of a type linked to teams, or
                 changes an entity to such a type, for an owning team not among them.
             TeamNotFoundException: If ``team_id`` names no team.
         """
@@ -592,12 +592,12 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
 
     @staticmethod
     def _check_entry_class_teams(request, entry_class: EntryClass, team: Team | None) -> None:
-        """An entity type linked to teams is reserved for them: only admins use it for entities of other teams."""
+        """An entity class linked to teams is reserved for them: only admins use it for entities of other teams."""
         if request is None or request.user.is_admin:
             return
         linked = entry_class.teams.all()
         if linked.exists() and (team is None or not linked.filter(pk=team.pk).exists()):
-            raise EntryTypeTeamRestrictedException(detail="This entity type is reserved for other teams.")
+            raise EntryClassTeamRestrictedException(detail="This entity class is reserved for other teams.")
 
     def create(self, validated_data):
         aliases_data = validated_data.pop("aliases", [])
@@ -656,7 +656,7 @@ class EntitySerializerExtension(OpenApiSerializerExtension):
 
 
 class ArtifactSerializer(serializers.ModelSerializer):
-    """Serializer for artifact creation; the artifact type must already exist."""
+    """Serializer for artifact creation; the artifact class must already exist."""
 
     subtype = serializers.CharField(write_only=True, help_text="Entry class subtype (e.g. ip, domain, hash)")
 
@@ -666,20 +666,20 @@ class ArtifactSerializer(serializers.ModelSerializer):
         extra_kwargs = {"name": {"help_text": "Artifact name (unique per subtype)"}}
 
     def validate(self, data):
-        """Resolve the artifact type and check the name against its format; the view rejects duplicates.
+        """Resolve the artifact class and check the name against its format; the view rejects duplicates.
 
         Raises:
-            EntryTypeNotFoundException: If the subtype does not exist (404).
-            EntryTypeMismatchException: If the subtype is not an artifact type.
+            EntryClassNotFoundException: If the subtype does not exist (404).
+            EntryTypeMismatchException: If the subtype is not an artifact class.
             InvalidEntryException: If the name does not match the type's regex or options.
         """
         subtype = data.pop("subtype")
         try:
             entry_class = EntryClass.objects.get(subtype=subtype)
         except EntryClass.DoesNotExist:
-            raise EntryTypeNotFoundException()
+            raise EntryClassNotFoundException()
         if entry_class.type != EntryType.ARTIFACT:
-            raise EntryTypeMismatchException(detail="That entry type is not an artifact.")
+            raise EntryTypeMismatchException(detail="That entry class is not an artifact.")
         if not entry_class.validate_text(data["name"]):
             raise InvalidEntryException(entry_class.subtype, data["name"])
         data["entry_class"] = entry_class

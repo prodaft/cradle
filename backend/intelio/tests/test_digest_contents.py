@@ -11,7 +11,7 @@ from entries.models import Entry, EntryClass, Relation
 from intelio.models.digest.falcon import FalconDigest
 from notes.models import Note
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 
 class DigestContentsTest(TestCase):

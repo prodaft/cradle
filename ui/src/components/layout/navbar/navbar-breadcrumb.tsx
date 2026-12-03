@@ -38,7 +38,7 @@ const SEGMENT_LABELS: Record<string, { label: string; link?: boolean }> = {
     '/manage/users': { label: 'Users', link: true },
     '/manage/entities': { label: 'Entities', link: true },
     '/manage/teams': { label: 'Teams', link: true },
-    '/manage/entry-types': { label: 'Entry types', link: true },
+    '/manage/entry-classes': { label: 'Entry classes', link: true },
     '/manage/type-mappings': { label: 'Type mappings', link: true },
     '/manage/settings': { label: 'Settings', link: true },
     '/manage/report-templates': { label: 'Report templates', link: true },

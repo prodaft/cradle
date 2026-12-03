@@ -20,10 +20,10 @@ class _LinkLike(Protocol):
 class NoteLinkIssue(TypedDict):
     """One problem link in a note, so clients can point at it.
 
-    ``value`` is None when the entry type itself is the problem, so every link of that type is.
+    ``value`` is None when the entry class itself is the problem, so every link of that class is.
     """
 
-    code: Literal["not_allowed", "unknown_type", "missing_entry", "invalid_value"]
+    code: Literal["not_allowed", "unknown_class", "missing_entry", "invalid_value"]
     key: str
     value: str | None
 
@@ -74,10 +74,10 @@ class NotesErrorCodes(ErrorCode):
         "Note Not Found",
         "note-not-found",
     )
-    ENTRY_TYPES_NOT_FOUND = (
+    ENTRY_CLASSES_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
-        "Entry Types Not Found",
-        "entry-types-not-found",
+        "Entry Classes Not Found",
+        "entry-classes-not-found",
     )
     ENTRIES_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
@@ -193,15 +193,15 @@ class RevisionNotFoundException(CradleAPIException):
         super().__init__(detail=detail, error_code=error_code)
 
 
-class EntryTypesNotFoundException(CradleAPIException):
-    """Exception raised when referenced entry types don't exist."""
+class EntryClassesNotFoundException(CradleAPIException):
+    """Exception raised when referenced entry classes don't exist."""
 
-    error_code = NotesErrorCodes.ENTRY_TYPES_NOT_FOUND
+    error_code = NotesErrorCodes.ENTRY_CLASSES_NOT_FOUND
 
     def __init__(self, subtypes: Iterable[str], *args, **kwargs) -> None:
         assert len(subtypes) > 0
         labels = [(str(s).replace("_", " ").strip() or str(s)) for s in subtypes]
-        detail = "The following entry types could not be found: " + ", ".join(labels) + "."
+        detail = "The following entry classes could not be found: " + ", ".join(labels) + "."
         super().__init__(detail=detail, *args, **kwargs)
 
 

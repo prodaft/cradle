@@ -11,7 +11,7 @@ import {
 import { noteListStatusEnumValues } from '@services/openapi/schema';
 import * as z from 'zod';
 
-import { dedupeSlugs, type StatusSlug } from './note-list-status';
+type StatusSlug = (typeof noteListStatusEnumValues)[number];
 
 const slug = z.enum(noteListStatusEnumValues);
 
@@ -36,7 +36,7 @@ export const validateSearchSchema = z.object({
         .optional()
         .transform((v): StatusSlug[] | undefined => {
             if (v === undefined) return undefined;
-            const deduped = dedupeSlugs(Array.isArray(v) ? v : [v]);
+            const deduped = [...new Set(Array.isArray(v) ? v : [v])];
             return deduped.length ? deduped : undefined;
         })
         .catch(undefined),

@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 from access.enums import AccessType
 from access.models import Access
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..managers import EntryManager
 from ..models import Entry

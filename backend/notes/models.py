@@ -68,7 +68,7 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
     status_issues: models.JSONField = models.JSONField(
         default=list,
         blank=True,
-        help_text="Problem links behind an invalid status: [{code, key, value}], value null for a whole entry type.",
+        help_text="Problem links behind an invalid status: [{code, key, value}], value null for a whole entry class.",
     )
 
     status_changed_at: models.DateTimeField = models.DateTimeField(

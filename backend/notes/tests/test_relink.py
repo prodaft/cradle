@@ -11,11 +11,11 @@ from entries.enums import RelationReason
 from entries.models import Entry, Relation
 from notifications.models import MessageNotification
 from user.models import UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import NoteStatus, RelinkOutcome
 from ..models import Note
-from ..processor.task_scheduler import TaskScheduler
+from ..pipeline.scheduler import TaskScheduler
 from ..tasks import relink_all_notes_finished_task, relink_all_notes_task, relink_note_task
 from .utils import NotesTestCase
 
@@ -41,7 +41,7 @@ class RelinkTest(NotesTestCase):
             access_vector=1,
         )
 
-    @patch("notes.views.note_view.relink_note_task.delay")
+    @patch("notes.views.notes.relink_note_task.delay")
     def test_relink_endpoint_queues_task(self, delay):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(reverse("note_relink", kwargs={"note_id": self.note.id}), **self.headers)
@@ -50,7 +50,7 @@ class RelinkTest(NotesTestCase):
         delay.assert_called_once_with(self.note.id, self.user.id)
         self.assertTrue(Relation.objects.filter(pk=self.relation.pk).exists())
 
-    @patch("notes.views.note_view.relink_all_notes_task.delay")
+    @patch("notes.views.notes.relink_all_notes_task.delay")
     def test_relink_all_endpoint_queues_task(self, delay):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(reverse("note_relink_all"), **self.headers)

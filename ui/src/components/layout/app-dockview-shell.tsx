@@ -94,7 +94,7 @@ const TAB_ICONS: Record<DockPanelTabIcon, LucideIcon> = {
     manage: Crown,
     'manage-enrichment': Sparkles,
     'manage-entities': Building2,
-    'manage-entry-types': Layers,
+    'manage-entry-classes': Layers,
     'manage-report-templates': FileCog,
     'manage-settings': Wrench,
     'manage-teams': UsersRound,

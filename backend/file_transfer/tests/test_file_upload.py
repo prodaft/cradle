@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from file_transfer.views import file_upload_flow
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 
 class TestFileUpload(TestCase):

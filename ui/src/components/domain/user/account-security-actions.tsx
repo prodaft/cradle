@@ -23,7 +23,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useAuthActions } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';

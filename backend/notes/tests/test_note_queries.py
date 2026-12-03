@@ -7,7 +7,7 @@ from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from file_transfer.models import FileReference
 from user.models import UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import Note
 from .utils import NotesTestCase

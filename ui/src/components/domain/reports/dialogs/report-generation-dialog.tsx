@@ -1,6 +1,6 @@
 import { Checkbox } from '@/components/custom/checkbox';
 import { SelectContent } from '@/components/custom/select';
-import { useReportTemplateChoices } from '@/components/domain/manage/report-template/use-report-template-choices';
+import { useReportTemplateChoices } from '@/components/domain/manage/report-templates/use-report-template-choices';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

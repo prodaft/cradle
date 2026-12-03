@@ -37,7 +37,7 @@ source, so `type` and `search` match it by the source's type, content type, and
 object ID. With
 `user` and no object, the user's original events are listed, not their copies.
 Each event carries `object_label` (a note's title, an entry's or team's name, a
-username, an entry type's subtype), `revision` (the note revision a note
+username, an entry class's subtype), `revision` (the note revision a note
 create or edit made) and, when its details point at a note revision, `changes`
 (lines added and removed). Notes from before revisions got a first revision
 holding their content then, while their events kept patches; the last such

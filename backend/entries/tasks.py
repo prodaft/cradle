@@ -10,7 +10,7 @@ from core.decorators import debounce_task, distributed_lock
 from intelio.tasks import propagate_acvec_digest, propagate_acvec_enrich
 from notes.markdown.to_markdown import remap_links
 from notes.models import Note
-from notes.processor.task_scheduler import TaskScheduler
+from notes.pipeline.scheduler import TaskScheduler
 from notes.tasks import propagate_acvec
 from user.models import CradleUser
 

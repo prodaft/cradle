@@ -160,7 +160,7 @@ class GraphPathFindView(APIView):
             name="query",
             type=str,
             location=OpenApiParameter.QUERY,
-            description="Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith)",
+            description="Advanced entry filter: entry class, colon, then name (e.g. *:note, author:Smith)",
             required=False,
         ),
         OpenApiParameter(
@@ -226,7 +226,7 @@ class GraphNeighborsView(APIView):
                 query_filter = parse_query(query_str)
             except ValueError as e:
                 raise InvalidSearchSyntaxException(
-                    detail="Use a colon between the entry type and name (for example, *:note or author:Smith)."
+                    detail="Use a colon between the entry class and name (for example, *:note or author:Smith)."
                 ) from e
 
             neighbors_qs = get_neighbors_paginated(

@@ -16,4 +16,4 @@ review supported **entry classes** for each technique.
 
 ## Request settings
 **Request defaults** define timeouts and features exposed by each enricher.
-You can also limit enrichment to approved artifact types.
+You can also limit enrichment to approved artifact classes.

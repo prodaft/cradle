@@ -27,7 +27,6 @@
         "paths": {
             "@/*": ["./src/*"],
             "@services/*": ["./src/services/*"],
-            "@utils/*": ["./src/utils/*"],
             "@styles/*": ["./styles/*"]
         }
     },

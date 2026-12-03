@@ -1,8 +1,8 @@
 import { TooltipHint } from '@/components/custom/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
+import type { NoteIssueRow } from '@/lib/editor/note-issues';
 import { pluralize } from '@/lib/utils';
-import type { NoteIssueRow } from '@/utils/editor/note-issues';
 import {
     CaretUpIcon,
     CheckIcon,
@@ -120,10 +120,10 @@ function Count({ value, unit }: { value: number; unit: string }) {
 }
 
 const ISSUE_LABEL: Record<NoteIssueRow['issue']['code'], string> = {
-    not_allowed: 'Entry type not allowed in notes',
-    unknown_type: 'Unknown entry type',
+    not_allowed: 'Entry class not allowed in notes',
+    unknown_class: 'Unknown entry class',
     missing_entry: 'Linked entry does not exist',
-    invalid_value: "Value doesn't fit the entry type",
+    invalid_value: "Value doesn't fit the entry class",
 };
 
 // A save error stays in the footer: the chip opens the full message and the resolve action.

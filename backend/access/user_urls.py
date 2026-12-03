@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.access_view import UserAccessList
+from .views.access import UserAccessList
 
 urlpatterns = [
     path("", UserAccessList.as_view(), name="user_access_list"),

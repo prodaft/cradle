@@ -7,10 +7,10 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import EntryType
-from ..exceptions import EntryTypeRequiredException, InvalidEntryTypeSettingsException
+from ..exceptions import EntryClassRequiredException, InvalidEntryClassSettingsException
 from ..models import Entry, EntryClass
 from .utils import EntriesTestCase
 
@@ -67,13 +67,13 @@ class EntryClassRenameTestCase(TestCase):
 
     def test_rename_rejects_empty_name(self):
         entry_class = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="PTI")
-        with self.assertRaises(EntryTypeRequiredException):
+        with self.assertRaises(EntryClassRequiredException):
             entry_class.rename("   ")
 
     def test_rename_rejects_duplicate_target_name(self):
         EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="PTI")
         other = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="taken")
-        with self.assertRaises(InvalidEntryTypeSettingsException):
+        with self.assertRaises(InvalidEntryClassSettingsException):
             other.rename("PTI")
 
 

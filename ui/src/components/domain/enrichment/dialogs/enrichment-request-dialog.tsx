@@ -368,13 +368,13 @@ export default function EnrichmentRequestDialog({
         const parsedRequest = parseRequestText(form.artifactInput);
         if (parsedRequest.length > 1) {
             toast.error(
-                'Only one artifact per enrichment request. Use a single line: type:value',
+                'Only one artifact per enrichment request. Use a single line: class:value',
             );
             return;
         }
         if (parsedRequest.length === 0 && checkedIds.size === 0) {
             toast.error(
-                'Enter one line as type:value, or select notes that yield a single artifact',
+                'Enter one line as class:value, or select notes that yield a single artifact',
             );
             return;
         }

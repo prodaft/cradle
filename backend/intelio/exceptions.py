@@ -43,11 +43,6 @@ class IntelIOErrorCodes(ErrorCode):
         "Invalid Mapping Selection",
         "invalid-mapping-selection",
     )
-    TARGET_TYPE_REQUIRED = (
-        status.HTTP_400_BAD_REQUEST,
-        "Target Type Required",
-        "target-type-required",
-    )
     DATA_CONFLICT = (
         status.HTTP_409_CONFLICT,
         "Data Conflict",
@@ -115,12 +110,6 @@ class InvalidMappingSelectionException(CradleAPIException):
     """Exception raised when class is not a valid mapping class."""
 
     error_code = IntelIOErrorCodes.INVALID_MAPPING_SELECTION
-
-
-class TargetTypeRequiredException(CradleAPIException):
-    """Exception raised when the mapping target type is required but missing."""
-
-    error_code = IntelIOErrorCodes.TARGET_TYPE_REQUIRED
 
 
 class DataConflictException(CradleAPIException):

@@ -4,7 +4,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { SubtypeHierarchy } from '@/utils/dashboard';
+import { SubtypeHierarchy } from '@/lib/dashboard';
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { ReactNode } from 'react';
 

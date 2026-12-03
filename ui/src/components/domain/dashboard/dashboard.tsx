@@ -1,5 +1,5 @@
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { FILE_DASHBOARD_SUBTYPE } from '@/utils/dashboard';
+import { FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { SparkleIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import { useLoaderData, useParams, useSearch } from '@tanstack/react-router';

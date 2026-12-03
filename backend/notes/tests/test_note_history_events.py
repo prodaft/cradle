@@ -12,14 +12,14 @@ from entries.models import Entry
 from history.enums import EventType
 from history.models import HistoryEvent
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..admin import NoteAdmin
 from ..enums import NoteStatus
 from ..models import Note, NoteRevision
-from ..processor.task_scheduler import TaskScheduler
+from ..pipeline.scheduler import TaskScheduler
 from ..revisions import record_revision
-from ..views.note_history_view import OPEN_LOG_INTERVAL
+from ..views.history import OPEN_LOG_INTERVAL
 from .utils import NotesTestCase
 
 
@@ -130,7 +130,7 @@ class PublishDeleteEventsTest(HistoryEventsTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual([e.type for e in self.events(note)], [EventType.PUBLISH])
 
-    @patch("notes.views.note_view.refresh_edges_materialized_view")
+    @patch("notes.views.notes.refresh_edges_materialized_view")
     def test_unpublish_is_logged_and_reaches_linked_entities(self, _refresh):
         note = self.published_note()
         response = self.client.post(reverse("note_unpublish", kwargs={"note_id": note.id}), **self.headers)
@@ -139,7 +139,7 @@ class PublishDeleteEventsTest(HistoryEventsTestCase):
         [copy] = self.entity_events()
         self.assertEqual(copy.src_event.type, EventType.UNPUBLISH)
 
-    @patch("notes.views.note_view.refresh_edges_materialized_view")
+    @patch("notes.views.notes.refresh_edges_materialized_view")
     def test_delete_is_logged_and_reaches_linked_entities(self, _refresh):
         note = self.published_note()
         note_id = note.id
@@ -182,7 +182,7 @@ class AdminEventsTest(HistoryEventsTestCase):
 class AdminHistoryListTest(HistoryEventsTestCase):
     """The admin history log lists the new note events, including those of deleted notes."""
 
-    @patch("notes.views.note_view.refresh_edges_materialized_view")
+    @patch("notes.views.notes.refresh_edges_materialized_view")
     def test_admin_log_shows_note_events(self, _refresh):
         self.user.role = UserRoles.ADMIN
         self.user.save(update_fields=["role"])
@@ -205,7 +205,7 @@ class AdminHistoryListTest(HistoryEventsTestCase):
         self.assertIn(("edit", "entry", repr(self.entity), "delete"), rows)
         self.assertIn(("fetch", "note", repr(lone), None), rows)
 
-    @patch("notes.views.note_view.refresh_edges_materialized_view")
+    @patch("notes.views.notes.refresh_edges_materialized_view")
     def test_entry_history_names_notes_and_sizes_their_edits(self, _refresh):
         self.user.role = UserRoles.ADMIN
         self.user.save(update_fields=["role"])
@@ -264,7 +264,7 @@ class AdminHistoryListTest(HistoryEventsTestCase):
         self.assertEqual(listed(search=str(note.id)), [("create", None)])
         self.assertEqual(listed(search="entry"), [("edit", "owner set")])
 
-    def test_history_labels_teams_users_and_entry_types(self):
+    def test_history_labels_teams_users_and_entry_classes(self):
         from teams.models import Team
 
         self.user.role = UserRoles.ADMIN

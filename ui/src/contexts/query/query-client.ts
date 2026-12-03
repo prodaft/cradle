@@ -3,7 +3,7 @@
  * All cross-cutting behavior lives here: toasts, session-expired, invalidation
  */
 
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import {
     MutationCache,

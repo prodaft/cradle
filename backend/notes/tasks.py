@@ -19,7 +19,7 @@ from management.settings import system_settings
 from user.models import CradleUser
 
 from .enums import NoteStatus, RelinkOutcome
-from .exceptions import EntriesNotFoundException, EntryTypesNotFoundException
+from .exceptions import EntriesNotFoundException, EntryClassesNotFoundException
 from .models import Note
 
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 FILE_RELATION_CONTEXT = "file"
 
 # Failures that a retry cannot fix: the note marks itself INVALID, or it was deleted while queued.
-_PERMANENT_FAILURES = (EntriesNotFoundException, EntryTypesNotFoundException, Note.DoesNotExist)
+_PERMANENT_FAILURES = (EntriesNotFoundException, EntryClassesNotFoundException, Note.DoesNotExist)
 
 
 @shared_task
@@ -207,8 +207,8 @@ def entry_class_creation_task(note_id, user_id=None):
                     entry.log_create(user)
 
         if nonexistent_subtypes:
-            raise EntryTypesNotFoundException(nonexistent_subtypes)
-    except EntryTypesNotFoundException as e:
+            raise EntryClassesNotFoundException(nonexistent_subtypes)
+    except EntryClassesNotFoundException as e:
         note.write_status(NoteStatus.INVALID, e.detail)
 
         raise e
@@ -426,8 +426,8 @@ def relink_note_task(note_id, user_id):
     pipeline runs in this task, so the task finishing means the note is relinked; it returns a ``RelinkOutcome``.
     """
     from .constants import NOTES_RELINK_PIPELINE
-    from .processor.task_scheduler import TaskScheduler
-    from .processor.validate_note_task import ValidateNoteTask
+    from .pipeline.scheduler import TaskScheduler
+    from .pipeline.validate_note import ValidateNoteTask
 
     user = CradleUser.objects.filter(id=user_id).first()
     if user is None:
@@ -439,7 +439,7 @@ def relink_note_task(note_id, user_id):
             if note is None:
                 return RelinkOutcome.SKIPPED
             # A note with bad links keeps its last links until it is fixed, as after an invalid
-            # edit; relinking only refreshes its problems (an entry type may exist by now).
+            # edit; relinking only refreshes its problems (an entry class may exist by now).
             try:
                 ValidateNoteTask(user).run(note, [])
             except CradleAPIException as e:

@@ -5,7 +5,7 @@ from django.urls import reverse
 from entries.models import Entry
 from notifications.models import AccessGrantedNotification, MessageNotification
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..enums import AccessType
 from ..models import Access

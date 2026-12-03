@@ -1,7 +1,7 @@
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { uploadFile } from '@/lib/files';
 import type { FileReferenceWithNote } from '@/types/models';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
 import { fetchClient } from '@services/openapi/client';
-import { uploadFile } from '@utils/files';
 import {
     useCallback,
     useEffect,

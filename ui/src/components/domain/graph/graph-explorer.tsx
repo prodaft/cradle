@@ -3,8 +3,8 @@ import {
     ResizablePanel,
     ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { logger } from '@/utils/logger';
 import {
     ComponentType,
     Suspense,

@@ -8,7 +8,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { isFileDownloadUrl } from '@/utils/parser/extensions';
+import { isFileDownloadUrl } from '@/lib/parser/extensions';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 import {
     createContext,

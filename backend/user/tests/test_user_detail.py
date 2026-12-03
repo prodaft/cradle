@@ -6,10 +6,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from notifications.models import MessageNotification
-from user.testing import session_access_token
 
 from ..models import BlacklistedToken, CradleUser, UserSession
-from .utils import UserTestCase
+from .utils import UserTestCase, session_access_token
 
 NEW_PASSWORD = "N3w-Passw0rd!xyz"
 

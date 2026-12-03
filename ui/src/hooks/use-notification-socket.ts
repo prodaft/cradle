@@ -1,11 +1,11 @@
 import { queryKeys } from '@/hooks/query';
-import { ReconnectTimer } from '@/utils/editor/sync/reconnect-timer';
-import { requestNotificationPermission } from '@/utils/notification-sound';
+import { ReconnectTimer } from '@/lib/editor/sync/reconnect-timer';
+import { requestNotificationPermission } from '@/lib/notifications/sound';
 import {
     claimNotificationToast,
     presentNotification,
-} from '@/utils/notification-toasts';
-import { apiWebSocketUrl } from '@/utils/websocket';
+} from '@/lib/notifications/toasts';
+import { apiWebSocketUrl } from '@/lib/websocket';
 import { ensureClientSession, fetchClient } from '@services/openapi/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';

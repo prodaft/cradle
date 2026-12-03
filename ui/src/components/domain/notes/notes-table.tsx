@@ -33,12 +33,12 @@ import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
+import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-table';
+import { parseMarkdownInline } from '@/lib/parser';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { truncateText } from '@/utils/dashboard';
-import { parseMarkdownInline } from '@/utils/parser';
 import {
     ArrowClockwiseIcon,
     DotsThreeIcon,
@@ -152,9 +152,7 @@ interface SearchField {
 interface NotesTableProps {
     scope: NotesTableQueryInput | null;
     hideFleetingNotes?: boolean;
-    noteActions?: unknown[];
     hideActionBar?: boolean;
-    references?: unknown;
     search?: SearchField | null;
     onCreateNote?: (() => void) | null;
     onCount?: ((count: { current: number; total: number }) => void) | null;
@@ -163,9 +161,7 @@ interface NotesTableProps {
 export default function NotesTable({
     scope,
     hideFleetingNotes = false,
-    noteActions: _noteActions = [],
     hideActionBar = false,
-    references: _references = null,
     search: searchField = null,
     onCreateNote = null,
     onCount = null,

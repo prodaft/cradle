@@ -49,7 +49,7 @@ def get_lsp_pack(user: CradleUser, classes: Iterable[EntryClass], initial: str =
 
     for eclass in classes:
         trie = Trie()
-        # Artifact types with fixed options complete from those; everything else from the entries the user may read.
+        # Artifact classes with fixed options complete from those; everything else from the entries the user may read.
         uses_options = eclass.type != EntryType.ENTITY and bool(eclass.options)
         if uses_options:
             names = (opt.strip() for opt in eclass.options.split("\n"))

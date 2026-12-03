@@ -11,7 +11,7 @@ from entries.models import Entry, EntryClass
 from entries.tasks import access_vectors_propagated_task, propagate_all_access_vectors_task
 from notifications.models import MessageNotification
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 
 class ActionNotificationTest(TestCase):

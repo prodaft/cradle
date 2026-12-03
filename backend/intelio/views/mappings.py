@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from core.openapi import get_error_responses, search_parameter
 from core.query_lang import filter_matching
 from core.utils import FORM_FIELD_TYPES, fields_to_form
+from entries.exceptions import EntriesErrorCodes, EntryClassRequiredException
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 from user.permissions import APIKeyReadOnly, HasManagerRole
 
@@ -24,7 +25,6 @@ from ..exceptions import (
     IntelIOErrorCodes,
     InvalidMappingSelectionException,
     MappingNotFoundException,
-    TargetTypeRequiredException,
     UnknownMappingException,
 )
 from ..models.base import ClassMapping
@@ -189,7 +189,7 @@ class MappingKeysSchemaView(APIView):
             **get_error_responses(
                 IntelIOErrorCodes.UNKNOWN_MAPPING,
                 IntelIOErrorCodes.INVALID_MAPPING_SELECTION,
-                IntelIOErrorCodes.TARGET_TYPE_REQUIRED,
+                EntriesErrorCodes.ENTRY_CLASS_REQUIRED,
                 IntelIOErrorCodes.DATA_CONFLICT,
                 include_validation_error=True,
             ),
@@ -217,7 +217,7 @@ class MappingSchemaView(APIView):
         serializer.is_valid(raise_exception=True)
 
         if "internal_class" not in serializer.validated_data:
-            raise TargetTypeRequiredException(detail="Select which entry type this mapping applies to.")
+            raise EntryClassRequiredException(detail="Select which entry class this mapping applies to.")
 
         with _mapping_conflict_guard():
             mapping = serializer.save()

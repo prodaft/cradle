@@ -9,7 +9,7 @@ from intelio.models.digest.falcon import FalconDigest
 from intelio.models.uploads import PendingDigestUpload
 from intelio.serializers import DigestUploadFinalizeCreateSerializer
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 
 class DigestBadInputTest(TestCase):

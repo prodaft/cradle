@@ -31,7 +31,7 @@ class EntryQuerySet(models.QuerySet):
         )
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
-        """Filter to entries accessible to the user (via edges or entity type)."""
+        """Filter to entries accessible to the user (via edges, or by being an entity)."""
         Edge = apps.get_model("entries", "Edge")
         accessible_vertices = Edge.objects.accessible(user).values_list("src", flat=True)
         return self.filter(Q(id__in=accessible_vertices) | Q(entry_class__type=EntryType.ENTITY))

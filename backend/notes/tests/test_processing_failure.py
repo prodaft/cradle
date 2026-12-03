@@ -7,7 +7,7 @@ from notifications.models import MessageNotification
 
 from ..enums import NoteStatus
 from ..models import Note
-from ..processor.task_scheduler import TaskScheduler
+from ..pipeline.scheduler import TaskScheduler
 from ..tasks import connect_aliases, entry_class_creation_task, entry_population_task, note_processing_failed_task
 from .utils import NotesTestCase
 
@@ -43,7 +43,7 @@ class NoteProcessingFailureTest(NotesTestCase):
         note.refresh_from_db()
         self.assertEqual(note.status_message, "kept")
 
-    @patch("notes.processor.task_scheduler.chain")
+    @patch("notes.pipeline.scheduler.chain")
     def test_pipeline_chain_has_failure_callback(self, chain):
         chain.return_value = MagicMock()
         with self.captureOnCommitCallbacks(execute=False):

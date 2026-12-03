@@ -10,7 +10,6 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { FilePlus } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
-import DeleteNote from './delete-note';
 import { searchStateFromUrl, urlFromSearchState } from './notes-list-search-schema';
 import NotesTable, { type NotesTableQueryInput } from './notes-table';
 
@@ -131,7 +130,6 @@ export default function NotesList({
             <div className={hidePageHeader ? undefined : 'px-4'}>
                 <NotesTable
                     scope={scope}
-                    noteActions={[{ Component: DeleteNote, props: {} }]}
                     onCreateNote={hidePageHeader ? null : () => createNote.mutate()}
                     hideFleetingNotes={hideFleetingNotes}
                     search={{ value: searchState, onApply: applySearch }}

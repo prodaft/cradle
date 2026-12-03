@@ -7,7 +7,7 @@ from access.models import Access
 from entries.models import Entry, calculate_acvec
 from file_transfer.models import FileReference
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import Note
 from .utils import NotesTestCase

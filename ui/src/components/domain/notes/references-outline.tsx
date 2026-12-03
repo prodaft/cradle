@@ -12,7 +12,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
-import { createDashboardLink, SubtypeHierarchy } from '@/utils/dashboard';
+import { createDashboardLink, SubtypeHierarchy } from '@/lib/dashboard';
 import { LinkSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import { Link } from '@tanstack/react-router';

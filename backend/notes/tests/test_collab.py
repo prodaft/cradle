@@ -12,7 +12,7 @@ from cradle.asgi import application
 from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 from user.websocket import CLOSE_UNAUTHENTICATED
 
 from ..collab import consumers

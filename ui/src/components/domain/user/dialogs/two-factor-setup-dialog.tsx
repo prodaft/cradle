@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/input-group';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
-import { getDisplayMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { CopyIcon, QrCodeIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';

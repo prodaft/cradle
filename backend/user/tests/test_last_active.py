@@ -8,12 +8,10 @@ from django.apps import apps
 from django.urls import reverse
 from django.utils import timezone
 
-from user.testing import login_tokens
-
 from ..authentication import API_KEY_ACTIVITY_INTERVAL
 from ..managers import hash_api_key
 from ..models import CradleUser, UserRoles, UserSession
-from .utils import UserTestCase
+from .utils import UserTestCase, login_tokens
 
 migration = importlib.import_module("user.migrations.0042_cradleuser_last_active_at")
 

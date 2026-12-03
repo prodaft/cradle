@@ -12,8 +12,8 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { Separator } from '@/components/ui/separator';
+import { HeaderNode } from '@/lib/editor/outline';
 import { cn } from '@/lib/utils';
-import { HeaderNode } from '@/utils/editor/outline';
 import { TreeViewIcon } from '@phosphor-icons/react';
 import { ChevronRightIcon } from 'lucide-react';
 import { Fragment } from 'react';

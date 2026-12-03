@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from notifications.models import MessageNotification
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import DownloadStrategies, PublishedReport, ReportStatus
 from ..strategies.base import BasePublishStrategy

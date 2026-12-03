@@ -56,7 +56,7 @@ class CradleDigestEntryClassImportTest(TestCase):
 
         self.assertEqual(EntryClass.objects.get(subtype="tlp").options, "red\namber")
 
-    def test_only_managers_create_entry_types(self):
+    def test_only_managers_create_entry_classes(self):
         self.user.role = UserRoles.USER
         self.user.save()
 

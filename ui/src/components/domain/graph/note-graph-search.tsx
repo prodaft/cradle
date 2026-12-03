@@ -1,8 +1,8 @@
 import { ComponentType, useEffect, useRef, useState } from 'react';
 
 import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
-import { LinkTreeFlattener } from '@/utils/dashboard';
-import { logger } from '@/utils/logger';
+import { LinkTreeFlattener } from '@/lib/dashboard';
+import { logger } from '@/lib/logger';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';

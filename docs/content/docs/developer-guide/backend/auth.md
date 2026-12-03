@@ -34,8 +34,8 @@ owning `team` control access to owned entities (up to their own access level),
 and team leads grant their own team access to unowned entities. Any user can
 lead a team; leads also create entities owned by their team (`team_id` on
 `POST /entities/`, checked in `EntitySerializer`). Non-admins can only
-create an entity of a type with linked `teams` (`EntryClass.teams`), or change
-an entity to such a type, when one of those teams owns it. Anyone who can read an
+create an entity of a class with linked `teams` (`EntryClass.teams`), or change
+an entity to such a class, when one of those teams owns it. Anyone who can read an
 entity can fetch it (`GET /entities/<id>/`); `teams/permissions.py` lets
 owning-team leads read its access lists, which are otherwise manager-only.
 
@@ -52,4 +52,4 @@ an admin setting a password, simulating a user (for the admin's own session), an
 Deleting a row signals the session's open WebSockets (`user/signals.py`), which close with code 4401;
 sockets also close when the access token they were opened with expires. The client then refreshes its token
 and reconnects, or signs in again if the session is gone. Use `user.revoke_sessions()` to end sessions, and
-`user.testing.login_tokens()` for session-bound tokens in tests.
+`user.tests.utils.login_tokens()` for session-bound tokens in tests.

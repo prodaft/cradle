@@ -12,8 +12,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { CradleEditor } from '@/utils/editor/enhancements';
-import { logger } from '@/utils/logger';
+import { CradleEditor } from '@/lib/editor/enhancements';
+import { logger } from '@/lib/logger';
 import { PencilIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation, useQuery } from '@tanstack/react-query';

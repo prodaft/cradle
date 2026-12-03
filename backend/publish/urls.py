@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.publish import ReportFormatsAPIView
+from .views.formats import ReportFormatsAPIView
 from .views.reports import (
     ReportDetailAPIView,
     ReportListAPIView,

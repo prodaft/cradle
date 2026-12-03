@@ -12,7 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/utils/api';
+import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';

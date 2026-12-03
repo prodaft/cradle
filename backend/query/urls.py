@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.query_view import AdvancedQueryView, EntryListQuery
+from .views import AdvancedQueryView, EntryListQuery
 
 urlpatterns = [
     path("", EntryListQuery.as_view(), name="query_list"),

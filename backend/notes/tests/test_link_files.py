@@ -10,7 +10,7 @@ from entries.enums import EntryType, RelationReason
 from entries.models import Entry, EntryClass, Relation, calculate_acvec
 from file_transfer.models import FileReference
 from user.models import CradleUser, UserRoles
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from ..models import Note
 from ..tasks import link_files_task

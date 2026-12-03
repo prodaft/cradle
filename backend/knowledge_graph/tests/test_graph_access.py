@@ -12,7 +12,7 @@ from entries.models import Entry, EntryClass, Relation, calculate_acvec
 from entries.tasks import update_accesses
 from notes.models import Note
 from user.models import CradleUser
-from user.testing import session_access_token
+from user.tests.utils import session_access_token
 
 from .utils import GraphTestCase
 

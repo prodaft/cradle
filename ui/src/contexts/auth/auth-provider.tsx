@@ -1,5 +1,5 @@
-import { parseAPIError } from '@/utils/api';
-import { clearShownNotificationToasts } from '@/utils/notification-toasts';
+import { parseAPIError } from '@/lib/api';
+import { clearShownNotificationToasts } from '@/lib/notifications/toasts';
 import { fetchClient } from '@services/openapi/client';
 import {
     applyClientTokenData,

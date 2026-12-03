@@ -28,15 +28,15 @@ import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
-import type { SearchState } from '@/lib/search-query/search-schema';
-import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import {
     createDashboardLink,
     FILE_DASHBOARD_SUBTYPE,
     truncateText,
-} from '@/utils/dashboard';
-import { formatFileSize } from '@/utils/files';
+} from '@/lib/dashboard';
+import { type DataTableColumnDef } from '@/lib/data-table';
+import { formatFileSize } from '@/lib/files';
+import type { SearchState } from '@/lib/search-query/search-schema';
+import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { useDroppable } from '@dnd-kit/core';
 import {
     ArrowClockwiseIcon,

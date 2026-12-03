@@ -18,8 +18,7 @@ import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { SEARCH_SCHEMA } from './enrichment-list-search-schema';
-import { parseParam } from './enrichment-list-status';
+import { SEARCH_SCHEMA, validateSearchSchema } from './enrichment-list-search-schema';
 import EnrichmentTable from './enrichment-table';
 
 type ListQuery = NonNullable<operations['enrichments_list']['parameters']['query']>;
@@ -40,11 +39,10 @@ interface ListParams {
 }
 
 function toSearchState(params: ListParams): SearchState {
-    const status = parseParam(params.status);
     return {
         q: params.title || undefined,
         values: {
-            ...(status ? { status: [status] } : {}),
+            ...(params.status ? { status: [params.status] } : {}),
             ...(params.user ? { user: [params.user] } : {}),
         },
         dates: {},
@@ -56,7 +54,7 @@ function toListParams(state: SearchState): ListParams {
     const sort = sortToUrl(state.sort, SEARCH_SCHEMA);
     return {
         title: state.q || undefined,
-        status: parseParam(state.values.status?.[0]),
+        status: state.values.status?.[0],
         user: state.values.user?.[0] || undefined,
         sort_field: sort.field,
         sort_direction: sort.direction,
@@ -112,7 +110,8 @@ export default function EnrichmentList({
                 page_size: pageSize,
                 title: title || undefined,
                 user: user || undefined,
-                status: parseParam(status),
+                // Narrow the (already valid) status string to the API's enum type.
+                status: validateSearchSchema.shape.status.parse(status),
                 // Unknown sort fields (stale URLs) fall back to the default instead of a 400.
                 order_by:
                     sortToOrderBy(searchState.sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY,

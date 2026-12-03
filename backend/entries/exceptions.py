@@ -18,10 +18,10 @@ class EntriesErrorCodes(ErrorCode):
         "Invalid Alias Target",
         "invalid-alias-target",
     )
-    ENTRY_TYPE_NOT_FOUND = (
+    ENTRY_CLASS_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
-        "Entry Type Not Found",
-        "entry-type-not-found",
+        "Entry Class Not Found",
+        "entry-class-not-found",
     )
     DUPLICATE_ENTRY = (status.HTTP_409_CONFLICT, "Duplicate Entry", "duplicate-entry")
     DUPLICATE_ENTITY = (
@@ -40,15 +40,15 @@ class EntriesErrorCodes(ErrorCode):
         "Note Reference Not Allowed",
         "note-reference-not-allowed",
     )
-    INVALID_ENTRY_TYPE_SETTINGS = (
+    INVALID_ENTRY_CLASS_SETTINGS = (
         status.HTTP_400_BAD_REQUEST,
-        "Invalid Entry Type Settings",
-        "invalid-entry-type-settings",
+        "Invalid Entry Class Settings",
+        "invalid-entry-class-settings",
     )
-    ENTRY_TYPE_REQUIRED = (
+    ENTRY_CLASS_REQUIRED = (
         status.HTTP_400_BAD_REQUEST,
-        "Entry Type Required",
-        "entry-type-required",
+        "Entry Class Required",
+        "entry-class-required",
     )
     INVALID_ENTRY_HIERARCHY = (
         status.HTTP_409_CONFLICT,
@@ -76,10 +76,10 @@ class EntriesErrorCodes(ErrorCode):
         "Admin Only Entity Create",
         "admin-only-entity-create",
     )
-    ENTRY_TYPE_TEAM_RESTRICTED = (
+    ENTRY_CLASS_TEAM_RESTRICTED = (
         status.HTTP_403_FORBIDDEN,
-        "Entry Type Team Restricted",
-        "entry-type-team-restricted",
+        "Entry Class Team Restricted",
+        "entry-class-team-restricted",
     )
     ADMIN_ONLY_ENTITY_DELETE = (
         status.HTTP_403_FORBIDDEN,
@@ -91,25 +91,25 @@ class EntriesErrorCodes(ErrorCode):
         "Admin Only Entity Public Status",
         "admin-only-entity-public-status",
     )
-    ADMIN_ONLY_ENTRY_TYPE_DELETE = (
+    ADMIN_ONLY_ENTRY_CLASS_DELETE = (
         status.HTTP_403_FORBIDDEN,
-        "Admin Only Entry Type Delete",
-        "admin-only-entry-type-delete",
+        "Admin Only Entry Class Delete",
+        "admin-only-entry-class-delete",
     )
     ADMIN_ONLY_ENTRY_TYPE_CHANGE = (
         status.HTTP_403_FORBIDDEN,
         "Admin Only Entry Type Change",
         "admin-only-entry-type-change",
     )
-    CANNOT_DELETE_ALIAS_ENTRY_TYPE = (
+    CANNOT_DELETE_ALIAS_ENTRY_CLASS = (
         status.HTTP_403_FORBIDDEN,
-        "Cannot Delete Alias Entry Type",
-        "cannot-delete-alias-entry-type",
+        "Cannot Delete Alias Entry Class",
+        "cannot-delete-alias-entry-class",
     )
-    CANNOT_EDIT_ALIAS_ENTRY_TYPE = (
+    CANNOT_EDIT_ALIAS_ENTRY_CLASS = (
         status.HTTP_403_FORBIDDEN,
-        "Cannot Edit Alias Entry Type",
-        "cannot-edit-alias-entry-type",
+        "Cannot Edit Alias Entry Class",
+        "cannot-edit-alias-entry-class",
     )
     ADMIN_ONLY_VIEW_COUNT = (
         status.HTTP_403_FORBIDDEN,
@@ -150,14 +150,14 @@ class InvalidAliasTargetException(CradleAPIException):
         super().__init__(detail=detail, error_code=error_code)
 
 
-class EntryTypeNotFoundException(CradleAPIException):
-    """Exception raised when entry type is not found."""
+class EntryClassNotFoundException(CradleAPIException):
+    """Exception raised when entry class is not found."""
 
-    error_code = EntriesErrorCodes.ENTRY_TYPE_NOT_FOUND
+    error_code = EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND
 
     def __init__(self, detail=None, error_code=None):
         if detail is None:
-            detail = "That entry type could not be found."
+            detail = "That entry class could not be found."
         super().__init__(detail=detail, error_code=error_code)
 
 
@@ -187,7 +187,7 @@ class InvalidEntryException(CradleAPIException):
     def __init__(self, entry_class: str, _data: str, *args, **kwargs) -> None:
         s = str(entry_class)
         label = s.replace("_", " ").strip() or s
-        detail = f'The value does not match the format required for the entry type "{label}".'
+        detail = f'The value does not match the format required for the entry class "{label}".'
         super().__init__(detail=detail, *args, **kwargs)
 
 
@@ -198,24 +198,24 @@ class NoteReferenceNotAllowedException(CradleAPIException):
 
     def __init__(self, detail=None, error_code=None):
         if detail is None:
-            detail = "That entry type cannot be referenced from a note."
+            detail = "That entry class cannot be referenced from a note."
         super().__init__(detail=detail, error_code=error_code)
 
 
-class InvalidEntryTypeSettingsException(CradleAPIException):
+class InvalidEntryClassSettingsException(CradleAPIException):
     """Exception raised when entry class has invalid format specification."""
 
-    error_code = EntriesErrorCodes.INVALID_ENTRY_TYPE_SETTINGS
+    error_code = EntriesErrorCodes.INVALID_ENTRY_CLASS_SETTINGS
 
 
-class EntryTypeRequiredException(CradleAPIException):
+class EntryClassRequiredException(CradleAPIException):
     """Exception raised when entry is missing subtype."""
 
-    error_code = EntriesErrorCodes.ENTRY_TYPE_REQUIRED
+    error_code = EntriesErrorCodes.ENTRY_CLASS_REQUIRED
 
     def __init__(self, detail=None, error_code=None):
         if detail is None:
-            detail = "An entry type is required."
+            detail = "An entry class is required."
         super().__init__(detail=detail, error_code=error_code)
 
 
@@ -227,7 +227,7 @@ class InvalidEntryHierarchyException(CradleAPIException):
     def __init__(self, entry_class: str, *args, **kwargs) -> None:
         s = str(entry_class)
         label = s.replace("_", " ").strip() or s
-        detail = f'The entry type "{label}" cannot be placed here because it conflicts with the existing hierarchy.'
+        detail = f'The entry class "{label}" cannot be placed here because it conflicts with the existing hierarchy.'
         super().__init__(detail=detail, *args, **kwargs)
 
 
@@ -266,10 +266,10 @@ class AdminOnlyEntityCreateException(CradleAPIException):
     error_code = EntriesErrorCodes.ADMIN_ONLY_ENTITY_CREATE
 
 
-class EntryTypeTeamRestrictedException(CradleAPIException):
+class EntryClassTeamRestrictedException(CradleAPIException):
     """Raised when a non-admin creates an entity of a type linked to teams other than the owning one."""
 
-    error_code = EntriesErrorCodes.ENTRY_TYPE_TEAM_RESTRICTED
+    error_code = EntriesErrorCodes.ENTRY_CLASS_TEAM_RESTRICTED
 
 
 class AdminOnlyEntityDeleteException(CradleAPIException):
@@ -284,10 +284,10 @@ class AdminOnlyEntityPublicStatusException(CradleAPIException):
     error_code = EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS
 
 
-class AdminOnlyEntryTypeDeleteException(CradleAPIException):
+class AdminOnlyEntryClassDeleteException(CradleAPIException):
     """Exception raised when non-admin tries to delete entry class."""
 
-    error_code = EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_DELETE
+    error_code = EntriesErrorCodes.ADMIN_ONLY_ENTRY_CLASS_DELETE
 
 
 class AdminOnlyEntryTypeChangeException(CradleAPIException):
@@ -296,16 +296,16 @@ class AdminOnlyEntryTypeChangeException(CradleAPIException):
     error_code = EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_CHANGE
 
 
-class CannotDeleteAliasEntryTypeException(CradleAPIException):
+class CannotDeleteAliasEntryClassException(CradleAPIException):
     """Exception raised when trying to delete alias entry class."""
 
-    error_code = EntriesErrorCodes.CANNOT_DELETE_ALIAS_ENTRY_TYPE
+    error_code = EntriesErrorCodes.CANNOT_DELETE_ALIAS_ENTRY_CLASS
 
 
-class CannotEditAliasEntryTypeException(CradleAPIException):
+class CannotEditAliasEntryClassException(CradleAPIException):
     """Exception raised when trying to edit alias entry class."""
 
-    error_code = EntriesErrorCodes.CANNOT_EDIT_ALIAS_ENTRY_TYPE
+    error_code = EntriesErrorCodes.CANNOT_EDIT_ALIAS_ENTRY_CLASS
 
 
 class AdminOnlyViewCountException(CradleAPIException):

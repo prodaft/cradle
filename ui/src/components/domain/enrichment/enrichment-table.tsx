@@ -14,10 +14,10 @@ import { DataTableColumnHeader } from '@/components/custom/data-table/data-table
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
+import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
-import { truncateText } from '@/utils/dashboard';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';

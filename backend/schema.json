@@ -4519,7 +4519,7 @@
             },
             "post": {
                 "operationId": "entities_create",
-                "description": "Creates a new entity. Admins can create any entity; team leads can create entities owned by a team they lead (`team_id`). An entity type linked to teams can only be created, by non-admins, for one of those teams.",
+                "description": "Creates a new entity. Admins can create any entity; team leads can create entities owned by a team they lead (`team_id`). An entity class linked to teams can only be created, by non-admins, for one of those teams.",
                 "summary": "Create entity",
                 "tags": [
                     "entities"
@@ -4593,17 +4593,17 @@
                                         },
                                         "summary": "ADMIN_ONLY_ENTITY_CREATE"
                                     },
-                                    "ENTRYTYPETEAMRESTRICTED": {
+                                    "ENTRYCLASSTEAMRESTRICTED": {
                                         "value": {
-                                            "type": "/errors/entry-type-team-restricted",
-                                            "title": "Entry Type Team Restricted",
+                                            "type": "/errors/entry-class-team-restricted",
+                                            "title": "Entry Class Team Restricted",
                                             "status": 403,
-                                            "detail": "Entry Type Team Restricted",
+                                            "detail": "Entry Class Team Restricted",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_TEAM_RESTRICTED"
+                                            "code": "ENTRY_CLASS_TEAM_RESTRICTED"
                                         },
-                                        "summary": "ENTRY_TYPE_TEAM_RESTRICTED"
+                                        "summary": "ENTRY_CLASS_TEAM_RESTRICTED"
                                     },
                                     "ADMINONLYENTITYPUBLICSTATUS": {
                                         "value": {
@@ -4632,7 +4632,7 @@
                                 }
                             }
                         },
-                        "description": "ADMIN_ONLY_ENTITY_CREATE; ENTRY_TYPE_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED"
+                        "description": "ADMIN_ONLY_ENTITY_CREATE; ENTRY_CLASS_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -6727,22 +6727,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "ENTRYTYPENOTFOUND": {
+                                    "ENTRYCLASSNOTFOUND": {
                                         "value": {
-                                            "type": "/errors/entry-type-not-found",
-                                            "title": "Entry Type Not Found",
+                                            "type": "/errors/entry-class-not-found",
+                                            "title": "Entry Class Not Found",
                                             "status": 404,
-                                            "detail": "Entry Type Not Found",
+                                            "detail": "Entry Class Not Found",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_NOT_FOUND"
+                                            "code": "ENTRY_CLASS_NOT_FOUND"
                                         },
-                                        "summary": "ENTRY_TYPE_NOT_FOUND"
+                                        "summary": "ENTRY_CLASS_NOT_FOUND"
                                     }
                                 }
                             }
                         },
-                        "description": "ENTRY_TYPE_NOT_FOUND"
+                        "description": "ENTRY_CLASS_NOT_FOUND"
                     },
                     "401": {
                         "content": {
@@ -7325,22 +7325,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "ENTRYTYPENOTFOUND": {
+                                    "ENTRYCLASSNOTFOUND": {
                                         "value": {
-                                            "type": "/errors/entry-type-not-found",
-                                            "title": "Entry Type Not Found",
+                                            "type": "/errors/entry-class-not-found",
+                                            "title": "Entry Class Not Found",
                                             "status": 404,
-                                            "detail": "Entry Type Not Found",
+                                            "detail": "Entry Class Not Found",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_NOT_FOUND"
+                                            "code": "ENTRY_CLASS_NOT_FOUND"
                                         },
-                                        "summary": "ENTRY_TYPE_NOT_FOUND"
+                                        "summary": "ENTRY_CLASS_NOT_FOUND"
                                     }
                                 }
                             }
                         },
-                        "description": "ENTRY_TYPE_NOT_FOUND"
+                        "description": "ENTRY_CLASS_NOT_FOUND"
                     },
                     "401": {
                         "content": {
@@ -7466,17 +7466,17 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "CANNOTEDITALIASENTRYTYPE": {
+                                    "CANNOTEDITALIASENTRYCLASS": {
                                         "value": {
-                                            "type": "/errors/cannot-edit-alias-entry-type",
-                                            "title": "Cannot Edit Alias Entry Type",
+                                            "type": "/errors/cannot-edit-alias-entry-class",
+                                            "title": "Cannot Edit Alias Entry Class",
                                             "status": 403,
-                                            "detail": "Cannot Edit Alias Entry Type",
+                                            "detail": "Cannot Edit Alias Entry Class",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_ALIAS_ENTRY_TYPE"
+                                            "code": "CANNOT_EDIT_ALIAS_ENTRY_CLASS"
                                         },
-                                        "summary": "CANNOT_EDIT_ALIAS_ENTRY_TYPE"
+                                        "summary": "CANNOT_EDIT_ALIAS_ENTRY_CLASS"
                                     },
                                     "ADMINONLYENTRYTYPECHANGE": {
                                         "value": {
@@ -7505,7 +7505,7 @@
                                 }
                             }
                         },
-                        "description": "CANNOT_EDIT_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED"
+                        "description": "CANNOT_EDIT_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -7514,22 +7514,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "ENTRYTYPENOTFOUND": {
+                                    "ENTRYCLASSNOTFOUND": {
                                         "value": {
-                                            "type": "/errors/entry-type-not-found",
-                                            "title": "Entry Type Not Found",
+                                            "type": "/errors/entry-class-not-found",
+                                            "title": "Entry Class Not Found",
                                             "status": 404,
-                                            "detail": "Entry Type Not Found",
+                                            "detail": "Entry Class Not Found",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_NOT_FOUND"
+                                            "code": "ENTRY_CLASS_NOT_FOUND"
                                         },
-                                        "summary": "ENTRY_TYPE_NOT_FOUND"
+                                        "summary": "ENTRY_CLASS_NOT_FOUND"
                                     }
                                 }
                             }
                         },
-                        "description": "ENTRY_TYPE_NOT_FOUND"
+                        "description": "ENTRY_CLASS_NOT_FOUND"
                     },
                     "400": {
                         "content": {
@@ -7653,29 +7653,29 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "CANNOTDELETEALIASENTRYTYPE": {
+                                    "CANNOTDELETEALIASENTRYCLASS": {
                                         "value": {
-                                            "type": "/errors/cannot-delete-alias-entry-type",
-                                            "title": "Cannot Delete Alias Entry Type",
+                                            "type": "/errors/cannot-delete-alias-entry-class",
+                                            "title": "Cannot Delete Alias Entry Class",
                                             "status": 403,
-                                            "detail": "Cannot Delete Alias Entry Type",
+                                            "detail": "Cannot Delete Alias Entry Class",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_DELETE_ALIAS_ENTRY_TYPE"
+                                            "code": "CANNOT_DELETE_ALIAS_ENTRY_CLASS"
                                         },
-                                        "summary": "CANNOT_DELETE_ALIAS_ENTRY_TYPE"
+                                        "summary": "CANNOT_DELETE_ALIAS_ENTRY_CLASS"
                                     },
-                                    "ADMINONLYENTRYTYPEDELETE": {
+                                    "ADMINONLYENTRYCLASSDELETE": {
                                         "value": {
-                                            "type": "/errors/admin-only-entry-type-delete",
-                                            "title": "Admin Only Entry Type Delete",
+                                            "type": "/errors/admin-only-entry-class-delete",
+                                            "title": "Admin Only Entry Class Delete",
                                             "status": 403,
-                                            "detail": "Admin Only Entry Type Delete",
+                                            "detail": "Admin Only Entry Class Delete",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ADMIN_ONLY_ENTRY_TYPE_DELETE"
+                                            "code": "ADMIN_ONLY_ENTRY_CLASS_DELETE"
                                         },
-                                        "summary": "ADMIN_ONLY_ENTRY_TYPE_DELETE"
+                                        "summary": "ADMIN_ONLY_ENTRY_CLASS_DELETE"
                                     },
                                     "PERMISSIONDENIED": {
                                         "value": {
@@ -7692,7 +7692,7 @@
                                 }
                             }
                         },
-                        "description": "CANNOT_DELETE_ALIAS_ENTRY_TYPE; ADMIN_ONLY_ENTRY_TYPE_DELETE; PERMISSION_DENIED"
+                        "description": "CANNOT_DELETE_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_CLASS_DELETE; PERMISSION_DENIED"
                     },
                     "404": {
                         "content": {
@@ -7701,22 +7701,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "ENTRYTYPENOTFOUND": {
+                                    "ENTRYCLASSNOTFOUND": {
                                         "value": {
-                                            "type": "/errors/entry-type-not-found",
-                                            "title": "Entry Type Not Found",
+                                            "type": "/errors/entry-class-not-found",
+                                            "title": "Entry Class Not Found",
                                             "status": 404,
-                                            "detail": "Entry Type Not Found",
+                                            "detail": "Entry Class Not Found",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_NOT_FOUND"
+                                            "code": "ENTRY_CLASS_NOT_FOUND"
                                         },
-                                        "summary": "ENTRY_TYPE_NOT_FOUND"
+                                        "summary": "ENTRY_CLASS_NOT_FOUND"
                                     }
                                 }
                             }
                         },
-                        "description": "ENTRY_TYPE_NOT_FOUND"
+                        "description": "ENTRY_CLASS_NOT_FOUND"
                     },
                     "401": {
                         "content": {
@@ -7810,22 +7810,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "ENTRYTYPENOTFOUND": {
+                                    "ENTRYCLASSNOTFOUND": {
                                         "value": {
-                                            "type": "/errors/entry-type-not-found",
-                                            "title": "Entry Type Not Found",
+                                            "type": "/errors/entry-class-not-found",
+                                            "title": "Entry Class Not Found",
                                             "status": 404,
-                                            "detail": "Entry Type Not Found",
+                                            "detail": "Entry Class Not Found",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "ENTRY_TYPE_NOT_FOUND"
+                                            "code": "ENTRY_CLASS_NOT_FOUND"
                                         },
-                                        "summary": "ENTRY_TYPE_NOT_FOUND"
+                                        "summary": "ENTRY_CLASS_NOT_FOUND"
                                     }
                                 }
                             }
                         },
-                        "description": "ENTRY_TYPE_NOT_FOUND"
+                        "description": "ENTRY_CLASS_NOT_FOUND"
                     },
                     "401": {
                         "content": {
@@ -10101,7 +10101,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "Advanced entry filter: entry type, colon, then name (e.g. *:note, author:Smith)"
+                        "description": "Advanced entry filter: entry class, colon, then name (e.g. *:note, author:Smith)"
                     },
                     {
                         "in": "query",
@@ -10562,29 +10562,11 @@
                 }
             }
         },
-        "/lsp/trie/": {
+        "/lsp/entry-classes/": {
             "get": {
-                "operationId": "lsp_trie_retrieve",
-                "description": "Returns LSP completion trie data for entity types and types with options (excluding internal and regex-only types). Used for autocomplete suggestions in the LSP interface.",
-                "summary": "Get LSP Completion Trie",
-                "parameters": [
-                    {
-                        "in": "query",
-                        "name": "prefix",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "prefix text to filter completions (must be at least 3 characters if provided)"
-                    },
-                    {
-                        "in": "query",
-                        "name": "type",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Entry class subtype to filter by"
-                    }
-                ],
+                "operationId": "lsp_entry_classes_retrieve",
+                "description": "Returns entry class definitions for the editor, grouped by subtype, excluding internal classes (alias, note, file, digest, enrichment). Response is a map of subtype -> entry class definition.",
+                "summary": "Get LSP Entry Classes",
                 "tags": [
                     "lsp"
                 ],
@@ -10598,35 +10580,11 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "description": "Successful retrieval of completion trie data"
+                                    "$ref": "#/components/schemas/LspEntryClassesResponse"
                                 }
                             }
                         },
                         "description": ""
-                    },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "BADREQUEST": {
-                                        "value": {
-                                            "type": "/errors/bad-request",
-                                            "title": "Bad Request",
-                                            "status": 400,
-                                            "detail": "Bad Request",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "BAD_REQUEST"
-                                        },
-                                        "summary": "BAD_REQUEST"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "BAD_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -10702,11 +10660,29 @@
                 }
             }
         },
-        "/lsp/types/": {
+        "/lsp/trie/": {
             "get": {
-                "operationId": "lsp_types_retrieve",
-                "description": "Returns LSP type definitions grouped by subtype, excluding internal types (alias, note, file, digest, enrichment). Response is a map of subtype -> type definition.",
-                "summary": "Get LSP Types",
+                "operationId": "lsp_trie_retrieve",
+                "description": "Returns LSP completion trie data for entity classes and classes with options (excluding internal and regex-only classes). Used for autocomplete suggestions in the LSP interface.",
+                "summary": "Get LSP Completion Trie",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "prefix",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "prefix text to filter completions (must be at least 3 characters if provided)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "subtype",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Entry class subtype to filter by"
+                    }
+                ],
                 "tags": [
                     "lsp"
                 ],
@@ -10720,11 +10696,35 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/LspTypesResponse"
+                                    "description": "Successful retrieval of completion trie data"
                                 }
                             }
                         },
                         "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "BADREQUEST": {
+                                        "value": {
+                                            "type": "/errors/bad-request",
+                                            "title": "Bad Request",
+                                            "status": 400,
+                                            "detail": "Bad Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "BAD_REQUEST"
+                                        },
+                                        "summary": "BAD_REQUEST"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "BAD_REQUEST"
                     },
                     "401": {
                         "content": {
@@ -11625,17 +11625,17 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "TARGETTYPEREQUIRED": {
+                                    "ENTRYCLASSREQUIRED": {
                                         "value": {
-                                            "type": "/errors/target-type-required",
-                                            "title": "Target Type Required",
+                                            "type": "/errors/entry-class-required",
+                                            "title": "Entry Class Required",
                                             "status": 400,
-                                            "detail": "Target Type Required",
+                                            "detail": "Entry Class Required",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "TARGET_TYPE_REQUIRED"
+                                            "code": "ENTRY_CLASS_REQUIRED"
                                         },
-                                        "summary": "TARGET_TYPE_REQUIRED"
+                                        "summary": "ENTRY_CLASS_REQUIRED"
                                     },
                                     "VALIDATIONERROR": {
                                         "value": {
@@ -11660,7 +11660,7 @@
                                 }
                             }
                         },
-                        "description": "TARGET_TYPE_REQUIRED; VALIDATION_ERROR"
+                        "description": "ENTRY_CLASS_REQUIRED; VALIDATION_ERROR"
                     },
                     "409": {
                         "content": {
@@ -18135,7 +18135,7 @@
         "/query/advanced/": {
             "get": {
                 "operationId": "query_advanced_retrieve",
-                "description": "Query entries you can access. Use an entry type, a colon, then a name; asterisks are wildcards. Repeat the query parameter to OR several filters together.",
+                "description": "Query entries you can access. Use an entry class, a colon, then a name; asterisks are wildcards. Repeat the query parameter to OR several filters together.",
                 "summary": "Advanced Query Entries",
                 "parameters": [
                     {
@@ -18165,7 +18165,7 @@
                                 "type": "string"
                             }
                         },
-                        "description": "Filter: entry type, colon, then name (examples: *:note, author:Smith, mytype:*)."
+                        "description": "Filter: entry class, colon, then name (examples: *:note, author:Smith, mytype:*)."
                     },
                     {
                         "in": "query",
@@ -21618,7 +21618,7 @@
             },
             "delete": {
                 "operationId": "teams_destroy",
-                "description": "Deletes a team, its memberships and its entity access. Entities it owned become unowned. Direct user grants are kept. Refused while the team is the only one an entity type is reserved for. Only available to admins.",
+                "description": "Deletes a team, its memberships and its entity access. Entities it owned become unowned. Direct user grants are kept. Refused while the team is the only one an entity class is reserved for. Only available to admins.",
                 "summary": "Delete team",
                 "parameters": [
                     {
@@ -21682,22 +21682,22 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
-                                    "TEAMRESERVESENTRYTYPES": {
+                                    "TEAMRESERVESENTRYCLASSES": {
                                         "value": {
-                                            "type": "/errors/team-reserves-entry-types",
-                                            "title": "Team Reserves Entry Types",
+                                            "type": "/errors/team-reserves-entry-classes",
+                                            "title": "Team Reserves Entry Classes",
                                             "status": 409,
-                                            "detail": "Team Reserves Entry Types",
+                                            "detail": "Team Reserves Entry Classes",
                                             "instance": "/api/example",
                                             "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "TEAM_RESERVES_ENTRY_TYPES"
+                                            "code": "TEAM_RESERVES_ENTRY_CLASSES"
                                         },
-                                        "summary": "TEAM_RESERVES_ENTRY_TYPES"
+                                        "summary": "TEAM_RESERVES_ENTRY_CLASSES"
                                     }
                                 }
                             }
                         },
-                        "description": "TEAM_RESERVES_ENTRY_TYPES"
+                        "description": "TEAM_RESERVES_ENTRY_CLASSES"
                     },
                     "401": {
                         "content": {
@@ -28978,7 +28978,7 @@
             },
             "ArtifactRequest": {
                 "type": "object",
-                "description": "Serializer for artifact creation; the artifact type must already exist.",
+                "description": "Serializer for artifact creation; the artifact class must already exist.",
                 "properties": {
                     "name": {
                         "type": "string",
@@ -30042,7 +30042,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30234,7 +30234,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30299,7 +30299,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30345,7 +30345,7 @@
                             "$ref": "#/components/schemas/TeamSummary"
                         },
                         "readOnly": true,
-                        "description": "Teams this entity type is reserved for, limited to the teams the requester may see"
+                        "description": "Teams this entity class is reserved for, limited to the teams the requester may see"
                     },
                     "created_at": {
                         "type": "string",
@@ -30356,7 +30356,7 @@
                     "is_team": {
                         "type": "boolean",
                         "readOnly": true,
-                        "description": "Whether this entity type is reserved for teams; if not, any team may use it"
+                        "description": "Whether this entity class is reserved for teams; if not, any team may use it"
                     }
                 },
                 "required": [
@@ -30390,7 +30390,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30442,7 +30442,7 @@
                             "writeOnly": true
                         },
                         "writeOnly": true,
-                        "description": "Teams this entity type is reserved for; only admins and their leads may create such entities"
+                        "description": "Teams this entity class is reserved for; only admins and their leads may create such entities"
                     }
                 },
                 "required": [
@@ -30475,7 +30475,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30521,7 +30521,7 @@
                             "$ref": "#/components/schemas/TeamSummary"
                         },
                         "readOnly": true,
-                        "description": "Teams this entity type is reserved for, limited to the teams the requester may see"
+                        "description": "Teams this entity class is reserved for, limited to the teams the requester may see"
                     },
                     "created_at": {
                         "type": "string",
@@ -30532,7 +30532,7 @@
                     "is_team": {
                         "type": "boolean",
                         "readOnly": true,
-                        "description": "Whether this entity type is reserved for teams; if not, any team may use it"
+                        "description": "Whether this entity class is reserved for teams; if not, any team may use it"
                     },
                     "count": {
                         "type": "integer",
@@ -30598,7 +30598,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30663,7 +30663,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30728,7 +30728,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -30800,7 +30800,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -31009,7 +31009,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -31133,7 +31133,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -31765,7 +31765,7 @@
                     "format": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/EntryTypeFormatEnum"
+                                "$ref": "#/components/schemas/EntryClassFormatEnum"
                             }
                         ],
                         "nullable": true,
@@ -31787,19 +31787,19 @@
                     "type"
                 ]
             },
-            "LspTypesResponse": {
+            "LspEntryClassesResponse": {
                 "type": "object",
                 "properties": {
-                    "types": {
+                    "entry_classes": {
                         "type": "object",
                         "additionalProperties": {
                             "$ref": "#/components/schemas/LspEntryClass"
                         },
-                        "description": "Map of subtype to type definition."
+                        "description": "Map of subtype to entry class definition."
                     }
                 },
                 "required": [
-                    "types"
+                    "entry_classes"
                 ]
             },
             "ManagementActionResponse": {
@@ -32544,22 +32544,22 @@
                     "code": {
                         "enum": [
                             "not_allowed",
-                            "unknown_type",
+                            "unknown_class",
                             "missing_entry",
                             "invalid_value"
                         ],
                         "type": "string",
-                        "x-spec-enum-id": "8ff0d5e15c6aa209",
-                        "description": "What is wrong.\n\n* `not_allowed` - not_allowed\n* `unknown_type` - unknown_type\n* `missing_entry` - missing_entry\n* `invalid_value` - invalid_value"
+                        "x-spec-enum-id": "a89d671bdd988f66",
+                        "description": "What is wrong.\n\n* `not_allowed` - not_allowed\n* `unknown_class` - unknown_class\n* `missing_entry` - missing_entry\n* `invalid_value` - invalid_value"
                     },
                     "key": {
                         "type": "string",
-                        "description": "Entry type of the link."
+                        "description": "Entry class (subtype) of the link."
                     },
                     "value": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Linked value; null when every link of the type is."
+                        "description": "Linked value; null when every link of the class is."
                     }
                 },
                 "required": [
@@ -35994,7 +35994,7 @@
                     "artifact"
                 ]
             },
-            "EntryTypeFormatEnum": {
+            "EntryClassFormatEnum": {
                 "type": "string",
                 "enum": [
                     "regex",
@@ -36086,13 +36086,13 @@
                     "ADMIN_ONLY_ENTITY_CREATE",
                     "ADMIN_ONLY_ENTITY_DELETE",
                     "ADMIN_ONLY_ENTITY_PUBLIC_STATUS",
+                    "ADMIN_ONLY_ENTRY_CLASS_DELETE",
                     "ADMIN_ONLY_ENTRY_TYPE_CHANGE",
-                    "ADMIN_ONLY_ENTRY_TYPE_DELETE",
                     "ADMIN_ONLY_VIEW_COUNT",
                     "ALREADY_UPLOADING",
                     "BAD_REQUEST",
-                    "CANNOT_DELETE_ALIAS_ENTRY_TYPE",
-                    "CANNOT_EDIT_ALIAS_ENTRY_TYPE",
+                    "CANNOT_DELETE_ALIAS_ENTRY_CLASS",
+                    "CANNOT_EDIT_ALIAS_ENTRY_CLASS",
                     "CANNOT_EDIT_NOTE",
                     "CURRENT_PASSWORD_INCORRECT",
                     "DATA_CONFLICT",
@@ -36114,12 +36114,12 @@
                     "ENTITY_LIMIT_EXCEEDED",
                     "ENTITY_NOT_FOUND",
                     "ENTRIES_NOT_FOUND",
+                    "ENTRY_CLASSES_NOT_FOUND",
+                    "ENTRY_CLASS_NOT_FOUND",
+                    "ENTRY_CLASS_REQUIRED",
+                    "ENTRY_CLASS_TEAM_RESTRICTED",
                     "ENTRY_NOT_FOUND",
-                    "ENTRY_TYPES_NOT_FOUND",
                     "ENTRY_TYPE_MISMATCH",
-                    "ENTRY_TYPE_NOT_FOUND",
-                    "ENTRY_TYPE_REQUIRED",
-                    "ENTRY_TYPE_TEAM_RESTRICTED",
                     "EXPORT_FORMAT_NOT_FOUND",
                     "EXTERNAL_ACCOUNT_IN_USE",
                     "FILE_ACCESS_DENIED",
@@ -36131,9 +36131,9 @@
                     "INVALID_ALIAS_TARGET",
                     "INVALID_DATE_FORMAT",
                     "INVALID_ENTRY",
+                    "INVALID_ENTRY_CLASS_SETTINGS",
                     "INVALID_ENTRY_HIERARCHY",
                     "INVALID_ENTRY_TYPE",
-                    "INVALID_ENTRY_TYPE_SETTINGS",
                     "INVALID_FILE_NAME",
                     "INVALID_FILE_SIZE",
                     "INVALID_MAPPING_SELECTION",
@@ -36180,13 +36180,12 @@
                     "SIGN_IN_FAILED",
                     "SNIPPET_NOT_FOUND",
                     "STORED_FILE_NOT_FOUND",
-                    "TARGET_TYPE_REQUIRED",
                     "TEAM_ACCESS_CHANGE_NOT_ALLOWED",
                     "TEAM_CHANGE_NOT_ALLOWED",
                     "TEAM_MEMBER_ALREADY_EXISTS",
                     "TEAM_MEMBER_NOT_FOUND",
                     "TEAM_NOT_FOUND",
-                    "TEAM_RESERVES_ENTRY_TYPES",
+                    "TEAM_RESERVES_ENTRY_CLASSES",
                     "TWO_FACTOR_ALREADY_ENABLED",
                     "TWO_FACTOR_CODE_INCORRECT",
                     "TWO_FACTOR_NOT_ENABLED",

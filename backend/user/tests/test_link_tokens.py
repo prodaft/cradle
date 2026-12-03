@@ -8,11 +8,10 @@ from django.core.cache import cache
 from django.urls import reverse
 
 from management.models import Setting
-from user.testing import expired_link_token
 from user.utils.link_tokens import LinkTokenStatus, email_confirmation_tokens, password_reset_tokens
 
 from ..models import CradleUser
-from .utils import UserTestCase
+from .utils import UserTestCase, expired_link_token
 
 PASSWORD = "userR1#1234112"
 NEW_PASSWORD = "newR1#9876543210"
