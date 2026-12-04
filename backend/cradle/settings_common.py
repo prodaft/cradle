@@ -236,7 +236,8 @@ def channel_layers(redis_url: str | None) -> dict:
     """Channels layer for WebSockets. Redis is required with more than one process."""
     if not redis_url:
         return {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
-    return {"default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [redis_url]}}}
+    host = {"address": redis_url, "socket_timeout": 15}
+    return {"default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [host]}}}
 
 
 CSRF_COOKIE_NAME = "csrf_token"

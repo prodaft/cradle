@@ -51,7 +51,7 @@ import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connect
 import type { LivePeer } from '@/lib/editor/sync/remote-cursors';
 import { formatFileSize } from '@/lib/files';
 import { parseMarkdownInline } from '@/lib/parser';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { Prec } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
 import {
@@ -1033,133 +1033,91 @@ export default function NoteViewer() {
                     {activeView === ViewMode.CONTENT && (
                         <div className='w-full h-full overflow-hidden flex flex-col'>
                             <div className='h-full w-full overflow-y-hidden'>
-                                {isSidebarOpen ? (
-                                    <ResizablePanelGroup orientation='horizontal'>
-                                        {/* Editor Panel - conditionally renders Rich or Normal editor */}
-                                        <ResizablePanel defaultSize='85%' minSize='50%'>
-                                            <div className='h-full flex flex-col border-r border-border relative'>
-                                                {isFindOpen && (
-                                                    <FindReplace
-                                                        view={findPanelEditorView}
-                                                        onClose={() =>
-                                                            setIsFindOpen(false)
-                                                        }
-                                                        initialReplace={isReplaceMode}
-                                                    />
-                                                )}
-                                                {/* Embedded Rich Editor */}
-                                                <div className='flex-1 min-h-0'>
-                                                    <RichEditor
-                                                        editorUtils={editorUtils}
-                                                        additionalExtensions={
-                                                            customKeymap
-                                                        }
-                                                        key={`${noteId}-${richEditor ? 'rich' : 'source'}`}
-                                                        ref={editorRef}
-                                                        noteid={noteId || ''}
-                                                        markdownContent={
-                                                            markdownContent
-                                                        }
-                                                        setMarkdownContent={
-                                                            setMarkdownContent
-                                                        }
-                                                        files={files}
-                                                        onUploadFiles={uploadFiles}
-                                                        source={!richEditor}
-                                                        saveNote={saveNow}
-                                                        enableEditing={enableEditing}
-                                                        setLineNumber={setLineNumber}
-                                                        isSaving={isSaving}
-                                                        isDirty={isDirty}
-                                                        saveError={saveError}
-                                                        onSaveErrorClick={openSaveError}
-                                                        onLiveSessionChange={
-                                                            setLiveSession
-                                                        }
-                                                        onLiveUsersChange={setLiveUsers}
-                                                        noteStatus={note?.status}
-                                                        noteStatusMessage={
-                                                            note?.status_message
-                                                        }
-                                                        noteStatusIssues={
-                                                            note?.status_issues
-                                                        }
-                                                        onEditorViewChange={
-                                                            handleEditorViewChange
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
-                                        </ResizablePanel>
-                                        <ResizableHandle className='w-[2px] border-x border-border hover:bg-primary hover:bg-opacity-50 transition-colors' />
-                                        {/* Outline sidebar - right */}
-                                        <ResizablePanel
-                                            defaultSize='15%'
-                                            minSize='10%'
-                                            maxSize='30%'
+                                {/* One tree whether or not the sidebar is open, so toggling
+                                    a section never remounts the editor. */}
+                                <ResizablePanelGroup orientation='horizontal'>
+                                    <ResizablePanel defaultSize='85%' minSize='50%'>
+                                        <div
+                                            className={cn(
+                                                'h-full flex flex-col relative',
+                                                isSidebarOpen && 'border-r',
+                                            )}
                                         >
-                                            <ResizablePanelGroup orientation='vertical'>
-                                                {sidebarSections.map(
-                                                    (section, index) => (
-                                                        <Fragment key={section}>
-                                                            {index > 0 && (
-                                                                <ResizableHandle />
-                                                            )}
-                                                            <ResizablePanel
-                                                                id={section}
-                                                                minSize='15%'
-                                                            >
-                                                                {sidebarSectionContent(
-                                                                    section,
-                                                                )}
-                                                            </ResizablePanel>
-                                                        </Fragment>
-                                                    ),
-                                                )}
-                                            </ResizablePanelGroup>
-                                        </ResizablePanel>
-                                    </ResizablePanelGroup>
-                                ) : (
-                                    <div className='h-full flex flex-col border-l border-border relative'>
-                                        {isFindOpen && (
-                                            <FindReplace
-                                                view={findPanelEditorView}
-                                                onClose={() => setIsFindOpen(false)}
-                                                initialReplace={isReplaceMode}
-                                            />
-                                        )}
-                                        {/* Embedded Rich Editor */}
-                                        <div className='flex-1 min-h-0'>
-                                            <RichEditor
-                                                editorUtils={editorUtils}
-                                                additionalExtensions={customKeymap}
-                                                key={`${noteId}-${richEditor ? 'rich' : 'source'}`}
-                                                ref={editorRef}
-                                                noteid={noteId || ''}
-                                                markdownContent={markdownContent}
-                                                setMarkdownContent={setMarkdownContent}
-                                                files={files}
-                                                onUploadFiles={uploadFiles}
-                                                source={!richEditor}
-                                                saveNote={saveNow}
-                                                enableEditing={enableEditing}
-                                                setLineNumber={setLineNumber}
-                                                isSaving={isSaving}
-                                                isDirty={isDirty}
-                                                saveError={saveError}
-                                                onSaveErrorClick={openSaveError}
-                                                onLiveSessionChange={setLiveSession}
-                                                onLiveUsersChange={setLiveUsers}
-                                                noteStatus={note?.status}
-                                                noteStatusMessage={note?.status_message}
-                                                noteStatusIssues={note?.status_issues}
-                                                onEditorViewChange={
-                                                    handleEditorViewChange
-                                                }
-                                            />
+                                            {isFindOpen && (
+                                                <FindReplace
+                                                    view={findPanelEditorView}
+                                                    onClose={() => setIsFindOpen(false)}
+                                                    initialReplace={isReplaceMode}
+                                                />
+                                            )}
+                                            <div className='flex-1 min-h-0'>
+                                                <RichEditor
+                                                    editorUtils={editorUtils}
+                                                    additionalExtensions={customKeymap}
+                                                    key={`${noteId}-${richEditor ? 'rich' : 'source'}`}
+                                                    ref={editorRef}
+                                                    noteid={noteId || ''}
+                                                    markdownContent={markdownContent}
+                                                    setMarkdownContent={
+                                                        setMarkdownContent
+                                                    }
+                                                    files={files}
+                                                    onUploadFiles={uploadFiles}
+                                                    source={!richEditor}
+                                                    saveNote={saveNow}
+                                                    enableEditing={enableEditing}
+                                                    setLineNumber={setLineNumber}
+                                                    isSaving={isSaving}
+                                                    isDirty={isDirty}
+                                                    saveError={saveError}
+                                                    onSaveErrorClick={openSaveError}
+                                                    onLiveSessionChange={setLiveSession}
+                                                    onLiveUsersChange={setLiveUsers}
+                                                    noteStatus={note?.status}
+                                                    noteStatusMessage={
+                                                        note?.status_message
+                                                    }
+                                                    noteStatusIssues={
+                                                        note?.status_issues
+                                                    }
+                                                    onEditorViewChange={
+                                                        handleEditorViewChange
+                                                    }
+                                                />
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    </ResizablePanel>
+                                    {isSidebarOpen && (
+                                        <>
+                                            <ResizableHandle className='w-[2px] border-x border-border hover:bg-primary hover:bg-opacity-50 transition-colors' />
+                                            <ResizablePanel
+                                                defaultSize='15%'
+                                                minSize='10%'
+                                                maxSize='30%'
+                                            >
+                                                <ResizablePanelGroup orientation='vertical'>
+                                                    {sidebarSections.map(
+                                                        (section, index) => (
+                                                            <Fragment key={section}>
+                                                                {index > 0 && (
+                                                                    <ResizableHandle />
+                                                                )}
+                                                                <ResizablePanel
+                                                                    id={section}
+                                                                    minSize='15%'
+                                                                >
+                                                                    {sidebarSectionContent(
+                                                                        section,
+                                                                    )}
+                                                                </ResizablePanel>
+                                                            </Fragment>
+                                                        ),
+                                                    )}
+                                                </ResizablePanelGroup>
+                                            </ResizablePanel>
+                                        </>
+                                    )}
+                                </ResizablePanelGroup>
                             </div>
                         </div>
                     )}
