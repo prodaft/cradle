@@ -19,6 +19,6 @@ the entry in the knowledge graph.
 
 ## Type mappings
 
-Type mappings for external systems (for example, VirusTotal and DNS) are
-managed separately from entry classes. Use the admin panel type mappings editor
-to configure these integrations.
+Type mappings for external systems (for example, MISP and DNS) are
+managed separately from entry classes. **Manage > Type Mappings** lists each
+mapping type with how many mappings it holds; open one to edit its mappings.

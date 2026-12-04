@@ -44,6 +44,9 @@ class EnrichmentSubclassSerializer(serializers.Serializer):
     class_name = serializers.CharField(source="class", help_text="The class name of the enricher")
     name = serializers.CharField(help_text="The display name of the enricher")
     enabled = serializers.BooleanField(help_text="Whether the enricher is enabled")
+    for_eclass_subtypes = serializers.ListField(
+        child=serializers.CharField(), help_text="Subtypes of the entry classes this enricher applies to"
+    )
 
     class Meta:
         ref_name = "EnrichmentSubclass"
@@ -54,6 +57,7 @@ class MappingSubclassSerializer(serializers.Serializer):
 
     class_name = serializers.CharField(source="class", help_text="The class name of the mapping")
     name = serializers.CharField(help_text="The display name of the mapping")
+    mapping_count = serializers.IntegerField(help_text="How many mappings of this type are saved")
 
     class Meta:
         ref_name = "MappingSubclass"
@@ -129,6 +133,26 @@ class EnrichmentSettingsSerializer(serializers.ModelSerializer):
     def get_form_fields(self, obj):
         config = BaseEnricher.get_subclass(obj.enricher_type)
         return fields_to_form(config.settings_fields) if config else {}
+
+    def validate(self, attrs):
+        """Refuse to leave an enricher enabled while one of its required settings is empty."""
+        enricher = self.instance
+        if attrs.get("enabled", enricher.enabled):
+            settings = attrs.get("settings", enricher.settings)
+            values = settings if isinstance(settings, dict) else {}
+            missing = [
+                name
+                for name, field in self.get_form_fields(enricher).items()
+                if field["required"] and values.get(name) in (None, "")
+            ]
+            if missing:
+                raise serializers.ValidationError(
+                    {
+                        "enabled": f"{self.get_display_name(enricher)} needs these settings before it can be "
+                        f"enabled: {', '.join(missing)}."
+                    }
+                )
+        return attrs
 
 
 def _select_digest_model(serializer, data):

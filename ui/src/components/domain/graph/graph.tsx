@@ -11,18 +11,14 @@ import {
     useFullScreen,
     useLoadGraph,
     useRegisterEvents,
-    useSetSettings,
     useSigma,
 } from '@react-sigma/core';
 import '@react-sigma/core/lib/style.css';
 import { useWorkerLayoutForceAtlas2 } from '@react-sigma/layout-forceatlas2';
 import { MiniMap } from '@react-sigma/minimap';
-import EdgeCurveProgram, {
-    DEFAULT_EDGE_CURVATURE,
-    indexParallelEdgesIndex,
-} from '@sigma/edge-curve';
 import { MultiDirectedGraph } from 'graphology';
 import type { ForceAtlas2LayoutParameters } from 'graphology-layout-forceatlas2';
+import type { Attributes } from 'graphology-types';
 import { useTheme } from 'next-themes';
 import {
     createContext,
@@ -45,7 +41,8 @@ import {
 } from 'react-icons/ai';
 import { MdFilterCenterFocus } from 'react-icons/md';
 import type Sigma from 'sigma';
-import { drawDiscNodeLabel, type NodeHoverDrawingFunction } from 'sigma/rendering';
+import { pathCurved, pathLine } from 'sigma/rendering';
+import type { SigmaOptions } from 'sigma/types';
 import { Edge, Node } from './graph-filter-utils';
 import { entityLayout } from './graph-layout';
 
@@ -54,8 +51,6 @@ interface GraphConfig {
     linkWidthCoefficient?: number;
     showLinks?: boolean;
     curvedLinks?: boolean;
-    scaleLinksOnZoom?: boolean;
-    showLinkWidthLegend?: boolean;
     simulationGravity?: number;
     simulationRepulsion?: number;
     simulationLinkSpring?: number;
@@ -84,7 +79,7 @@ interface GraphViewerProps {
     onClearGraph?: () => void;
     activePanel?: 'explorer' | 'display' | 'filters' | null;
     onTogglePanel?: (panel: 'explorer' | 'display' | 'filters') => void;
-    sigmaRef?: RefObject<{ sigma: Sigma } | null>;
+    sigmaRef?: RefObject<GraphSigma | null>;
     isLoading?: boolean;
     fetchProgress?: FetchProgress | null;
     fetchControls?: FetchControls | null;
@@ -97,55 +92,6 @@ interface LayoutContextValue {
 }
 
 const LayoutContext = createContext<LayoutContextValue | null>(null);
-
-const SIGMA_EDGE_PROGRAM_CLASSES = { curved: EdgeCurveProgram };
-
-const PARALLEL_EDGE_INDEX_ATTRS = [
-    'parallelIndex',
-    'parallelMinIndex',
-    'parallelMaxIndex',
-] as const;
-
-/**
- * Curvature for parallel edges (same extremities), adapted from sigma.js edge-curve storybook.
- */
-function bundleCurvature(index: number, maxIndex: number): number {
-    if (maxIndex <= 0) return DEFAULT_EDGE_CURVATURE;
-    if (index < 0) return -bundleCurvature(-index, maxIndex);
-    const amplitude = 3.5;
-    const maxCurvature =
-        amplitude * (1 - Math.exp(-maxIndex / amplitude)) * DEFAULT_EDGE_CURVATURE;
-    return (maxCurvature * index) / maxIndex;
-}
-
-function applyCurvedEdgeRenderAttrs(g: MultiDirectedGraph) {
-    if (g.size === 0) return;
-    indexParallelEdgesIndex(g);
-    g.forEachEdge((edge, attrs) => {
-        const parallelIndex = attrs.parallelIndex as number | null | undefined;
-        const parallelMinIndex = attrs.parallelMinIndex as number | null | undefined;
-        const parallelMaxIndex = attrs.parallelMaxIndex as number | null | undefined;
-        let curvature = DEFAULT_EDGE_CURVATURE;
-        if (
-            typeof parallelMinIndex === 'number' &&
-            typeof parallelIndex === 'number' &&
-            typeof parallelMaxIndex === 'number'
-        ) {
-            curvature = bundleCurvature(parallelIndex, parallelMaxIndex);
-        } else if (
-            typeof parallelIndex === 'number' &&
-            typeof parallelMaxIndex === 'number'
-        ) {
-            curvature = bundleCurvature(parallelIndex, parallelMaxIndex);
-        }
-        g.mergeEdgeAttributes(edge, { type: 'curved', curvature });
-        for (const key of PARALLEL_EDGE_INDEX_ATTRS) {
-            if (g.hasEdgeAttribute(edge, key)) {
-                g.removeEdgeAttribute(edge, key);
-            }
-        }
-    });
-}
 
 function buildForceAtlas2Params(
     config: GraphConfig,
@@ -177,22 +123,9 @@ function buildForceAtlas2Params(
     };
 }
 
-function SetSigmaRef({ sigmaRef }: { sigmaRef: RefObject<{ sigma: Sigma } | null> }) {
-    const sigma = useSigma();
-    useEffect(() => {
-        if (sigmaRef) {
-            sigmaRef.current = { sigma };
-            return () => {
-                sigmaRef.current = null;
-            };
-        }
-    }, [sigma, sigmaRef]);
-    return null;
-}
-
 interface SigmaGraphBindingsProps {
     validNodes: Node[];
-    linksData: Array<Edge & { _sourceIndex: number; _targetIndex: number }>;
+    linksData: Edge[];
     idToNode: Map<string, Node>;
     config: GraphConfig;
     selectedNodes: Set<Node>;
@@ -221,46 +154,6 @@ function toSigmaColor(color: string): string {
     return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
 }
 
-// Sigma's built-in hover renderer hardcodes a white label box, which hides the
-// label on dark themes. Same shape, but painted with the theme's popover colors.
-function createNodeHoverRenderer(
-    background: string,
-    foreground: string,
-): NodeHoverDrawingFunction {
-    return (context, data, settings) => {
-        const size = settings.labelSize;
-        context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`;
-        context.fillStyle = background;
-        context.shadowBlur = 8;
-        context.shadowColor = 'rgba(0, 0, 0, 0.5)';
-
-        const PADDING = 2;
-        context.beginPath();
-        if (typeof data.label === 'string') {
-            const boxWidth = Math.round(context.measureText(data.label).width + 5);
-            const boxHeight = Math.round(size + 2 * PADDING);
-            const radius = Math.max(data.size, size / 2) + PADDING;
-            const angle = Math.asin(boxHeight / 2 / radius);
-            const xDelta = Math.sqrt(Math.abs(radius ** 2 - (boxHeight / 2) ** 2));
-            context.moveTo(data.x + xDelta, data.y + boxHeight / 2);
-            context.lineTo(data.x + radius + boxWidth, data.y + boxHeight / 2);
-            context.lineTo(data.x + radius + boxWidth, data.y - boxHeight / 2);
-            context.lineTo(data.x + xDelta, data.y - boxHeight / 2);
-            context.arc(data.x, data.y, radius, angle, -angle);
-        } else {
-            context.arc(data.x, data.y, data.size + PADDING, 0, Math.PI * 2);
-        }
-        context.closePath();
-        context.fill();
-        context.shadowBlur = 0;
-
-        drawDiscNodeLabel(context, data, {
-            ...settings,
-            labelColor: { color: foreground },
-        });
-    };
-}
-
 /** `Node.type` of entities (the compressed entry tree's key for them); artifacts are `'artifacts'`. */
 const ENTITY_TYPE = 'entities';
 
@@ -273,8 +166,8 @@ const LARGE_GRAPH_EDGES = 5000;
 const LARGE_GRAPH_NODES = 1000;
 
 /**
- * `color` mixed into `background` at `weight` (0 to 1), as a solid colour. Fading needs this: sigma's WebGL blending
- * adds a semi-transparent colour at full strength, so transparency brightens instead of fading.
+ * `color` mixed into `background` at `weight` (0 to 1), as a solid colour. Looks the same as sigma's `opacity` style,
+ * which was slower to apply when hovering a large graph.
  */
 function fade(color: string, background: string, weight: number): string {
     const channels = (rgba: string) =>
@@ -296,6 +189,9 @@ function nodeSize(degree: number | undefined): number {
 /** Link thickness: a fraction of the smallest node, never thinner than sigma's minEdgeThickness. */
 const EDGE_SIZE = 0.15;
 
+/** How far a curved link bends away from the straight line, as a fraction of its length. */
+const EDGE_CURVATURE = 0.25;
+
 /**
  * On large graphs sizes are in layout units and scale exactly with the zoom, like objects on a map: ForceAtlas2 keeps
  * nodes apart by their sizes (adjustSizes), so nodes apart at one zoom level stay apart at all of them, and zooming
@@ -311,42 +207,174 @@ function sizeSettings(large: boolean) {
         : { itemSizesReference: 'screen' as const, zoomToSizeRatioFunction: Math.sqrt };
 }
 
-/** `denseLinks`: the graph has LARGE_GRAPH_EDGES links or more, so they are drawn faint and skipped while moving. */
+/**
+ * What the styles need besides the items themselves: the theme's colours in a form sigma can draw (see toSigmaColor),
+ * and the link width chosen in the display panel. Kept as sigma's graph state, so a change redraws the graph.
+ */
+interface GraphState {
+    background: string;
+    nodeColor: string;
+    edgeColor: string;
+    focusedEdgeColor: string;
+    dimmedEdgeColor: string;
+    labelColor: string;
+    labelBackground: string;
+    linkWidth: number;
+}
+
+/** The graph's sigma instance, as `sigmaRef` hands it out. */
+export type GraphSigma = Sigma<
+    Attributes,
+    Attributes,
+    Attributes,
+    object,
+    object,
+    GraphState
+>;
+
+const useGraphSigma = () =>
+    useSigma<Attributes, Attributes, Attributes, object, object, GraphState>();
+
+/** Colours of the nodes outside the hovered neighbourhood, kept as sigma asks for one per node on every hover. */
+const dimmedNodeColors = new Map<string, string>();
+function dimmedNodeColor(color: string, background: string): string {
+    const key = `${color}|${background}`;
+    let dimmed = dimmedNodeColors.get(key);
+    if (!dimmed) {
+        dimmed = fade(color, background, 0.25);
+        dimmedNodeColors.set(key, dimmed);
+    }
+    return dimmed;
+}
+
+/** Not while a node is dragged: it stays hovered then, and the rest of the graph is what it is placed against. */
+const isDimming = (graphState: { hasHighlighted: boolean; isDragging: boolean }) =>
+    graphState.hasHighlighted && !graphState.isDragging;
+
+/**
+ * How sigma draws the graph. A constant: SigmaContainer builds a new sigma, with an empty graph, whenever its options
+ * change, so what changes later goes through settings and graph state instead (see SigmaGraphThemeColors).
+ */
+const SIGMA_OPTIONS: SigmaOptions<
+    Attributes,
+    Attributes,
+    Attributes,
+    object,
+    object,
+    GraphState
+> = {
+    primitives: { edges: { paths: [pathLine(), pathCurved()] } },
+    // Sigma's own colours, until SigmaGraphThemeColors has read the theme's.
+    customGraphState: {
+        background: '#fff',
+        nodeColor: '#666',
+        edgeColor: '#ccc',
+        focusedEdgeColor: '#666',
+        dimmedEdgeColor: '#ccc',
+        labelColor: '#000',
+        labelBackground: '#fff',
+        linkWidth: 1,
+    },
+    settings: {
+        allowInvalidContainer: true,
+        enableNodeDrag: true,
+        // Nodes a pixel or two wide, as on a large graph seen whole, are otherwise missed by the pointer.
+        nodePickingPadding: 1,
+    },
+    styles: {
+        nodes: {
+            x: { attribute: 'x' },
+            y: { attribute: 'y' },
+            size: { attribute: 'size' },
+            // While a node is hovered, the nodes that are not its neighbours stay where they are, only darker.
+            color: (attributes, state, graphState) => {
+                const color =
+                    (attributes.color as string | undefined) ?? graphState.nodeColor;
+                return isDimming(graphState) && !state.isHighlighted
+                    ? dimmedNodeColor(color, graphState.background)
+                    : color;
+            },
+            depth: { whenState: 'isHighlighted', then: 'topNodes', else: 'nodes' },
+            // Only the hovered node shows its label, in a box of the theme's popover colours.
+            label: { attribute: 'label' },
+            labelVisibility: {
+                whenState: 'isHovered',
+                then: 'visible',
+                else: 'hidden',
+            },
+            labelColor: (_attributes, _state, graphState) => graphState.labelColor,
+            labelSize: 14,
+            backdropVisibility: {
+                whenState: 'isHovered',
+                then: 'visible',
+                else: 'hidden',
+            },
+            backdropColor: (_attributes, _state, graphState) =>
+                graphState.labelBackground,
+            backdropShadowColor: 'rgba(0, 0, 0, 0.5)',
+            backdropShadowBlur: 8,
+            backdropPadding: 2,
+        },
+        edges: {
+            size: (attributes, _state, graphState) =>
+                (attributes.size as number) * graphState.linkWidth,
+            path: { attribute: 'path' },
+            color: (_attributes, state, graphState) => {
+                if (!isDimming(graphState)) return graphState.edgeColor;
+                return state.isHighlighted
+                    ? graphState.focusedEdgeColor
+                    : graphState.dimmedEdgeColor;
+            },
+            depth: { whenState: 'isHighlighted', then: 'topEdges', else: 'edges' },
+        },
+    },
+};
+
+/**
+ * `denseLinks`: the graph has LARGE_GRAPH_EDGES links or more, so they are drawn faint and skipped while moving.
+ * `linkWidth`: the display panel's multiplier of how thick links are drawn.
+ */
 function SigmaGraphThemeColors({
     large,
     denseLinks,
+    linkWidth,
 }: {
     large: boolean;
     denseLinks: boolean;
+    linkWidth: number;
 }) {
-    const setSettings = useSetSettings();
+    const sigma = useGraphSigma();
     const isDarkMode = useTheme().resolvedTheme === 'dark';
 
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
             const mutedColor = toSigmaColor('var(--color-muted-foreground)');
             const background = toSigmaColor('var(--background)');
-            setSettings({
+            sigma.setSettings({
                 // Edge clicks need every edge drawn again for hit-testing, too costly with this many links.
                 enableEdgeEvents: !denseLinks,
                 hideEdgesOnMove: denseLinks,
                 ...sizeSettings(large),
                 // With this many links, most are thinner than a pixel at the full view; sigma draws them at least this
-                // thick (default 1.7), which would cover the clusters in grey.
-                minEdgeThickness: denseLinks ? 0.5 : 1.7,
-                defaultEdgeColor: denseLinks
-                    ? fade(mutedColor, background, 0.3)
-                    : mutedColor,
-                defaultNodeColor: toSigmaColor('var(--color-primary)'),
-                edgeLabelColor: { color: mutedColor },
-                defaultDrawNodeHover: createNodeHoverRenderer(
-                    toSigmaColor('var(--color-popover)'),
-                    toSigmaColor('var(--color-popover-foreground)'),
-                ),
+                // thick (default 1.7), which would cover the clusters in grey. Most links are drawn at this thickness, so
+                // the link width scales it as well as their sizes.
+                minEdgeThickness: (denseLinks ? 0.5 : 1.7) * linkWidth,
+            });
+            sigma.setGraphState({
+                background,
+                nodeColor: toSigmaColor('var(--color-primary)'),
+                // Faint when dense: sigma draws a link at full strength however thin it is, so their sheer number
+                // would otherwise cover the nodes.
+                edgeColor: denseLinks ? fade(mutedColor, background, 0.07) : mutedColor,
+                focusedEdgeColor: toSigmaColor('var(--color-foreground)'),
+                dimmedEdgeColor: fade(mutedColor, background, denseLinks ? 0.02 : 0.1),
+                labelColor: toSigmaColor('var(--color-popover-foreground)'),
+                labelBackground: toSigmaColor('var(--color-popover)'),
+                linkWidth,
             });
         });
         return () => cancelAnimationFrame(frame);
-    }, [setSettings, isDarkMode, large, denseLinks]);
+    }, [sigma, isDarkMode, large, denseLinks, linkWidth]);
 
     return null;
 }
@@ -356,10 +384,13 @@ function SigmaGraphThemeColors({
  * where it is, only darker, so the neighbourhood stands out without losing the rest of the graph.
  */
 function SigmaHoverFocus() {
-    const sigma = useSigma();
+    const sigma = useGraphSigma();
     const registerEvents = useRegisterEvents();
-    const setSettings = useSetSettings();
     const [hovered, setHovered] = useState<string | null>(null);
+    const focusedRef = useRef<{ nodes: string[]; edges: string[] }>({
+        nodes: [],
+        edges: [],
+    });
 
     useEffect(() => {
         registerEvents({
@@ -369,38 +400,32 @@ function SigmaHoverFocus() {
     }, [registerEvents]);
 
     useEffect(() => {
-        if (!hovered || !sigma.getGraph().hasNode(hovered)) {
-            setSettings({ nodeReducer: null, edgeReducer: null, zIndex: false });
+        const graph = sigma.getGraph();
+        const reset = () => {
+            setHovered(null);
+            sigma.setGraphState({ hasHighlighted: false });
+        };
+        graph.on('cleared', reset);
+        return () => {
+            graph.off('cleared', reset);
+        };
+    }, [sigma]);
+
+    useEffect(() => {
+        const graph = sigma.getGraph();
+        const previous = focusedRef.current;
+        sigma.setNodesState(previous.nodes, { isHighlighted: false });
+        sigma.setEdgesState(previous.edges, { isHighlighted: false });
+        if (!hovered || !graph.hasNode(hovered)) {
+            focusedRef.current = { nodes: [], edges: [] };
             return;
         }
-        const graph = sigma.getGraph();
-        const focused = new Set(graph.neighbors(hovered));
-        focused.add(hovered);
-        const background = toSigmaColor('var(--background)');
-        const muted = toSigmaColor('var(--color-muted-foreground)');
-        const highlight = toSigmaColor('var(--color-foreground)');
-        const dimmedEdge = fade(muted, background, 0.1);
-        const darker = new Map<string, string>();
-        const darken = (color: string = sigma.getSetting('defaultNodeColor')) => {
-            let dimmed = darker.get(color);
-            if (!dimmed) {
-                dimmed = fade(color, background, 0.25);
-                darker.set(color, dimmed);
-            }
-            return dimmed;
-        };
-        setSettings({
-            zIndex: true,
-            nodeReducer: (node, data) =>
-                focused.has(node)
-                    ? { ...data, zIndex: 1 }
-                    : { ...data, color: darken(data.color), zIndex: 0 },
-            edgeReducer: (edge, data) =>
-                graph.hasExtremity(edge, hovered)
-                    ? { ...data, color: highlight, zIndex: 1 }
-                    : { ...data, color: dimmedEdge, zIndex: 0 },
-        });
-    }, [hovered, sigma, setSettings]);
+        const nodes = [hovered, ...graph.neighbors(hovered)];
+        const edges = graph.edges(hovered);
+        sigma.setNodesState(nodes, { isHighlighted: true });
+        sigma.setEdgesState(edges, { isHighlighted: true });
+        focusedRef.current = { nodes, edges };
+    }, [hovered, sigma]);
 
     return null;
 }
@@ -450,22 +475,23 @@ function SigmaGraphologyLoader({
             });
         });
         if (config.showLinks !== false) {
+            const edgeAttributes =
+                config.curvedLinks === true
+                    ? { size: EDGE_SIZE, path: 'curved', curvature: EDGE_CURVATURE }
+                    : { size: EDGE_SIZE };
             linksData.forEach((edge) => {
                 const edgeKey =
                     edge.id != null && String(edge.id) !== '' ? String(edge.id) : null;
                 if (edgeKey) {
                     if (!g.hasEdge(edgeKey)) {
                         g.addEdgeWithKey(edgeKey, edge.source, edge.target, {
-                            size: EDGE_SIZE,
+                            ...edgeAttributes,
                         });
                     }
                 } else if (!g.hasEdge(edge.source, edge.target)) {
-                    g.addEdge(edge.source, edge.target, { size: EDGE_SIZE });
+                    g.addEdge(edge.source, edge.target, { ...edgeAttributes });
                 }
             });
-            if (config.curvedLinks === true) {
-                applyCurvedEdgeRenderAttrs(g);
-            }
         }
         loadGraph(g, true);
     }, [
@@ -480,20 +506,25 @@ function SigmaGraphologyLoader({
     return null;
 }
 
+/** What nodeDragStart changed besides the view's bounds, to undo when the drag ends. */
+interface DragChanges {
+    shownEdges: boolean;
+    stoppedLayout: boolean;
+}
+
 function SigmaGraphEvents({
     idToNode,
     selectedNodes,
     setSelectedNodes,
     onTogglePanel,
     activePanel,
-}: Omit<SigmaGraphBindingsProps, 'validNodes' | 'linksData' | 'config'>) {
+    dragRef,
+}: Omit<SigmaGraphBindingsProps, 'validNodes' | 'linksData' | 'config'> & {
+    dragRef: RefObject<DragChanges | null>;
+}) {
     const registerEvents = useRegisterEvents();
     const sigma = useSigma();
     const layoutContext = useContext(LayoutContext);
-    const draggedNodeRef = useRef<string | null>(null);
-    const nodeDragMovedRef = useRef(false);
-    const ignoreClickNodeIdRef = useRef<string | null>(null);
-    const stoppedLayoutForDragRef = useRef(false);
     const selectedNodesRef = useRef(selectedNodes);
     const idToNodeRef = useRef(idToNode);
     const layoutContextRef = useRef(layoutContext);
@@ -509,14 +540,19 @@ function SigmaGraphEvents({
     setSelectedNodesRef.current = setSelectedNodes;
 
     useEffect(() => {
+        const endDrag = () => {
+            const drag = dragRef.current;
+            if (!drag) return;
+            dragRef.current = null;
+            sigma.setCustomBBox(null);
+            if (drag.shownEdges) sigma.setSetting('hideEdgesOnMove', true);
+            if (drag.stoppedLayout) layoutContextRef.current?.start();
+        };
+
         registerEvents({
             clickNode: (event) => {
                 try {
                     const nodeKey = event.node;
-                    if (ignoreClickNodeIdRef.current === nodeKey) {
-                        ignoreClickNodeIdRef.current = null;
-                        return;
-                    }
                     const idToNode = idToNodeRef.current;
                     const node = idToNode.get(nodeKey);
                     if (!node) return;
@@ -546,7 +582,6 @@ function SigmaGraphEvents({
                 }
             },
             clickStage: () => {
-                ignoreClickNodeIdRef.current = null;
                 setSelectedNodesRef.current(new Set());
             },
             clickEdge: (event) => {
@@ -568,48 +603,32 @@ function SigmaGraphEvents({
                     logger.error('Graph edge click failed', error);
                 }
             },
-            downNode: (event) => {
+            nodeDragStart: () => {
                 sigma.setCustomBBox(sigma.getBBox());
-                draggedNodeRef.current = event.node;
-                nodeDragMovedRef.current = false;
-                ignoreClickNodeIdRef.current = null;
-                sigma.getGraph().setNodeAttribute(event.node, 'highlighted', true);
+                const shownEdges = sigma.getSetting('hideEdgesOnMove');
+                if (shownEdges) sigma.setSetting('hideEdgesOnMove', false);
+                let stoppedLayout = false;
                 const lc = layoutContextRef.current;
                 if (lc?.isRunning) {
                     lc.stop();
-                    stoppedLayoutForDragRef.current = true;
+                    stoppedLayout = true;
                 }
+                dragRef.current = { shownEdges, stoppedLayout };
             },
-            mousemovebody: (event) => {
-                const draggedNode = draggedNodeRef.current;
-                if (!draggedNode) return;
-                nodeDragMovedRef.current = true;
-                const pos = sigma.viewportToGraph(event);
-                sigma.getGraph().setNodeAttribute(draggedNode, 'x', pos.x);
-                sigma.getGraph().setNodeAttribute(draggedNode, 'y', pos.y);
-                event.preventSigmaDefault();
-                event.original.preventDefault();
-                event.original.stopPropagation();
-            },
-            mouseup: () => {
-                const draggedNode = draggedNodeRef.current;
-                if (draggedNode) {
-                    if (nodeDragMovedRef.current) {
-                        ignoreClickNodeIdRef.current = draggedNode;
-                    }
-                    nodeDragMovedRef.current = false;
-                    draggedNodeRef.current = null;
-                    sigma.getGraph().removeNodeAttribute(draggedNode, 'highlighted');
-                    sigma.setCustomBBox(null);
-                    const lc = layoutContextRef.current;
-                    if (stoppedLayoutForDragRef.current && lc) {
-                        lc.start();
-                        stoppedLayoutForDragRef.current = false;
-                    }
-                }
+            nodeDragEnd: (event) => {
+                endDrag();
+                sigma.scheduleRefresh({
+                    partialGraph: { nodes: event.allDraggedNodes },
+                });
             },
         });
-    }, [registerEvents, sigma]);
+        const graph = sigma.getGraph();
+        graph.on('cleared', endDrag);
+        endDrag();
+        return () => {
+            graph.off('cleared', endDrag);
+        };
+    }, [registerEvents, sigma, dragRef]);
 
     return null;
 }
@@ -714,6 +733,7 @@ function GraphScene({
     const denseLinks = linksData.length >= LARGE_GRAPH_EDGES;
     const large = denseLinks || validNodes.length >= LARGE_GRAPH_NODES;
     const fa2RunningRef = useRef(false);
+    const dragRef = useRef<DragChanges | null>(null);
     const fa2Params = useMemo(
         () => buildForceAtlas2Params(config, validNodes.length, large),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- explicit simulation keys only (not whole `config`)
@@ -731,7 +751,11 @@ function GraphScene({
 
     return (
         <>
-            <SigmaGraphThemeColors large={large} denseLinks={denseLinks} />
+            <SigmaGraphThemeColors
+                large={large}
+                denseLinks={denseLinks}
+                linkWidth={config.linkWidthCoefficient ?? 1}
+            />
             <SigmaGraphologyLoader
                 validNodes={validNodes}
                 linksData={linksData}
@@ -760,6 +784,7 @@ function GraphScene({
                     setSelectedNodes={setSelectedNodes}
                     onTogglePanel={onTogglePanel}
                     activePanel={activePanel}
+                    dragRef={dragRef}
                 />
                 <ControlsContainer
                     position='bottom-right'
@@ -820,14 +845,11 @@ export default function GraphViewer({
     onClearGraph: _onClearGraph,
     activePanel = null,
     onTogglePanel,
-    sigmaRef: externalSigmaRef,
+    sigmaRef,
     isLoading = false,
     fetchProgress = null,
     fetchControls = null,
 }: GraphViewerProps) {
-    const internalSigmaRef = useRef<{ sigma: Sigma } | null>(null);
-    const sigmaRef = externalSigmaRef || internalSigmaRef;
-
     const validNodes = useMemo(() => {
         return nodes.filter((node) => {
             const isValid = node.id != null && node.id !== '';
@@ -836,42 +858,21 @@ export default function GraphViewer({
         });
     }, [nodes]);
 
-    const nodeIdToIndex = useMemo(() => {
-        const map = new Map<string, number>();
-        validNodes.forEach((node, index) => map.set(node.id, index));
-        return map;
-    }, [validNodes]);
-
     const idToNode = useMemo(() => {
         const map = new Map<string, Node>();
         validNodes.forEach((node) => map.set(node.id, node));
         return map;
     }, [validNodes]);
 
-    const linksData = useMemo(() => {
-        return edges
-            .filter((edge) => {
-                const sourceIndex = nodeIdToIndex.get(edge.source);
-                const targetIndex = nodeIdToIndex.get(edge.target);
-                return sourceIndex !== undefined && targetIndex !== undefined;
-            })
-            .map((edge) => ({
-                ...edge,
-                _sourceIndex: nodeIdToIndex.get(edge.source)!,
-                _targetIndex: nodeIdToIndex.get(edge.target)!,
-            }));
-    }, [edges, nodeIdToIndex]);
+    const linksData = useMemo(
+        () =>
+            edges.filter(
+                (edge) => idToNode.has(edge.source) && idToNode.has(edge.target),
+            ),
+        [edges, idToNode],
+    );
 
     const hasNodes = validNodes.length > 0;
-
-    const sigmaContainerSettings = useMemo(
-        () => ({
-            allowInvalidContainer: true as const,
-            edgeProgramClasses: SIGMA_EDGE_PROGRAM_CLASSES,
-            renderLabels: false,
-        }),
-        [],
-    );
 
     return (
         <div className='w-full h-full bg-background relative overflow-hidden'>
@@ -958,7 +959,8 @@ export default function GraphViewer({
                         <SigmaContainer
                             id='sigma-graph-viewer'
                             graph={MultiDirectedGraph}
-                            settings={sigmaContainerSettings}
+                            options={SIGMA_OPTIONS}
+                            ref={sigmaRef}
                             style={{
                                 height: '100%',
                                 width: '100%',
@@ -966,7 +968,6 @@ export default function GraphViewer({
                             }}
                             className='rounded-lg'
                         >
-                            {sigmaRef && <SetSigmaRef sigmaRef={sigmaRef} />}
                             <GraphScene
                                 validNodes={validNodes}
                                 linksData={linksData}

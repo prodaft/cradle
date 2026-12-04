@@ -340,8 +340,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get enrichment subclasses
-         * @description Returns a list of all subclasses of BaseEnricher with their names.
+         * List enrichment subclasses
+         * @description Returns a paginated list of the subclasses of BaseEnricher, ordered by name, with whether each is enabled and the entry classes it applies to.
          */
         get: operations["enrichers_list"];
         put?: never;
@@ -371,7 +371,7 @@ export interface paths {
         head?: never;
         /**
          * Update enrichment settings
-         * @description Create or update enrichment settings for a specific enricher type.
+         * @description Create or update enrichment settings for a specific enricher type. An enricher can only be enabled once its required settings are filled in.
          */
         patch: operations["enrichers_partial_update"];
         trace?: never;
@@ -1144,8 +1144,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get class mapping subclasses
-         * @description Returns a list of all subclasses of ClassMapping with their names.
+         * List class mapping subclasses
+         * @description Returns a paginated list of the subclasses of ClassMapping, ordered by name, with how many mappings each holds.
          */
         get: operations["mappings_list"];
         put?: never;
@@ -3366,6 +3366,8 @@ export interface components {
             name: string;
             /** @description Whether the enricher is enabled */
             enabled: boolean;
+            /** @description Subtypes of the entry classes this enricher applies to */
+            for_eclass_subtypes: string[];
         };
         /** @description Serializer for entity creation and update with aliases. */
         Entity: {
@@ -4191,6 +4193,8 @@ export interface components {
             class_name: string;
             /** @description The display name of the mapping */
             name: string;
+            /** @description How many mappings of this type are saved */
+            mapping_count: number;
         };
         /** @description Base notification serializer with common fields; subclasses set their own Meta. */
         MessageNotification: {
@@ -4705,6 +4709,15 @@ export interface components {
             total_pages: number;
             results: components["schemas"]["EnrichmentRequestList"][];
         };
+        PaginatedEnrichmentSubclassSerializerResponse: {
+            /** @description Current page number */
+            page: number;
+            /** @description Total number of items */
+            count: number;
+            /** @description Total number of pages */
+            total_pages: number;
+            results: components["schemas"]["EnrichmentSubclass"][];
+        };
         PaginatedEntryClassSerializerCountResponse: {
             /** @description Current page number */
             page: number;
@@ -4758,6 +4771,15 @@ export interface components {
             /** @description Total number of pages */
             total_pages: number;
             results: components["schemas"]["HistoryEvent"][];
+        };
+        PaginatedMappingSubclassSerializerResponse: {
+            /** @description Current page number */
+            page: number;
+            /** @description Total number of items */
+            count: number;
+            /** @description Total number of pages */
+            total_pages: number;
+            results: components["schemas"]["MappingSubclass"][];
         };
         PaginatedNoteListResponseSerializerResponse: {
             /** @description Current page number */
@@ -7277,6 +7299,10 @@ export interface operations {
     enrichers_list: {
         parameters: {
             query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page. Max 200. */
+                page_size?: number;
                 /** @description Search enrichment types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
@@ -7291,10 +7317,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnrichmentSubclass"][];
+                    "application/json": components["schemas"]["PaginatedEnrichmentSubclassSerializerResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10481,6 +10507,10 @@ export interface operations {
     mappings_list: {
         parameters: {
             query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Number of results per page. Max 200. */
+                page_size?: number;
                 /** @description Search mapping types by display name or class name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
@@ -10495,10 +10525,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MappingSubclass"][];
+                    "application/json": components["schemas"]["PaginatedMappingSubclassSerializerResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;

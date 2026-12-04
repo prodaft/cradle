@@ -6,7 +6,7 @@ from ..base import ClassMapping
 class CatalystMapping(ClassMapping):
     """Maps CRADLE entry classes to Catalyst types."""
 
-    display_name = "catalyst"
+    display_name = "Catalyst"
 
     type = models.CharField(max_length=255, help_text="Catalyst type identifier")
     field = models.CharField(max_length=255, help_text="Catalyst field name")

@@ -1,139 +1,283 @@
+import PageHeader from '@/components/base/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
+import {
+    ActionBar,
+    ActionBarClose,
+    ActionBarGroup,
+    ActionBarItem,
+    ActionBarSelection,
+    ActionBarSeparator,
+} from '@/components/custom/action-bar';
+import { Badge } from '@/components/custom/badge';
+import { DataTable } from '@/components/custom/data-table/data-table';
+import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
-import {
-    Sidebar,
-    SidebarContent,
-    SidebarGroup,
-    SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { Spinner } from '@/components/ui/spinner';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
-import { $api } from '@services/openapi/client';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { invalidate, queryKeys } from '@/hooks/query';
+import { useBulkAction } from '@/hooks/use-bulk-action';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
+import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
+import { CheckCircleIcon, PencilIcon, ProhibitIcon } from '@phosphor-icons/react';
+import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
-import EnrichmentSettingsForm from './enrichment-settings-form';
+import { useCallback, useMemo } from 'react';
 
-type EnricherItem = components['schemas']['EnrichmentSubclass'];
+type EnricherRow = components['schemas']['EnrichmentSubclass'];
+
+const enricherPath = (className: string) => `/manage/enrichment/${className}`;
+
+const setEnabled = (enabled: boolean) => async (className: string) => {
+    const { error, response } = await fetchClient.PATCH('/enrichers/{enricher_type}/', {
+        params: { path: { enricher_type: className } },
+        body: { enabled },
+    });
+    if (error) throw { response, error };
+};
+
+const enrichers = (count: number) => pluralize(count, 'enricher');
+
+const refreshEnrichers = {
+    meta: {
+        invalidateQueries: invalidate(
+            queryKeys.enrichment.enrichers.list(),
+            queryKeys.enrichment.enrichers.details(),
+        ),
+    },
+};
 
 export default function ManageEnrichmentList() {
     useDockPanelTab({ title: 'Manage: Enrichment', icon: 'manage-enrichment' });
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({
-        from: '/_authenticated/manage/_manage-auth/enrichment',
-    }) as Record<string, unknown>;
-    const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH_STATE);
-    const applied = searchState.q ?? '';
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    const search = useSearch({ strict: false }) as any;
+    const page = Number(search?.enrichers_page ?? 1) || 1;
+    const pageSize = Number(search?.enrichers_pagesize ?? 20) || 20;
+    const applied = ((search?.enrichers_search ?? '') as string).trim();
+    const { goToPage, changePageSize } = useSearchParamPaging('enrichers');
+    const { rowSelection, setRowSelection, clearSelection } = usePageRowSelection([
+        page,
+        pageSize,
+        applied,
+    ]);
 
-    const { data: enrichers = [], isPending } = $api.useQuery(
-        'get',
-        '/enrichers/',
-        { params: { query: applied ? { search: applied } : {} } },
-        {
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
+    const { data: enrichersPage, isPending } = $api.useQuery('get', '/enrichers/', {
+        params: {
+            query: {
+                page,
+                page_size: pageSize,
+                ...(applied ? { search: applied } : {}),
             },
         },
+    });
+    const rows = useMemo(() => enrichersPage?.results ?? [], [enrichersPage]);
+    const selected = useMemo(
+        () => rows.filter((row) => rowSelection[row.class_name]),
+        [rows, rowSelection],
+    );
+    // One toggle: it enables while any selected row is disabled, and disables once all are enabled.
+    // Only the rows it changes are sent.
+    const toEnable = selected
+        .filter((row) => !row.enabled)
+        .map((row) => row.class_name);
+    const enabling = toEnable.length > 0;
+
+    const { mutate: enable } = useBulkAction(
+        setEnabled(true),
+        {
+            success: (n) => `Enabled ${enrichers(n)}`,
+            partial: (done, failed) => `Enabled ${enrichers(done)}, ${failed} failed`,
+        },
+        refreshEnrichers,
+    );
+    const { mutate: disable } = useBulkAction(
+        setEnabled(false),
+        {
+            success: (n) => `Disabled ${enrichers(n)}`,
+            partial: (done, failed) => `Disabled ${enrichers(done)}, ${failed} failed`,
+        },
+        refreshEnrichers,
     );
 
-    const [lastActive, setLastActive] = useState<EnricherItem | null>(null);
-    const tab: string | undefined =
-        (search.tab as string | undefined) ??
-        lastActive?.class_name ??
-        (enrichers.length > 0 ? enrichers[0]?.class_name : undefined);
-    const listedActive = tab ? enrichers.find((e) => e.class_name === tab) : undefined;
-    if (listedActive && listedActive !== lastActive) setLastActive(listedActive);
-    const activeEnricher =
-        listedActive ?? (lastActive?.class_name === tab ? lastActive : null);
+    const openSettings = useCallback(
+        (className: string) => router.navigate({ to: enricherPath(className) as any }),
+        [router],
+    );
 
-    const selectEnricher = (item: EnricherItem) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...search, tab: item.class_name } as any,
-            replace: true,
-        });
-    };
+    const columns = useMemo<DataTableColumnDef<EnricherRow>[]>(
+        () => [
+            selectColumn<EnricherRow>(),
+            {
+                accessorKey: 'name',
+                id: 'name',
+                meta: { label: 'Enricher' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Enricher' />
+                ),
+                cell: ({ row }) => (
+                    <div className='font-medium'>{row.original.name}</div>
+                ),
+            },
+            {
+                accessorKey: 'enabled',
+                id: 'enabled',
+                meta: { label: 'Status' },
+                header: 'Status',
+                cell: ({ row }) => (
+                    <Badge variant={row.original.enabled ? 'default' : 'outline'}>
+                        {row.original.enabled ? 'Enabled' : 'Disabled'}
+                    </Badge>
+                ),
+            },
+            {
+                accessorKey: 'for_eclass_subtypes',
+                id: 'for_eclass_subtypes',
+                meta: { label: 'Entry Classes' },
+                header: 'Entry Classes',
+                cell: ({ row }) => (
+                    <div className='text-muted-foreground max-w-md truncate'>
+                        {row.original.for_eclass_subtypes.join(', ') || '-'}
+                    </div>
+                ),
+            },
+            {
+                id: 'actions',
+                header: '',
+                size: 40,
+                minSize: 40,
+                maxSize: 40,
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <DataTableRowActions>
+                            <DropdownMenuItem
+                                onClick={() => openSettings(item.class_name)}
+                            >
+                                <PencilIcon weight='bold' />
+                                Edit
+                            </DropdownMenuItem>
+                            {item.enabled ? (
+                                <DropdownMenuItem
+                                    onClick={() => disable([item.class_name])}
+                                >
+                                    <ProhibitIcon weight='bold' />
+                                    Disable
+                                </DropdownMenuItem>
+                            ) : (
+                                <DropdownMenuItem
+                                    onClick={() => enable([item.class_name])}
+                                >
+                                    <CheckCircleIcon weight='bold' />
+                                    Enable
+                                </DropdownMenuItem>
+                            )}
+                        </DataTableRowActions>
+                    );
+                },
+                enableHiding: false,
+            },
+        ],
+        [openSettings, enable, disable],
+    );
+
+    const table = useServerTable({
+        data: rows,
+        columns,
+        state: { rowSelection },
+        getRowId: (row) => row.class_name,
+        onRowSelectionChange: setRowSelection,
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
+        pageCount: enrichersPage?.total_pages ?? 1,
+        rowCount: enrichersPage?.count,
+    });
+
+    const searchState = useMemo<SearchState>(
+        () => ({ q: applied || undefined, values: {}, dates: {} }),
+        [applied],
+    );
 
     return (
         <div className='w-full h-full'>
-            <div className='flex w-full h-full'>
-                <Sidebar
-                    collapsible='none'
-                    className='border-r bg-background text-foreground [&_[data-slot=sidebar-inner]]:bg-background [&_[data-slot=sidebar-inner]]:text-foreground'
-                >
-                    <SidebarHeader className='p-4 border-b border-border'>
-                        <SearchInput
-                            schema={FREE_TEXT_SCHEMA}
-                            value={searchState}
-                            onApply={setSearchState}
-                            placeholder='Search enrichment types...'
-                            className='w-full min-w-0'
-                        />
-                    </SidebarHeader>
-                    <SidebarContent>
-                        <SidebarGroup>
-                            <SidebarMenu>
-                                {isPending ? (
-                                    <div className='px-4 py-2 text-sm text-muted-foreground flex items-center gap-2'>
-                                        <Spinner /> Loading...
-                                    </div>
-                                ) : enrichers.length === 0 ? (
-                                    <div className='p-2'>
-                                        <Empty className='border-0 p-3'>
-                                            <EmptyHeader className='max-w-none gap-0'>
-                                                <EmptyDescription>
-                                                    {applied
-                                                        ? 'No enrichment types match your search'
-                                                        : 'No enrichment types found'}
-                                                </EmptyDescription>
-                                            </EmptyHeader>
-                                        </Empty>
-                                    </div>
-                                ) : (
-                                    enrichers.map((item) => (
-                                        <SidebarMenuItem key={item.class_name}>
-                                            <SidebarMenuButton
-                                                isActive={tab === item.class_name}
-                                                onClick={() => selectEnricher(item)}
-                                                tooltip={item.name}
-                                            >
-                                                <span>{item.name}</span>
-                                            </SidebarMenuButton>
-                                        </SidebarMenuItem>
-                                    ))
-                                )}
-                            </SidebarMenu>
-                        </SidebarGroup>
-                    </SidebarContent>
-                </Sidebar>
-
-                <div className='flex-1 flex flex-col'>
-                    {activeEnricher ? (
-                        <EnrichmentSettingsForm enrichment_class={tab!} />
-                    ) : (
-                        <div className='flex-1 flex items-center justify-center'>
-                            <div className='text-center'>
-                                <p className='text-muted-foreground'>
-                                    Select an enrichment type to configure
-                                </p>
-                            </div>
-                        </div>
-                    )}
+            <div className='w-full h-full flex flex-col space-y-4'>
+                <PageHeader
+                    title='Enrichment'
+                    description='Sources that look up more about an artifact'
+                />
+                <div className='px-4 flex-1 flex flex-col'>
+                    <div className='flex-1 space-y-4'>
+                        <DataTable
+                            table={table}
+                            showViewOptions
+                            isLoading={isPending}
+                            emptyMessage={
+                                applied
+                                    ? 'No enrichers match your search'
+                                    : 'No enrichers found'
+                            }
+                            onRowClick={(item) => openSettings(item.class_name)}
+                            getRowHref={(item) => enricherPath(item.class_name)}
+                        >
+                            <SearchInput
+                                schema={FREE_TEXT_SCHEMA}
+                                value={searchState}
+                                onApply={(state) =>
+                                    router.navigate({
+                                        to: pathname as any,
+                                        search: ((prev: any) => ({
+                                            ...prev,
+                                            enrichers_page: 1,
+                                            enrichers_search: state.q || undefined,
+                                        })) as any,
+                                        replace: true,
+                                    })
+                                }
+                                placeholder='Search enrichers...'
+                            />
+                        </DataTable>
+                    </div>
                 </div>
             </div>
+            <ActionBar
+                open={selected.length > 0}
+                onOpenChange={(open) => {
+                    if (!open) clearSelection();
+                }}
+            >
+                <ActionBarSelection>
+                    {enrichers(selected.length)} selected
+                </ActionBarSelection>
+                <ActionBarSeparator />
+                <ActionBarGroup>
+                    {enabling ? (
+                        <ActionBarItem onClick={() => enable(toEnable)}>
+                            <CheckCircleIcon weight='bold' />
+                            Enable
+                        </ActionBarItem>
+                    ) : (
+                        <ActionBarItem
+                            onClick={() =>
+                                disable(selected.map((row) => row.class_name))
+                            }
+                        >
+                            <ProhibitIcon weight='bold' />
+                            Disable
+                        </ActionBarItem>
+                    )}
+                </ActionBarGroup>
+                <ActionBarSeparator />
+                <ActionBarClose className='px-2 text-sm' onClick={clearSelection}>
+                    Clear
+                </ActionBarClose>
+            </ActionBar>
         </div>
     );
 }

@@ -13,7 +13,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.openapi import get_error_responses, search_parameter
+from core.exceptions import CoreErrorCodes
+from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.pagination import TotalPagesPagination
 from core.query_lang import filter_matching
 from core.utils import FORM_FIELD_TYPES, fields_to_form
 from entries.exceptions import EntriesErrorCodes, EntryClassRequiredException
@@ -109,35 +111,49 @@ def _mapping_conflict_guard():
 
 @extend_schema_view(
     get=extend_schema(
-        summary="Get class mapping subclasses",
-        description="Returns a list of all subclasses of ClassMapping with their names.",
+        operation_id="mappings_list",
+        summary="List class mapping subclasses",
+        description="Returns a paginated list of the subclasses of ClassMapping, ordered by name, with how many mappings each holds.",
         parameters=[
             search_parameter("Search mapping types by display name or class name."),
+            *pagination_parameters(),
         ],
         responses={
-            200: MappingSubclassSerializer(many=True),
-            **get_error_responses(include_validation_error=True),
+            200: TotalPagesPagination().get_paginated_response_serializer(MappingSubclassSerializer),
+            **get_error_responses(
+                CoreErrorCodes.INVALID_PAGE_SIZE,
+                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                include_validation_error=True,
+            ),
         },
     )
 )
 class ClassMappingSubclassesAPIView(APIView):
-    """DRF API view that returns all ClassMapping subclasses with their names."""
+    """DRF API view that lists the ClassMapping subclasses, a page at a time."""
 
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+    pagination_class = TotalPagesPagination
 
     permission_classes = [IsAuthenticated, HasManagerRole]
 
     def get(self, request: Request, *args, **kwargs) -> Response:
-        subclasses = ClassMapping.__subclasses__()
-
-        subclass_data = [{"class": subclass.__name__, "name": subclass.display_name} for subclass in subclasses]
-
-        subclass_data = filter_matching(
-            subclass_data, request.query_params.get("search"), lambda s: [s["name"], s["class"]]
+        subclasses = filter_matching(
+            ClassMapping.__subclasses__(),
+            request.query_params.get("search"),
+            lambda subclass: [subclass.display_name, subclass.__name__],
         )
+        subclasses.sort(key=lambda subclass: subclass.display_name.casefold())
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(subclasses, request)
+
+        subclass_data = [
+            {"class": subclass.__name__, "name": subclass.display_name, "mapping_count": subclass.objects.count()}
+            for subclass in page
+        ]
 
         serializer = MappingSubclassSerializer(subclass_data, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(serializer.data)
 
 
 @extend_schema_view(

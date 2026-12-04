@@ -102,6 +102,52 @@ class MappingSchemaViewTest(TestCase):
 
 
 @isolate_apps("intelio")
+class MappingTypesListTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(
+            user=CradleUser.objects.create_user(
+                username="manager", email="manager@test.com", password="testpass", role=UserRoles.MANAGER
+            )
+        )
+        self.url = reverse("classmapping_subclasses")
+
+    def test_lists_each_type_with_its_mapping_count(self):
+        CatalystMapping.objects.create(
+            internal_class=EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="ip"),
+            type="ip",
+            field="value",
+            link_type="related",
+        )
+
+        response = self.client.get(self.url, {"page_size": 50})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        by_class = {item["class_name"]: item for item in response.json()["results"]}
+        self.assertEqual(
+            by_class["CatalystMapping"], {"class_name": "CatalystMapping", "name": "Catalyst", "mapping_count": 1}
+        )
+        self.assertEqual(by_class["DNSMapping"]["mapping_count"], 0)
+
+    def test_pages_through_types_in_name_order(self):
+        names = sorted((c.display_name for c in ClassMapping.__subclasses__()), key=str.casefold)
+
+        first = self.client.get(self.url, {"page_size": 3}).json()
+        second = self.client.get(self.url, {"page_size": 3, "page": 2}).json()
+
+        self.assertEqual(first["count"], len(names))
+        self.assertEqual(first["total_pages"], -(-len(names) // 3))
+        self.assertEqual([item["name"] for item in first["results"]], names[:3])
+        self.assertEqual([item["name"] for item in second["results"]], names[3:6])
+
+    def test_search_narrows_the_count(self):
+        response = self.client.get(self.url, {"search": "opencti"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual([item["class_name"] for item in response.json()["results"]], ["OpenCTIMapping"])
+        self.assertEqual(response.json()["count"], 1)
+
+
 class MappingDisplayNameTestCase(SimpleTestCase):
     def test_concrete_mapping_requires_display_name(self):
         with self.assertRaisesMessage(TypeError, "must define a class attribute 'display_name'"):

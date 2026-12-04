@@ -2820,9 +2820,27 @@
         "/enrichers/": {
             "get": {
                 "operationId": "enrichers_list",
-                "description": "Returns a list of all subclasses of BaseEnricher with their names.",
-                "summary": "Get enrichment subclasses",
+                "description": "Returns a paginated list of the subclasses of BaseEnricher, ordered by name, with whether each is enabled and the entry classes it applies to.",
+                "summary": "List enrichment subclasses",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
+                    },
                     {
                         "in": "query",
                         "name": "search",
@@ -2848,10 +2866,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/EnrichmentSubclass"
-                                    }
+                                    "$ref": "#/components/schemas/PaginatedEnrichmentSubclassSerializerResponse"
                                 }
                             }
                         },
@@ -2864,6 +2879,30 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "INVALIDPAGESIZE": {
+                                        "value": {
+                                            "type": "/errors/invalid-page-size",
+                                            "title": "Invalid Page Size",
+                                            "status": 400,
+                                            "detail": "Invalid Page Size",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PAGE_SIZE"
+                                        },
+                                        "summary": "INVALID_PAGE_SIZE"
+                                    },
+                                    "PAGESIZETOOLARGE": {
+                                        "value": {
+                                            "type": "/errors/page-size-too-large",
+                                            "title": "Page Size Too Large",
+                                            "status": 400,
+                                            "detail": "Page Size Too Large",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PAGE_SIZE_TOO_LARGE"
+                                        },
+                                        "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -2887,7 +2926,7 @@
                                 }
                             }
                         },
-                        "description": "VALIDATION_ERROR"
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -3097,7 +3136,7 @@
             },
             "patch": {
                 "operationId": "enrichers_partial_update",
-                "description": "Create or update enrichment settings for a specific enricher type.",
+                "description": "Create or update enrichment settings for a specific enricher type. An enricher can only be enabled once its required settings are filled in.",
                 "summary": "Update enrichment settings",
                 "parameters": [
                     {
@@ -11201,9 +11240,27 @@
         "/mappings/": {
             "get": {
                 "operationId": "mappings_list",
-                "description": "Returns a list of all subclasses of ClassMapping with their names.",
-                "summary": "Get class mapping subclasses",
+                "description": "Returns a paginated list of the subclasses of ClassMapping, ordered by name, with how many mappings each holds.",
+                "summary": "List class mapping subclasses",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        },
+                        "description": "Page number"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "description": "Number of results per page. Max 200."
+                    },
                     {
                         "in": "query",
                         "name": "search",
@@ -11229,10 +11286,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/MappingSubclass"
-                                    }
+                                    "$ref": "#/components/schemas/PaginatedMappingSubclassSerializerResponse"
                                 }
                             }
                         },
@@ -11245,6 +11299,30 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "INVALIDPAGESIZE": {
+                                        "value": {
+                                            "type": "/errors/invalid-page-size",
+                                            "title": "Invalid Page Size",
+                                            "status": 400,
+                                            "detail": "Invalid Page Size",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PAGE_SIZE"
+                                        },
+                                        "summary": "INVALID_PAGE_SIZE"
+                                    },
+                                    "PAGESIZETOOLARGE": {
+                                        "value": {
+                                            "type": "/errors/page-size-too-large",
+                                            "title": "Page Size Too Large",
+                                            "status": 400,
+                                            "detail": "Page Size Too Large",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PAGE_SIZE_TOO_LARGE"
+                                        },
+                                        "summary": "PAGE_SIZE_TOO_LARGE"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -11268,7 +11346,7 @@
                                 }
                             }
                         },
-                        "description": "VALIDATION_ERROR"
+                        "description": "INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -29972,11 +30050,19 @@
                     "enabled": {
                         "type": "boolean",
                         "description": "Whether the enricher is enabled"
+                    },
+                    "for_eclass_subtypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Subtypes of the entry classes this enricher applies to"
                     }
                 },
                 "required": [
                     "class_name",
                     "enabled",
+                    "for_eclass_subtypes",
                     "name"
                 ]
             },
@@ -31826,10 +31912,15 @@
                     "name": {
                         "type": "string",
                         "description": "The display name of the mapping"
+                    },
+                    "mapping_count": {
+                        "type": "integer",
+                        "description": "How many mappings of this type are saved"
                     }
                 },
                 "required": [
                     "class_name",
+                    "mapping_count",
                     "name"
                 ]
             },
@@ -33013,6 +33104,35 @@
                     "total_pages"
                 ]
             },
+            "PaginatedEnrichmentSubclassSerializerResponse": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EnrichmentSubclass"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "results",
+                    "total_pages"
+                ]
+            },
             "PaginatedEntryClassSerializerCountResponse": {
                 "type": "object",
                 "properties": {
@@ -33151,6 +33271,35 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/HistoryEvent"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "results",
+                    "total_pages"
+                ]
+            },
+            "PaginatedMappingSubclassSerializerResponse": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "description": "Current page number"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Total number of items"
+                    },
+                    "total_pages": {
+                        "type": "integer",
+                        "description": "Total number of pages"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MappingSubclass"
                         }
                     }
                 },

@@ -11,7 +11,7 @@ class URLScanMapping(ClassMapping):
     into the appropriate CRADLE entry classes.
     """
 
-    display_name = "urlscan"
+    display_name = "URLScan"
     external_type_field = "observable_type"
 
     # URLScan observable type choices

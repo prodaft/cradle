@@ -11,7 +11,7 @@ class OpenCTIMapping(ClassMapping):
     into the appropriate CRADLE entry classes.
     """
 
-    display_name = "opencti"
+    display_name = "OpenCTI"
     external_type_field = "observable_type"
 
     # OpenCTI STIX Cyber Observable type choices

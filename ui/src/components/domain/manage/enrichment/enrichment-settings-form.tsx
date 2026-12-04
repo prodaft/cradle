@@ -1,4 +1,7 @@
-import { SettingsSaveButton } from '@/components/base/settings-header-actions/settings-header-actions';
+import {
+    SettingsHeaderActionsPortal,
+    SettingsSaveButton,
+} from '@/components/base/settings-header-actions/settings-header-actions';
 import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
 import {
@@ -15,21 +18,20 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { invalidate, queryKeys } from '@/hooks/query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {} from '@phosphor-icons/react';
-import { $api, fetchClient } from '@services/openapi/client';
+import { fetchClient } from '@services/openapi/client';
 import { fetchNdjson } from '@services/openapi/ndjson-stream';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import startCase from 'lodash/startCase';
 import { useEffect, useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Controller, useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import * as z from 'zod';
 
 interface EnrichmentSettingsFormProps {
-    enrichment_class: string;
+    enricher: components['schemas']['EnrichmentSettings'];
 }
 
 type PatchedEnrichmentSettingsRequest =
@@ -96,9 +98,10 @@ const createEnrichmentSchema = (form_fields: FormFields) => {
 };
 
 export default function EnrichmentSettingsForm({
-    enrichment_class,
+    enricher,
 }: EnrichmentSettingsFormProps) {
     const formId = useId();
+    const enricherType = enricher.enricher_type ?? '';
     const fetchClasses = useMutation({
         mutationFn: async (q: string) => {
             const results = await fetchNdjson({
@@ -124,7 +127,7 @@ export default function EnrichmentSettingsForm({
             const { error, response } = await fetchClient.PATCH(
                 '/enrichers/{enricher_type}/',
                 {
-                    params: { path: { enricher_type: enrichment_class } },
+                    params: { path: { enricher_type: enricherType } },
                     body: formatted_data,
                 },
             );
@@ -132,13 +135,15 @@ export default function EnrichmentSettingsForm({
         },
         meta: {
             successMessage: 'Enrichment settings saved successfully',
+            invalidateQueries: invalidate(
+                queryKeys.enrichment.enrichers.list(),
+                queryKeys.enrichment.enrichers.details(),
+            ),
         },
     });
     const [validationSchema, setValidationSchema] = useState(
         createEnrichmentSchema({}),
     );
-    const [headerContainer, setHeaderContainer] = useState<HTMLDivElement | null>(null);
-
     const form = useForm<z.infer<ReturnType<typeof createEnrichmentSchema>>>({
         resolver: ((values, context, options) =>
             zodResolver(validationSchema)(values, context, options)) as any,
@@ -155,64 +160,39 @@ export default function EnrichmentSettingsForm({
         formState: { isSubmitting, isDirty },
     } = form;
 
-    const { data: enrichmentSettings, isLoading } = $api.useQuery(
-        'get',
-        '/enrichers/{enricher_type}/',
-        {
-            params: { path: { enricher_type: enrichment_class } },
-        },
-        {
-            enabled: !!enrichment_class,
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
-            },
-        },
-    );
-
     useEffect(() => {
-        if (enrichmentSettings) {
-            const sd = enrichmentSettings;
-            const formFields = (sd.form_fields ?? {}) as FormFields;
-            const savedSettings = (sd.settings ?? {}) as Record<
-                string,
-                string | number | boolean | undefined
-            >;
-            setValidationSchema(createEnrichmentSchema(formFields));
+        const formFields = (enricher.form_fields ?? {}) as FormFields;
+        const savedSettings = (enricher.settings ?? {}) as Record<
+            string,
+            string | number | boolean | undefined
+        >;
+        setValidationSchema(createEnrichmentSchema(formFields));
 
-            const initialSettings: Record<string, string | number | boolean> = {};
-            Object.entries(formFields).forEach(([key, field]) => {
-                if (field.type === 'boolean') {
-                    initialSettings[key] = savedSettings[key] ?? false;
-                } else {
-                    initialSettings[key] = savedSettings[key] ?? '';
-                }
-            });
+        const initialSettings: Record<string, string | number | boolean> = {};
+        Object.entries(formFields).forEach(([key, field]) => {
+            if (field.type === 'boolean') {
+                initialSettings[key] = savedSettings[key] ?? false;
+            } else {
+                initialSettings[key] = savedSettings[key] ?? '';
+            }
+        });
 
-            const eclassesDetail = sd.for_eclasses ?? [];
-            const formattedEclasses = eclassesDetail.map((eclass) => ({
-                value: eclass.subtype,
-                label: eclass.subtype,
-            }));
+        const eclassesDetail = enricher.for_eclasses ?? [];
+        const formattedEclasses = eclassesDetail.map((eclass) => ({
+            value: eclass.subtype,
+            label: eclass.subtype,
+        }));
 
-            const values = {
-                for_eclasses: formattedEclasses,
-                enabled: sd.enabled || false,
-                settings: initialSettings,
-                id: sd.id,
-            };
-            reset(values);
-        }
-    }, [enrichmentSettings, reset]);
+        const values = {
+            for_eclasses: formattedEclasses,
+            enabled: enricher.enabled || false,
+            settings: initialSettings,
+            id: enricher.id,
+        };
+        reset(values);
+    }, [enricher, reset]);
 
-    useEffect(() => {
-        if (enrichmentSettings === undefined && !isLoading && enrichment_class) {
-            toast.error('Failed to load enrichment settings');
-        }
-    }, [enrichmentSettings, isLoading, enrichment_class]);
-
-    const displayName = enrichmentSettings?.display_name ?? '';
-    const formFields = (enrichmentSettings?.form_fields ?? {}) as FormFields;
+    const formFields = (enricher.form_fields ?? {}) as FormFields;
 
     const onSubmit = async (
         values: z.infer<ReturnType<typeof createEnrichmentSchema>>,
@@ -447,154 +427,120 @@ export default function EnrichmentSettingsForm({
         });
     };
 
-    if (isLoading) {
-        return (
-            <div className='flex items-center justify-center min-h-screen animate-pulse text-foreground'>
-                Loading enrichment settings...
-            </div>
-        );
-    }
-
     return (
-        <div className='w-full h-full'>
-            {/* Header Section */}
-            <div className='px-4 py-4 flex flex-wrap items-end justify-between gap-2'>
-                <div>
-                    <h2 className='text-2xl font-bold tracking-tight'>
-                        {displayName} Settings
-                    </h2>
-                    <p className='text-muted-foreground'>
-                        Manage configuration for {displayName}
-                    </p>
-                </div>
-                <div ref={setHeaderContainer} className='flex items-center' />
-            </div>
-            <div className='px-4'>
-                <Separator
-                    data-orientation='horizontal'
-                    role='none'
-                    className='mt-2 mb-4 lg:mb-6'
+        <>
+            <SettingsHeaderActionsPortal>
+                <SettingsSaveButton
+                    isDirty={isDirty}
+                    saving={isSubmitting}
+                    form={formId}
                 />
-            </div>
+            </SettingsHeaderActionsPortal>
+            <form id={formId} onSubmit={form.handleSubmit(onSubmit)}>
+                <div className='flex flex-col gap-6'>
+                    {/* General Information */}
+                    <FieldSet id='general'>
+                        <div className='space-y-4'>
+                            <FieldLegend className='mb-0'>
+                                General Information
+                            </FieldLegend>
+                            <Separator className='mt-4' />
+                        </div>
+                        <FieldGroup className='gap-4'>
+                            <Controller
+                                name='enabled'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor='enabled'>
+                                                Enabled
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Enable or disable this enrichment source
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <Switch
+                                            id='enabled'
+                                            name={field.name}
+                                            checked={field.value ?? false}
+                                            onCheckedChange={field.onChange}
+                                            className='self-start md:self-center'
+                                            aria-invalid={fieldState.invalid}
+                                            aria-describedby={
+                                                fieldState.invalid
+                                                    ? 'enabled-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError className='text-sm mt-1'>
+                                                {fieldState.error?.message}
+                                            </FieldError>
+                                        )}
+                                    </Field>
+                                )}
+                            />
 
-            {/* Content Area */}
-            <div className='px-4 pb-4'>
-                {headerContainer &&
-                    createPortal(
-                        <SettingsSaveButton
-                            isDirty={isDirty}
-                            saving={isSubmitting}
-                            form={formId}
-                        />,
-                        headerContainer,
-                    )}
-                <form id={formId} onSubmit={form.handleSubmit(onSubmit)}>
-                    <div className='flex flex-col gap-6'>
-                        {/* General Information */}
-                        <FieldSet id='general'>
+                            <Separator />
+
+                            <Controller
+                                name='for_eclasses'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor='for_eclasses'>
+                                                Entry Classes
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Entry classes to apply this enrichment
+                                                to
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <div className='w-64 shrink-0 self-start md:self-center'>
+                                            <MultiCombobox
+                                                value={field.value ?? []}
+                                                placeholder='Select entry classes...'
+                                                searchOnOpen
+                                                onSearch={fetchClasses.mutateAsync}
+                                                onChange={field.onChange}
+                                                emptyText='No entry classes found'
+                                                inputProps={{ id: 'for_eclasses' }}
+                                            />
+                                        </div>
+                                        {fieldState.invalid && (
+                                            <FieldError className='text-sm mt-1'>
+                                                {fieldState.error?.message}
+                                            </FieldError>
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                        </FieldGroup>
+                    </FieldSet>
+
+                    {Object.keys(formFields).length > 0 && (
+                        <FieldSet id='settings'>
                             <div className='space-y-4'>
                                 <FieldLegend className='mb-0'>
-                                    General Information
+                                    Enrichment Parameters
                                 </FieldLegend>
                                 <Separator className='mt-4' />
                             </div>
                             <FieldGroup className='gap-4'>
-                                <Controller
-                                    name='enabled'
-                                    control={control}
-                                    render={({ field, fieldState }) => (
-                                        <Field
-                                            orientation='responsive'
-                                            data-invalid={fieldState.invalid}
-                                        >
-                                            <FieldContent>
-                                                <FieldLabel htmlFor='enabled'>
-                                                    Enabled
-                                                </FieldLabel>
-                                                <FieldDescription>
-                                                    Enable or disable this enrichment
-                                                    source
-                                                </FieldDescription>
-                                            </FieldContent>
-                                            <Switch
-                                                id='enabled'
-                                                name={field.name}
-                                                checked={field.value ?? false}
-                                                onCheckedChange={field.onChange}
-                                                className='self-start md:self-center'
-                                                aria-invalid={fieldState.invalid}
-                                                aria-describedby={
-                                                    fieldState.invalid
-                                                        ? 'enabled-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            {fieldState.invalid && (
-                                                <FieldError className='text-sm mt-1'>
-                                                    {fieldState.error?.message}
-                                                </FieldError>
-                                            )}
-                                        </Field>
-                                    )}
-                                />
-
-                                <Separator />
-
-                                <Controller
-                                    name='for_eclasses'
-                                    control={control}
-                                    render={({ field, fieldState }) => (
-                                        <Field
-                                            orientation='responsive'
-                                            data-invalid={fieldState.invalid}
-                                        >
-                                            <FieldContent>
-                                                <FieldLabel htmlFor='for_eclasses'>
-                                                    Entry Classes
-                                                </FieldLabel>
-                                                <FieldDescription>
-                                                    Entry classes to apply this
-                                                    enrichment to
-                                                </FieldDescription>
-                                            </FieldContent>
-                                            <div className='w-64 shrink-0 self-start md:self-center'>
-                                                <MultiCombobox
-                                                    value={field.value ?? []}
-                                                    placeholder='Select entry classes...'
-                                                    searchOnOpen
-                                                    onSearch={fetchClasses.mutateAsync}
-                                                    onChange={field.onChange}
-                                                    emptyText='No entry classes found'
-                                                    inputProps={{ id: 'for_eclasses' }}
-                                                />
-                                            </div>
-                                            {fieldState.invalid && (
-                                                <FieldError className='text-sm mt-1'>
-                                                    {fieldState.error?.message}
-                                                </FieldError>
-                                            )}
-                                        </Field>
-                                    )}
-                                />
+                                {renderSettingsFields()}
                             </FieldGroup>
                         </FieldSet>
-
-                        {Object.keys(formFields).length > 0 && (
-                            <FieldSet id='settings'>
-                                <div className='space-y-4'>
-                                    <FieldLegend className='mb-0'>
-                                        Enrichment Parameters
-                                    </FieldLegend>
-                                    <Separator className='mt-4' />
-                                </div>
-                                <FieldGroup className='gap-4'>
-                                    {renderSettingsFields()}
-                                </FieldGroup>
-                            </FieldSet>
-                        )}
-                    </div>
-                </form>
-            </div>
-        </div>
+                    )}
+                </div>
+            </form>
+        </>
     );
 }

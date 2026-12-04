@@ -80,42 +80,61 @@ class EnrichmentRequestObjectMixin:
 
 @extend_schema_view(
     get=extend_schema(
-        summary="Get enrichment subclasses",
-        description="Returns a list of all subclasses of BaseEnricher with their names.",
+        operation_id="enrichers_list",
+        summary="List enrichment subclasses",
+        description="Returns a paginated list of the subclasses of BaseEnricher, ordered by name, with whether each is enabled and the entry classes it applies to.",
         parameters=[
             search_parameter("Search enrichment types by display name or class name."),
+            *pagination_parameters(),
         ],
         responses={
-            200: EnrichmentSubclassSerializer(many=True),
-            **get_error_responses(include_validation_error=True),
+            200: TotalPagesPagination().get_paginated_response_serializer(EnrichmentSubclassSerializer),
+            **get_error_responses(
+                CoreErrorCodes.INVALID_PAGE_SIZE,
+                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                include_validation_error=True,
+            ),
         },
     )
 )
 class EnrichmentSubclassesAPIView(APIView):
-    """DRF API view that returns all BaseEnricher subclasses with their names."""
+    """DRF API view that lists the BaseEnricher subclasses, a page at a time."""
 
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+    pagination_class = TotalPagesPagination
 
     def get(self, request: Request, *args, **kwargs) -> Response:
-        subclasses = BaseEnricher.__subclasses__()
-
-        enabled_enrichers = set(EnricherSettings.objects.filter(enabled=True).values_list("enricher_type", flat=True))
-
-        subclass_data = [
-            {
-                "class": subclass.__name__,
-                "name": subclass.display_name,
-                "enabled": subclass.__name__ in enabled_enrichers,
-            }
-            for subclass in subclasses
-        ]
-
-        subclass_data = filter_matching(
-            subclass_data, request.query_params.get("search"), lambda s: [s["name"], s["class"]]
+        subclasses = filter_matching(
+            BaseEnricher.__subclasses__(),
+            request.query_params.get("search"),
+            lambda subclass: [subclass.display_name, subclass.__name__],
         )
+        subclasses.sort(key=lambda subclass: (subclass.display_name or subclass.__name__).casefold())
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(subclasses, request)
+
+        saved = {
+            s.enricher_type: s
+            for s in EnricherSettings.objects.filter(
+                enricher_type__in=[subclass.__name__ for subclass in page]
+            ).prefetch_related("for_eclasses")
+        }
+
+        subclass_data = []
+        for subclass in page:
+            stored = saved.get(subclass.__name__)
+            subclass_data.append(
+                {
+                    "class": subclass.__name__,
+                    "name": subclass.display_name,
+                    "enabled": bool(stored and stored.enabled),
+                    "for_eclass_subtypes": sorted(c.subtype for c in stored.for_eclasses.all()) if stored else [],
+                }
+            )
 
         serializer = EnrichmentSubclassSerializer(subclass_data, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(serializer.data)
 
 
 @extend_schema_view(
@@ -129,7 +148,7 @@ class EnrichmentSubclassesAPIView(APIView):
     ),
     patch=extend_schema(
         summary="Update enrichment settings",
-        description="Create or update enrichment settings for a specific enricher type.",
+        description="Create or update enrichment settings for a specific enricher type. An enricher can only be enabled once its required settings are filled in.",
         request=EnrichmentSettingsSerializer,
         responses={
             200: EnrichmentSettingsSerializer,

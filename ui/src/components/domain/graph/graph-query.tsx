@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { XIcon } from 'lucide-react';
 import { type RefObject, ComponentType } from 'react';
-import type Sigma from 'sigma';
+import type { GraphSigma } from './graph';
 import GraphControl from './graph-control';
 import { type Edge, type EdgeRelation, type Node } from './graph-filter-utils';
 
@@ -49,7 +49,7 @@ interface GraphQueryProps {
     edges: Edge[];
     activePanel: 'explorer' | 'display' | 'filters';
     onClosePanel: () => void;
-    sigmaRef: RefObject<{ sigma: Sigma } | null>;
+    sigmaRef: RefObject<GraphSigma | null>;
     onLoadingChange?: (isLoading: boolean) => void;
     onFetchProgressChange?: (progress: FetchProgress | null) => void;
     onFetchControlsReady?: (controls: {

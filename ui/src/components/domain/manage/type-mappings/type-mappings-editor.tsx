@@ -1,3 +1,4 @@
+import { SettingsSaveButton } from '@/components/base/settings-header-actions/settings-header-actions';
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
 import { SelectContent } from '@/components/custom/select';
@@ -42,7 +43,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useNdjsonQuery } from '@/hooks/query';
+import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
 import { useBulkAction } from '@/hooks/use-bulk-action';
 import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -106,8 +107,7 @@ interface ValidationErrors {
 
 interface TypeMappingsEditorProps {
     id: string;
-    name?: string;
-    onSave?: () => void;
+    name: string;
 }
 
 interface InternalClassComboboxProps {
@@ -230,7 +230,9 @@ const buildRowsFromMappings = (
     return [...mappedRows, buildEmptyRow(definitions)];
 };
 
-const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
+const refreshTypes = invalidate(queryKeys.typeMappings.list());
+
+const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
     const [rows, setRows] = useState<MappingRow[]>([]);
     const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
     const initializedRef = useRef<string | null>(null);
@@ -249,16 +251,16 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
 
     const {
         data: mappings,
-        isLoading: isMappingsLoading,
+        isFetchedAfterMount: isMappingsFetched,
         refetch: refetchMappings,
     } = $api.useQuery(
         'get',
         '/mappings/{class_name}/',
         { params: { path: { class_name: id } } },
-        { meta: { showErrorToast: true } },
+        { refetchOnMount: 'always', meta: { showErrorToast: true } },
     );
 
-    const isPageLoading = isKeysLoading || isClassesLoading || isMappingsLoading;
+    const isPageLoading = isKeysLoading || isClassesLoading || !isMappingsFetched;
 
     const columnDefinitions = useMemo<ColumnDefinitions | null>(() => {
         if (!mappingKeys || !entryClasses) return null;
@@ -295,6 +297,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         },
         meta: {
             successMessage: 'Mapping deleted successfully',
+            invalidateQueries: refreshTypes,
         },
     });
 
@@ -316,6 +319,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
         mutationFn: sendMapping,
         meta: {
             successMessage: 'Mapping saved successfully',
+            invalidateQueries: refreshTypes,
         },
     });
 
@@ -334,7 +338,7 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
             partial: (done, failed) =>
                 `Saved ${pluralize(done, 'mapping')}, ${failed} failed`,
         },
-        { onSuccess: () => onSave?.() },
+        { meta: { invalidateQueries: refreshTypes } },
     );
 
     const allColumns = columnDefinitions
@@ -361,12 +365,12 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
     };
 
     useEffect(() => {
-        if (!columnDefinitions || !mappings) return;
+        if (!columnDefinitions || !mappings || !isMappingsFetched) return;
         if (initializedRef.current === id) return;
 
         initializedRef.current = id;
         setRows(buildRowsFromMappings(mappings, columnDefinitions));
-    }, [id, columnDefinitions, mappings]);
+    }, [id, columnDefinitions, mappings, isMappingsFetched]);
 
     const validateCell = (column: string, value: any, rowIndex: number) => {
         if (!columnDefinitions) return null;
@@ -547,7 +551,6 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                             : r,
                     ),
                 );
-                onSave?.();
             },
         });
     };
@@ -594,11 +597,11 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
     return (
         <div className='w-full h-full flex flex-col'>
             {/* Header Section */}
-            <div className='flex items-center justify-between gap-4 px-4 pt-4'>
+            <div className='flex flex-wrap items-end justify-between gap-2 px-4 pt-4'>
                 <div className='flex flex-col gap-0.5'>
                     <div className='flex items-center gap-3'>
                         <h2 className='text-2xl font-bold tracking-tight'>
-                            Edit Type Mappings{name ? `: ${name}` : ''}
+                            Edit Type Mappings: {name}
                         </h2>
                         <div className='flex items-center gap-2'>
                             <Badge variant='secondary'>
@@ -617,6 +620,19 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                     <p className='text-muted-foreground'>
                         Manage data type transformations
                     </p>
+                </div>
+                <div className='flex items-center gap-2'>
+                    {unsavedChanges > 0 && (
+                        <Button variant='outline' onClick={discard}>
+                            <Undo2 />
+                            Discard
+                        </Button>
+                    )}
+                    <SettingsSaveButton
+                        isDirty={unsavedChanges > 0}
+                        saving={saveAllMappings.isPending}
+                        onSave={saveAll}
+                    />
                 </div>
             </div>
 
@@ -875,24 +891,6 @@ const TypeMappingsEditor = ({ id, name, onSave }: TypeMappingsEditorProps) => {
                             ))}
                         </TableBody>
                     </Table>
-                </div>
-
-                {/* Action buttons at the bottom */}
-                <div className='flex justify-end gap-2 mt-4'>
-                    {unsavedChanges > 0 && (
-                        <Button variant='outline' onClick={discard}>
-                            <Undo2 />
-                            Discard Changes
-                        </Button>
-                    )}
-                    <Button
-                        variant='default'
-                        onClick={saveAll}
-                        disabled={!rows.some((row) => row.edited)}
-                    >
-                        <Save />
-                        Save Changes
-                    </Button>
                 </div>
                 <ScrollBar orientation='horizontal' />
             </ScrollArea>

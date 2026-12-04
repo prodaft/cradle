@@ -1,7 +1,7 @@
 import { ActionBarSearch } from '@/components/base/action-bar-controls/action-bar-controls';
 import { type RefObject, ComponentType, useMemo, useState } from 'react';
-import type Sigma from 'sigma';
 import ExplorerPanel, { ColorDot, displayName } from './explorer-panel';
+import type { GraphSigma } from './graph';
 import { type Edge, type EdgeRelation, type Node } from './graph-filter-utils';
 import GraphFilters from './graph-filters';
 import GraphSettings from './graph-settings';
@@ -49,7 +49,7 @@ interface GraphControlProps {
     nodes: Node[];
     edges: Edge[];
     activePanel: 'explorer' | 'display' | 'filters';
-    sigmaRef: RefObject<{ sigma: Sigma } | null>;
+    sigmaRef: RefObject<GraphSigma | null>;
     selectedEntries: Set<Entry>;
     setSelectedEntries: (entries: Set<Entry>) => void;
     onLoadingChange?: (isLoading: boolean) => void;
@@ -102,7 +102,7 @@ export default function GraphControl({
     }, [nodes, draft]);
 
     const focusNode = (node: Node) => {
-        const sigma = sigmaRef.current?.sigma;
+        const sigma = sigmaRef.current;
         const data = sigma?.getNodeDisplayData(node.id);
         if (!sigma || !data) return; // not drawn, such as when filtered out
         const camera = sigma.getCamera();

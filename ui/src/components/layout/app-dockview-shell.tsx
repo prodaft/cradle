@@ -400,9 +400,11 @@ function splitPanelRight(
 
 function usePanelRuntimeState(api: DockviewPanelApi): {
     isActive: boolean;
+    hasBeenVisible: boolean;
 } {
     const [state, setState] = useState(() => ({
         isActive: api.isActive,
+        hasBeenVisible: api.isVisible,
     }));
 
     useEffect(() => {
@@ -410,8 +412,12 @@ function usePanelRuntimeState(api: DockviewPanelApi): {
             setState((current) => {
                 const next = {
                     isActive: api.isActive,
+                    hasBeenVisible: current.hasBeenVisible || api.isVisible,
                 };
-                if (current.isActive === next.isActive) {
+                if (
+                    current.isActive === next.isActive &&
+                    current.hasBeenVisible === next.hasBeenVisible
+                ) {
                     return current;
                 }
                 return next;
@@ -420,10 +426,12 @@ function usePanelRuntimeState(api: DockviewPanelApi): {
 
         update();
         const activeSub = api.onDidActiveChange(update);
+        const visibilitySub = api.onDidVisibilityChange(update);
         const groupSub = api.onDidGroupChange(update);
 
         return () => {
             activeSub.dispose();
+            visibilitySub.dispose();
             groupSub.dispose();
         };
     }, [api]);
@@ -479,17 +487,13 @@ const RoutePanel: React.FunctionComponent<IDockviewPanelProps<AppRouteTabParams>
     props,
 ) => {
     const outerRouter = useRouter();
-    const { isActive } = usePanelRuntimeState(props.api);
+    const { isActive, hasBeenVisible } = usePanelRuntimeState(props.api);
     const href = props.params.href;
     const panelRouterRef = useRef<ReturnType<typeof createPanelRouter> | null>(null);
     if (!panelRouterRef.current) {
         panelRouterRef.current = createPanelRouter(href);
     }
     const panelRouter = panelRouterRef.current;
-
-    useEffect(() => {
-        void panelRouter.load();
-    }, [panelRouter]);
 
     useEffect(() => {
         const current = locationHref(panelRouter.state.location);
@@ -510,9 +514,14 @@ const RoutePanel: React.FunctionComponent<IDockviewPanelProps<AppRouteTabParams>
                             panelApi={props.api}
                         />
                         <NavbarBreadcrumb title={props.params.tabTitle ?? ''} />
-                        <Suspense fallback={<PageLoader fill='container' />}>
-                            <Matches />
-                        </Suspense>
+                        {/* Background tabs (e.g. restored from the saved layout in a new
+                            browser tab) mount on first show, so they don't fetch data or open
+                            live-note sessions. Matches loads the panel router on mount. */}
+                        {hasBeenVisible && (
+                            <Suspense fallback={<PageLoader fill='container' />}>
+                                <Matches />
+                            </Suspense>
+                        )}
                     </RouterContextProvider>
                 </DockPanelTabProvider>
             </DockPanelActiveProvider>

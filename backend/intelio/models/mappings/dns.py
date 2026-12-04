@@ -15,7 +15,7 @@ class DNSMapping(ClassMapping):
     - CIRCLPDNSEnricher: Passive DNS queries.
     """
 
-    display_name = "dns"
+    display_name = "DNS"
     external_type_field = "record_type"
 
     # DNS record type choices

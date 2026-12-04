@@ -51,8 +51,17 @@ export const queryKeys = {
         apiDetails: () => apiKey('/files/{file_id}/'),
     },
 
+    // Type mappings
+    typeMappings: {
+        list: () => apiKey('/mappings/'),
+    },
+
     // Enrichment
     enrichment: {
+        enrichers: {
+            list: () => apiKey('/enrichers/'),
+            details: () => apiKey('/enrichers/{enricher_type}/'),
+        },
         requests: {
             lists: () => apiKey('/enrichments/'),
         },

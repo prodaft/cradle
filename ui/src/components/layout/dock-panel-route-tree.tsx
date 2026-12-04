@@ -50,6 +50,9 @@ const ReportsList = lazy(() => import('@/components/domain/reports/reports-list'
 const ManageEnrichmentList = lazy(
     () => import('@/components/domain/manage/enrichment/manage-enrichment-list'),
 );
+const EnrichmentSettingsPage = lazy(
+    () => import('@/components/domain/manage/enrichment/enrichment-settings-page'),
+);
 const EntitiesList = lazy(
     () => import('@/components/domain/manage/entities/entities-list'),
 );
@@ -73,6 +76,9 @@ const ReportTemplatePage = lazy(
 );
 const TypeMappingsList = lazy(
     () => import('@/components/domain/manage/type-mappings/type-mappings-list'),
+);
+const TypeMappingPage = lazy(
+    () => import('@/components/domain/manage/type-mappings/type-mapping-page'),
 );
 const TeamsList = lazy(() => import('@/components/domain/manage/teams/teams-list'));
 const TeamSettingsPage = lazy(
@@ -122,6 +128,18 @@ const reportTemplatesSearch = z.object({
     templates_page: z.coerce.number().optional(),
     templates_pagesize: z.coerce.number().optional(),
     templates_search: z.string().optional(),
+});
+
+const mappingTypesSearch = z.object({
+    mappings_page: z.coerce.number().optional(),
+    mappings_pagesize: z.coerce.number().optional(),
+    mappings_search: z.string().optional(),
+});
+
+const enrichersSearch = z.object({
+    enrichers_page: z.coerce.number().optional(),
+    enrichers_pagesize: z.coerce.number().optional(),
+    enrichers_search: z.string().optional(),
 });
 
 const rootRoute = createRootRoute({
@@ -418,8 +436,20 @@ const legacyEntryTypeRoute = createRoute({
 const typeMappingsRoute = createRoute({
     getParentRoute: () => manageAuthRoute,
     path: 'type-mappings',
-    validateSearch: tabSearch,
+    component: Outlet,
+});
+
+const typeMappingsIndexRoute = createRoute({
+    getParentRoute: () => typeMappingsRoute,
+    path: '/',
+    validateSearch: mappingTypesSearch,
     component: TypeMappingsList,
+});
+
+const typeMappingRoute = createRoute({
+    getParentRoute: () => typeMappingsRoute,
+    path: '$id',
+    component: TypeMappingPage,
 });
 
 const manageSettingsRoute = createRoute({
@@ -452,8 +482,20 @@ const reportTemplateRoute = createRoute({
 const adminEnrichmentRoute = createRoute({
     getParentRoute: () => manageAuthRoute,
     path: 'enrichment',
-    validateSearch: tabSearch,
+    component: Outlet,
+});
+
+const adminEnrichmentIndexRoute = createRoute({
+    getParentRoute: () => adminEnrichmentRoute,
+    path: '/',
+    validateSearch: enrichersSearch,
     component: ManageEnrichmentList,
+});
+
+const adminEnricherRoute = createRoute({
+    getParentRoute: () => adminEnrichmentRoute,
+    path: '$id',
+    component: EnrichmentSettingsPage,
 });
 
 const notFoundRoute = createRoute({
@@ -487,13 +529,19 @@ export const panelRouteTree = rootRoute.addChildren([
                     entryClassesIndexRoute,
                     entryClassRoute,
                 ]),
-                typeMappingsRoute,
+                typeMappingsRoute.addChildren([
+                    typeMappingsIndexRoute,
+                    typeMappingRoute,
+                ]),
                 manageSettingsRoute,
                 reportTemplatesRoute.addChildren([
                     reportTemplatesIndexRoute,
                     reportTemplateRoute,
                 ]),
-                adminEnrichmentRoute,
+                adminEnrichmentRoute.addChildren([
+                    adminEnrichmentIndexRoute,
+                    adminEnricherRoute,
+                ]),
             ]),
         ]),
         notFoundRoute,

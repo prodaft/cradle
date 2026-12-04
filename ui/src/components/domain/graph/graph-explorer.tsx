@@ -15,8 +15,7 @@ import {
     useState,
 } from 'react';
 import { usePanelRef } from 'react-resizable-panels';
-import type Sigma from 'sigma';
-import Graph from './graph';
+import Graph, { type GraphSigma } from './graph';
 import { type EdgeRelation, filterGraph, type Node } from './graph-filter-utils';
 import GraphQuery from './graph-query';
 
@@ -25,8 +24,6 @@ interface GraphConfig {
     linkWidthCoefficient: number;
     showLinks?: boolean;
     curvedLinks?: boolean;
-    scaleLinksOnZoom?: boolean;
-    showLinkWidthLegend?: boolean;
     simulationGravity: number;
     simulationRepulsion: number;
     simulationLinkSpring: number;
@@ -70,8 +67,6 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
         linkWidthCoefficient: 1,
         showLinks: true,
         curvedLinks: false,
-        scaleLinksOnZoom: false,
-        showLinkWidthLegend: false,
         simulationGravity: 0.15,
         simulationRepulsion: 0,
         simulationLinkSpring: 0.6,
@@ -86,7 +81,7 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
     const [isLoading, setIsLoading] = useState(true);
     const [fetchProgress, setFetchProgress] = useState<FetchProgress | null>(null);
     const [fetchControls, setFetchControls] = useState<FetchControls | null>(null);
-    const sigmaRef = useRef<{ sigma: Sigma } | null>(null);
+    const sigmaRef = useRef<GraphSigma | null>(null);
     const queryPanelRef = usePanelRef();
 
     const handleLoadingChange = useCallback((loading: boolean) => {

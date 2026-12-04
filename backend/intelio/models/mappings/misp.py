@@ -11,7 +11,7 @@ class MISPMapping(ClassMapping):
     into the appropriate CRADLE entry classes.
     """
 
-    display_name = "misp"
+    display_name = "MISP"
     external_type_field = "attribute_type"
 
     # MISP attribute type choices

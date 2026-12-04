@@ -11,7 +11,7 @@ class MWDBMapping(ClassMapping):
     into the appropriate CRADLE entry classes.
     """
 
-    display_name = "mwdb"
+    display_name = "MWDB"
     external_type_field = "artifact_type"
 
     # MWDB artifact type choices

@@ -12,8 +12,6 @@ interface GraphConfig {
     linkWidthCoefficient: number;
     showLinks?: boolean;
     curvedLinks?: boolean;
-    scaleLinksOnZoom?: boolean;
-    showLinkWidthLegend?: boolean;
     simulationGravity: number;
     simulationRepulsion: number;
     simulationLinkSpring: number;
@@ -318,31 +316,6 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                     }}
                                 />
                             </Field>
-
-                            <div className='border-t pt-3 space-y-2'>
-                                <Field orientation='horizontal'>
-                                    <FieldContent>
-                                        <FieldLabel
-                                            htmlFor='scaleLinksOnZoom'
-                                            className='text-xs'
-                                        >
-                                            Scale links on zoom
-                                        </FieldLabel>
-                                    </FieldContent>
-                                    <Switch
-                                        id='scaleLinksOnZoom'
-                                        size='sm'
-                                        checked={config.scaleLinksOnZoom ?? false}
-                                        onCheckedChange={(checked) =>
-                                            setConfig((prev) => ({
-                                                ...prev,
-                                                scaleLinksOnZoom: checked,
-                                            }))
-                                        }
-                                        className='self-start md:self-center'
-                                    />
-                                </Field>
-                            </div>
                         </FieldGroup>
                     </ScrollArea>
                 </TabsContent>

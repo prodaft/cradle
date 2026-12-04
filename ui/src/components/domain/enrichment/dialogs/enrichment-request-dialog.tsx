@@ -135,7 +135,7 @@ export default function EnrichmentRequestDialog({
     const { data: enrichers, isLoading } = $api.useQuery(
         'get',
         '/enrichers/',
-        undefined,
+        { params: { query: { page_size: 200 } } },
         {
             enabled: open,
             meta: {
@@ -144,7 +144,7 @@ export default function EnrichmentRequestDialog({
         },
     );
 
-    const enricherTypes: ComboboxOption[] = (enrichers ?? [])
+    const enricherTypes: ComboboxOption[] = (enrichers?.results ?? [])
         .filter((enricher) => enricher.enabled)
         .map((enricher) => ({
             value: enricher.class_name,

@@ -29,9 +29,10 @@ interface SettingsPageLayoutProps {
     description: ReactNode;
     /** Header buttons shown before the portal target that forms fill (e.g. Save). */
     actions?: ReactNode;
-    tabs: readonly SettingsTab[];
-    tab: string | undefined;
-    onTabChange: (tab: string) => void;
+    /** Tab list; omit for a page with a single section, which then shows no tab bar. */
+    tabs?: readonly SettingsTab[];
+    tab?: string;
+    onTabChange?: (tab: string) => void;
     /** Heading and separator above the tab content; omit for none. */
     section?: { title: ReactNode; description: ReactNode };
     /** Extra classes for the tab content container. */
@@ -42,8 +43,8 @@ interface SettingsPageLayoutProps {
 }
 
 /**
- * Shell of a tabbed settings page: heading, description and header actions, the tab
- * list, and the scrolling tab content. Forms render their Save buttons into the header
+ * Shell of a settings page: heading, description and header actions, an optional tab
+ * list, and the scrolling content. Forms render their Save buttons into the header
  * through `SettingsHeaderActionsPortal`.
  */
 export function SettingsPageLayout({
@@ -90,19 +91,21 @@ export function SettingsPageLayout({
                 )}
             </div>
             <div className='flex flex-1 flex-col space-y-2 overflow-hidden mt-4'>
-                <Tabs value={tab} onValueChange={onTabChange}>
-                    <TabsList className='flex-nowrap overflow-x-auto overflow-y-hidden w-full md:w-fit min-w-0 justify-start md:justify-center [&>button]:shrink-0 [&>button]:flex-none'>
-                        {tabs.map((item) => {
-                            const TabIcon = item.icon;
-                            return (
-                                <TabsTrigger key={item.id} value={item.id}>
-                                    <TabIcon />
-                                    {item.label}
-                                </TabsTrigger>
-                            );
-                        })}
-                    </TabsList>
-                </Tabs>
+                {tabs && (
+                    <Tabs value={tab} onValueChange={onTabChange}>
+                        <TabsList className='flex-nowrap overflow-x-auto overflow-y-hidden w-full md:w-fit min-w-0 justify-start md:justify-center [&>button]:shrink-0 [&>button]:flex-none'>
+                            {tabs.map((item) => {
+                                const TabIcon = item.icon;
+                                return (
+                                    <TabsTrigger key={item.id} value={item.id}>
+                                        <TabIcon />
+                                        {item.label}
+                                    </TabsTrigger>
+                                );
+                            })}
+                        </TabsList>
+                    </Tabs>
+                )}
                 <div className='flex w-full overflow-y-hidden p-1'>
                     <div className='flex flex-1 flex-col'>
                         <ScrollArea className='faded-bottom h-full w-full pb-12'>

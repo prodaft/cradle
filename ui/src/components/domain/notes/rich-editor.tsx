@@ -72,6 +72,7 @@ import {
     keymap,
     lineNumbers,
     rectangularSelection,
+    ViewPlugin,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { GFM } from '@lezer/markdown';
@@ -79,7 +80,6 @@ import {
     additionalMarkdownSyntaxTags,
     baseSyntaxHighlights,
     clickLinkHandler,
-    defaultClickLinkHandler,
     markdownTags,
     prosemarkBaseThemeSetup,
     prosemarkBasicSetup,
@@ -693,9 +693,7 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
             languageExtension,
             ...(!source
                 ? [
-                      (prosemarkBasicSetup() as Extension[]).filter(
-                          (ext) => ext !== defaultClickLinkHandler,
-                      ),
+                      prosemarkBasicSetup(),
                       prosemarkBaseThemeSetup(),
                       htmlBlockExtension,
                       codeBlockCopyExtension,
@@ -703,9 +701,16 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                       revealAfterPointerSelection,
                       titleLineExtension,
                       clickLinkHandler.of(openExternalLink),
-                      EditorView.domEventHandlers({
-                          click: onLinkClick,
-                          auxclick: onLinkClick,
+                      EditorView.domEventHandlers({ click: onLinkClick }),
+                      ViewPlugin.define((view) => {
+                          view.contentDOM.addEventListener('auxclick', onLinkClick);
+                          return {
+                              destroy: () =>
+                                  view.contentDOM.removeEventListener(
+                                      'auxclick',
+                                      onLinkClick,
+                                  ),
+                          };
                       }),
                       baseSyntaxHighlights,
                   ]

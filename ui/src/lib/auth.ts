@@ -46,6 +46,7 @@ const ADMIN_MANAGE_PATHS = [
     '/manage/users',
     '/manage/settings',
     '/manage/report-templates',
+    '/manage/enrichment',
 ];
 // Team leads need not be managers, so team pages and entity settings stay open to everyone;
 // the API decides what each user may see there.
