@@ -1,0 +1,393 @@
+import { SearchInput } from '@/components/base/search-input/search-input';
+import {
+    SettingsHeaderActionsPortal,
+    SettingsSaveButton,
+} from '@/components/base/settings-header-actions/settings-header-actions';
+import { Badge } from '@/components/custom/badge';
+import { DataTable } from '@/components/custom/data-table/data-table';
+import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
+import { SelectContent } from '@/components/custom/select';
+import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
+import { Button } from '@/components/ui/button';
+import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { queryKeys } from '@/hooks/query';
+import { useBulkSave } from '@/hooks/use-bulk-action';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
+import {
+    EMPTY_SEARCH_STATE,
+    FREE_TEXT_SCHEMA,
+    type SearchState,
+} from '@/lib/search-query/search-schema';
+import {} from '@phosphor-icons/react';
+import { $api, fetchClient } from '@services/openapi/client';
+import type { components } from '@services/openapi/schema';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+
+type AccessUser = components['schemas']['AccessUser'];
+type AccessLevel = (typeof ACCESS_OPTIONS)[number]['value'];
+
+interface EntityPermissionsFormProps {
+    entityId: number;
+}
+
+interface EntityUserRow {
+    userId: string;
+    shortId: string;
+    username: string;
+    effectiveAccess: AccessLevel;
+    teams: AccessUser['teams'];
+}
+
+export default function EntityPermissionsForm({
+    entityId,
+}: EntityPermissionsFormProps) {
+    const queryClient = useQueryClient();
+    const [appliedSearch, setAppliedSearch] = useState('');
+    const [originalAccess, setOriginalAccess] = useState<Record<string, AccessLevel>>(
+        {},
+    );
+    const [currentAccess, setCurrentAccess] = useState<Record<string, AccessLevel>>({});
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
+
+    const accessMapsRef = useRef({
+        original: {} as Record<string, AccessLevel>,
+        current: {} as Record<string, AccessLevel>,
+    });
+    accessMapsRef.current.original = originalAccess;
+    accessMapsRef.current.current = currentAccess;
+
+    const hydratedRef = useRef(false);
+
+    const {
+        data: entityAccess,
+        isPending,
+        isFetching,
+        isError,
+        isSuccess,
+        refetch,
+    } = $api.useQuery(
+        'get',
+        '/entities/{entity_id}/access/users/',
+        {
+            params: {
+                path: { entity_id: entityId },
+                query: {
+                    page: paging.page,
+                    page_size: paging.pageSize,
+                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                },
+            },
+        },
+        { enabled: !!entityId, refetchOnWindowFocus: false, refetchOnReconnect: false },
+    );
+
+    const totalPages = Math.max(1, entityAccess?.total_pages ?? 1);
+
+    const userRows: EntityUserRow[] = useMemo(() => {
+        const results = entityAccess?.results ?? [];
+        return results
+            .filter(
+                (
+                    access,
+                ): access is AccessUser & { user: NonNullable<AccessUser['user']> } =>
+                    Boolean(access.user?.id),
+            )
+            .map((access) => {
+                const userId = access.user.id as string;
+                return {
+                    userId,
+                    shortId: userId.slice(0, 8),
+                    username: access.user.username ?? '',
+                    effectiveAccess: access.effective_access_type,
+                    teams: access.teams,
+                };
+            });
+    }, [entityAccess?.results]);
+
+    useLayoutEffect(() => {
+        hydratedRef.current = false;
+        setOriginalAccess({});
+        setCurrentAccess({});
+        setAppliedSearch('');
+        setPage(1);
+    }, [entityId, setPage]);
+
+    useLayoutEffect(() => {
+        setPage(1);
+    }, [appliedSearch, setPage]);
+
+    useEffect(() => {
+        if (isSuccess && entityAccess !== undefined) {
+            hydratedRef.current = true;
+        }
+    }, [isSuccess, entityAccess]);
+
+    useEffect(() => {
+        if (!entityAccess) return;
+        const lastPage = Math.max(1, entityAccess.total_pages ?? 1);
+        setPage((p) => Math.min(p, lastPage));
+    }, [entityAccess?.total_pages, entityAccess, setPage]);
+
+    useEffect(() => {
+        if (!entityAccess) return;
+
+        const results = entityAccess.results;
+        if (!results) return;
+
+        const prevOriginal = accessMapsRef.current.original;
+        const prevCurrent = accessMapsRef.current.current;
+        const nextOriginal = { ...prevOriginal };
+        const nextCurrent = { ...prevCurrent };
+
+        for (const access of results as AccessUser[]) {
+            const userId = access.user?.id;
+            if (!userId) continue;
+            const server = access.access_type;
+            const orig = prevOriginal[userId];
+            const cur = prevCurrent[userId];
+            const isRowDirty = orig !== undefined && cur !== undefined && orig !== cur;
+            if (isRowDirty) {
+                nextOriginal[userId] = orig;
+                nextCurrent[userId] = cur;
+            } else {
+                nextOriginal[userId] = server;
+                nextCurrent[userId] = server;
+            }
+        }
+
+        setOriginalAccess(nextOriginal);
+        setCurrentAccess(nextCurrent);
+    }, [entityAccess]);
+
+    const updateAccess = useCallback((userId: string, access: AccessLevel) => {
+        setCurrentAccess((prev) => ({
+            ...prev,
+            [userId]: access,
+        }));
+    }, []);
+
+    const isDirty = useMemo(() => {
+        const keys = new Set([
+            ...Object.keys(originalAccess),
+            ...Object.keys(currentAccess),
+        ]);
+        for (const userId of keys) {
+            if (originalAccess[userId] !== currentAccess[userId]) return true;
+        }
+        return false;
+    }, [originalAccess, currentAccess]);
+
+    const saveAccess = useBulkSave(
+        async (userId) => {
+            const { error, response } = await fetchClient.PUT(
+                '/entities/{entity_id}/access/users/{user_id}/',
+                {
+                    params: { path: { user_id: userId, entity_id: entityId } },
+                    body: { access_type: accessMapsRef.current.current[userId]! },
+                },
+            );
+            if (error) throw { response, error };
+        },
+        'Permissions updated successfully',
+        {
+            onSuccess: ({ done }) => {
+                const current = accessMapsRef.current.current;
+                setOriginalAccess((prev) => ({
+                    ...prev,
+                    ...Object.fromEntries(
+                        done.map((userId) => [userId, current[userId]!]),
+                    ),
+                }));
+            },
+            onSettled: () =>
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.access.entityUsers(entityId),
+                }),
+        },
+    );
+
+    const save = () => {
+        const changed = Object.keys(currentAccess).filter(
+            (userId) => currentAccess[userId] !== originalAccess[userId],
+        );
+        saveAccess.mutate(changed);
+    };
+
+    const emptyMessage = appliedSearch
+        ? 'No users found matching your search'
+        : 'No users available';
+
+    const searchState = useMemo<SearchState>(
+        () =>
+            appliedSearch
+                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
+                : EMPTY_SEARCH_STATE,
+        [appliedSearch],
+    );
+    const applySearch = useCallback((state: SearchState) => {
+        setAppliedSearch(state.q ?? '');
+    }, []);
+
+    const columns = useMemo<DataTableColumnDef<EntityUserRow>[]>(
+        () => [
+            {
+                accessorKey: 'shortId',
+                header: 'ID',
+                meta: { label: 'ID' },
+                cell: ({ row }) => (
+                    <span className='text-muted-foreground'>
+                        {row.original.shortId}
+                    </span>
+                ),
+                size: 60,
+            },
+            {
+                accessorKey: 'username',
+                header: 'User',
+                meta: { label: 'User' },
+                cell: ({ row }) => (
+                    <span className='font-medium'>{row.original.username}</span>
+                ),
+                size: 200,
+            },
+            {
+                accessorKey: 'effectiveAccess',
+                header: 'Effective access',
+                meta: { label: 'Effective access' },
+                cell: ({ row }) => {
+                    const { effectiveAccess, teams } = row.original;
+                    const label =
+                        ACCESS_OPTIONS.find((o) => o.value === effectiveAccess)
+                            ?.label ?? effectiveAccess;
+                    return (
+                        <div className='flex flex-wrap items-center gap-1.5 text-sm'>
+                            <Badge
+                                variant={
+                                    effectiveAccess === 'none' ? 'outline' : 'secondary'
+                                }
+                            >
+                                {label}
+                            </Badge>
+                            {teams.map((team) => (
+                                <span key={team.id} className='text-muted-foreground'>
+                                    via {team.name} (
+                                    {ACCESS_OPTIONS.find(
+                                        (o) => o.value === team.access_type,
+                                    )?.label ?? team.access_type}
+                                    )
+                                </span>
+                            ))}
+                        </div>
+                    );
+                },
+            },
+            {
+                id: 'access',
+                header: 'Direct access',
+                meta: { label: 'Direct access' },
+                enableHiding: false,
+                cell: ({ row }) => {
+                    const { userId } = row.original;
+                    const value = currentAccess[userId] ?? 'none';
+                    return (
+                        <div onClick={(e) => e.stopPropagation()}>
+                            <Select
+                                items={ACCESS_OPTIONS}
+                                value={value}
+                                onValueChange={(v) =>
+                                    v !== null && updateAccess(userId, v as AccessLevel)
+                                }
+                                disabled={saveAccess.isPending}
+                            >
+                                <SelectTrigger className='w-[140px]'>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {ACCESS_OPTIONS.map((option) => (
+                                        <SelectItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    );
+                },
+                size: 160,
+            },
+        ],
+        [currentAccess, updateAccess, saveAccess.isPending],
+    );
+
+    const table = useServerTable({
+        ...paging,
+        data: userRows,
+        columns,
+        pageCount: totalPages,
+        rowCount: entityAccess?.count,
+        getRowId: (row) => row.userId,
+    });
+
+    if (isPending && !hydratedRef.current) {
+        return (
+            <div className='flex items-center justify-center min-h-[200px] text-foreground'>
+                <Spinner className='size-10' />
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <div className='flex flex-col items-center justify-center min-h-[200px] gap-3 text-foreground'>
+                <p className='text-sm text-muted-foreground'>
+                    Failed to load permissions.
+                </p>
+                <Button type='button' onClick={() => refetch()}>
+                    Retry
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <SettingsHeaderActionsPortal>
+                <SettingsSaveButton
+                    isDirty={isDirty}
+                    saving={saveAccess.isPending}
+                    onSave={save}
+                />
+            </SettingsHeaderActionsPortal>
+            <DataTable
+                table={table}
+                density='compact'
+                emptyMessage={emptyMessage}
+                showPagination={(entityAccess?.count ?? 0) > 0 || isFetching}
+                isLoading={hydratedRef.current && isFetching && !entityAccess}
+                toolbarEnd={<DataTableViewOptions table={table} />}
+            >
+                <SearchInput
+                    schema={FREE_TEXT_SCHEMA}
+                    value={searchState}
+                    onApply={applySearch}
+                    placeholder='Search users...'
+                />
+            </DataTable>
+        </>
+    );
+}
