@@ -42,6 +42,7 @@ const EnrichmentResults = lazy(
 );
 const FilesList = lazy(() => import('@/components/domain/files/files-list'));
 const GraphExplorer = lazy(() => import('@/components/domain/graph/graph-explorer'));
+const HomePage = lazy(() => import('@/components/domain/home/home-page'));
 const NotesLayout = lazy(() => import('@/components/domain/notes/notes-layout'));
 const NotesList = lazy(() => import('@/components/domain/notes/notes-list'));
 const NoteViewer = lazy(() => import('@/components/domain/notes/note-viewer'));
@@ -150,7 +151,7 @@ const indexRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/',
     beforeLoad: () => {
-        throw redirect({ to: '/notes', replace: true });
+        throw redirect({ to: '/home', replace: true });
     },
 });
 
@@ -158,6 +159,12 @@ const authenticatedRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: '_authenticated',
     component: Outlet,
+});
+
+const homeRoute = createRoute({
+    getParentRoute: () => authenticatedRoute,
+    path: 'home',
+    component: HomePage,
 });
 
 const notesRoute = createRoute({
@@ -507,6 +514,7 @@ const notFoundRoute = createRoute({
 export const panelRouteTree = rootRoute.addChildren([
     indexRoute,
     authenticatedRoute.addChildren([
+        homeRoute,
         notesRoute.addChildren([notesIndexRoute, noteRoute]),
         reportsRoute,
         filesRoute,

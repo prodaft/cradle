@@ -54,6 +54,7 @@ import {
     FileBarChart,
     FileCog,
     FileText,
+    House,
     Layers,
     LayoutDashboard,
     Link2,
@@ -91,6 +92,7 @@ const TAB_ICONS: Record<DockPanelTabIcon, LucideIcon> = {
     enrichment: Sparkles,
     'fleeting-note': Feather,
     files: Archive,
+    home: House,
     manage: Crown,
     'manage-enrichment': Sparkles,
     'manage-entities': Building2,
@@ -283,7 +285,7 @@ function parseAppHref(href: string): { to: string; search?: Record<string, unkno
 
 /**
  * Whether `href` is an app page that belongs in a tab. Auth pages (`/login`, `/signup`, ...)
- * render outside the dock and would bounce a logged-in user to `/notes`.
+ * render outside the dock and would bounce a logged-in user to `/home`.
  */
 function isPanelHref(router: AnyRouter, href: string): boolean {
     const [matchedRoutes, , foundRoute] = router.getMatchedRoutes(

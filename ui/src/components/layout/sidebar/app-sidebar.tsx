@@ -13,6 +13,7 @@ import {
     FileCog,
     FileText,
     HelpCircle,
+    House,
     Layers,
     Link2,
     Network,
@@ -85,6 +86,12 @@ export function AppSidebar({
 
     const navMain = [
         {
+            title: 'Home',
+            url: '/home',
+            icon: House,
+            isActive: isActive('/home'),
+        },
+        {
             title: 'Notes',
             url: '/notes',
             icon: FileText,
@@ -132,7 +139,7 @@ export function AppSidebar({
                 className={`flex flex-col gap-2 pt-4 ${useExpandedLogo ? 'items-start px-4 pb-2' : 'items-center px-2 pb-2'}`}
             >
                 <Link
-                    to='/notes'
+                    to='/home'
                     className={
                         useExpandedLogo ? 'flex w-full justify-start' : 'shrink-0'
                     }

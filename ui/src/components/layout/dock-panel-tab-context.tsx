@@ -15,6 +15,7 @@ export type DockPanelTabIcon =
     | 'enrichment'
     | 'fleeting-note'
     | 'files'
+    | 'home'
     | 'manage'
     | 'manage-enrichment'
     | 'manage-entities'

@@ -26,6 +26,7 @@ function subscribeSlot(listener: () => void): () => void {
 
 /** Labels for static path segments, keyed by the path up to and including them. */
 const SEGMENT_LABELS: Record<string, { label: string; link?: boolean }> = {
+    '/home': { label: 'Home', link: true },
     '/notes': { label: 'Notes', link: true },
     '/reports': { label: 'Reports', link: true },
     '/files': { label: 'Files', link: true },

@@ -21,6 +21,7 @@ import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDigestDataRouteImport } from './routes/_authenticated/digest-data'
 import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
+import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedKnowledgeGraphRouteImport } from './routes/_authenticated/knowledge-graph'
 import { Route as AuthenticatedManageRouteImport } from './routes/_authenticated/manage'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
@@ -117,6 +118,11 @@ const AuthenticatedEnrichmentRoute = AuthenticatedEnrichmentRouteImport.update({
 const AuthenticatedFilesRoute = AuthenticatedFilesRouteImport.update({
   id: '/files',
   path: '/files',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedKnowledgeGraphRoute =
@@ -357,6 +363,7 @@ export interface FileRoutesByFullPath {
   '/digest-data': typeof AuthenticatedDigestDataRouteWithChildren
   '/enrichment': typeof AuthenticatedEnrichmentRouteWithChildren
   '/files': typeof AuthenticatedFilesRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/knowledge-graph': typeof AuthenticatedKnowledgeGraphRoute
   '/manage': typeof AuthenticatedManageRouteWithChildren
   '/notes': typeof AuthenticatedNotesRouteWithChildren
@@ -405,6 +412,7 @@ export interface FileRoutesByTo {
   '/signup': typeof AuthSignupRoute
   '/$': typeof AuthenticatedSplatRoute
   '/files': typeof AuthenticatedFilesRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/knowledge-graph': typeof AuthenticatedKnowledgeGraphRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/_authenticated/digest-data': typeof AuthenticatedDigestDataRouteWithChildren
   '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRouteWithChildren
   '/_authenticated/files': typeof AuthenticatedFilesRoute
+  '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/knowledge-graph': typeof AuthenticatedKnowledgeGraphRoute
   '/_authenticated/manage': typeof AuthenticatedManageRouteWithChildren
   '/_authenticated/notes': typeof AuthenticatedNotesRouteWithChildren
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
     | '/digest-data'
     | '/enrichment'
     | '/files'
+    | '/home'
     | '/knowledge-graph'
     | '/manage'
     | '/notes'
@@ -550,6 +560,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/$'
     | '/files'
+    | '/home'
     | '/knowledge-graph'
     | '/reports'
     | '/settings'
@@ -593,6 +604,7 @@ export interface FileRouteTypes {
     | '/_authenticated/digest-data'
     | '/_authenticated/enrichment'
     | '/_authenticated/files'
+    | '/_authenticated/home'
     | '/_authenticated/knowledge-graph'
     | '/_authenticated/manage'
     | '/_authenticated/notes'
@@ -727,6 +739,13 @@ declare module '@tanstack/react-router' {
       path: '/files'
       fullPath: '/files'
       preLoaderRoute: typeof AuthenticatedFilesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/home': {
+      id: '/_authenticated/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AuthenticatedHomeRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/knowledge-graph': {
@@ -1250,6 +1269,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDigestDataRoute: typeof AuthenticatedDigestDataRouteWithChildren
   AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRouteWithChildren
   AuthenticatedFilesRoute: typeof AuthenticatedFilesRoute
+  AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedKnowledgeGraphRoute: typeof AuthenticatedKnowledgeGraphRoute
   AuthenticatedManageRoute: typeof AuthenticatedManageRouteWithChildren
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRouteWithChildren
@@ -1263,6 +1283,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDigestDataRoute: AuthenticatedDigestDataRouteWithChildren,
   AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRouteWithChildren,
   AuthenticatedFilesRoute: AuthenticatedFilesRoute,
+  AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedKnowledgeGraphRoute: AuthenticatedKnowledgeGraphRoute,
   AuthenticatedManageRoute: AuthenticatedManageRouteWithChildren,
   AuthenticatedNotesRoute: AuthenticatedNotesRouteWithChildren,

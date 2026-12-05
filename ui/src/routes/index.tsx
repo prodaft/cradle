@@ -11,7 +11,7 @@ export const Route = createFileRoute('/')({
         }
 
         throw redirect({
-            to: '/notes',
+            to: '/home',
             replace: true,
         });
     },

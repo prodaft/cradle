@@ -34,6 +34,12 @@ declare module '*.webp' {
     export default content;
 }
 
+// Any file as its URL (Vite's ?url suffix).
+declare module '*?url' {
+    const content: string;
+    export default content;
+}
+
 // ============================================================================
 // CSS imports
 // ============================================================================
