@@ -4,7 +4,7 @@ from entries.models import Entry
 
 from ..exceptions import NoAccessToEntriesException
 from ..models import Note
-from ..pipeline.access_control import AccessControlTask
+from ..pipeline.steps import AccessControlTask
 from .utils import NotesTestCase
 
 

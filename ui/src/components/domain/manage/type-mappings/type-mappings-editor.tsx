@@ -2,6 +2,8 @@ import { SettingsSaveButton } from '@/components/base/settings-header-actions/se
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
 import { SelectContent } from '@/components/custom/select';
+import PageBar from '@/components/layout/page-bar';
+import PageBarButton from '@/components/layout/page-bar-button';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -596,44 +598,39 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
 
     return (
         <div className='w-full h-full flex flex-col'>
+            <PageBar>
+                {unsavedChanges > 0 && (
+                    <PageBarButton label='Discard' onClick={discard}>
+                        <Undo2 />
+                    </PageBarButton>
+                )}
+                <SettingsSaveButton
+                    isDirty={unsavedChanges > 0}
+                    saving={saveAllMappings.isPending}
+                    onSave={saveAll}
+                />
+            </PageBar>
             {/* Header Section */}
-            <div className='flex flex-wrap items-end justify-between gap-2 px-4 pt-4'>
-                <div className='flex flex-col gap-0.5'>
-                    <div className='flex items-center gap-3'>
-                        <h2 className='text-2xl font-bold tracking-tight'>
-                            Edit Type Mappings: {name}
-                        </h2>
-                        <div className='flex items-center gap-2'>
-                            <Badge variant='secondary'>
-                                {pluralize(totalMappings, 'mapping')}
+            <div className='flex flex-col gap-0.5 px-4 pt-4'>
+                <div className='flex items-center gap-3'>
+                    <h2 className='text-2xl font-bold tracking-tight'>{name}</h2>
+                    <div className='flex items-center gap-2'>
+                        <Badge variant='secondary'>
+                            {pluralize(totalMappings, 'mapping')}
+                        </Badge>
+                        {unsavedChanges > 0 && (
+                            <Badge
+                                variant='outline'
+                                className='text-warning border-warning'
+                            >
+                                {unsavedChanges} unsaved
                             </Badge>
-                            {unsavedChanges > 0 && (
-                                <Badge
-                                    variant='outline'
-                                    className='text-warning border-warning'
-                                >
-                                    {unsavedChanges} unsaved
-                                </Badge>
-                            )}
-                        </div>
+                        )}
                     </div>
-                    <p className='text-muted-foreground'>
-                        Manage data type transformations
-                    </p>
                 </div>
-                <div className='flex items-center gap-2'>
-                    {unsavedChanges > 0 && (
-                        <Button variant='outline' onClick={discard}>
-                            <Undo2 />
-                            Discard
-                        </Button>
-                    )}
-                    <SettingsSaveButton
-                        isDirty={unsavedChanges > 0}
-                        saving={saveAllMappings.isPending}
-                        onSave={saveAll}
-                    />
-                </div>
+                <p className='text-muted-foreground'>
+                    Manage data type transformations
+                </p>
             </div>
 
             <ScrollArea className='rounded-lg bg-muted/5 p-4 flex-1 h-[70vh]'>

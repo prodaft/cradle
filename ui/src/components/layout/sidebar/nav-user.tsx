@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/sidebar';
 
 export function NavUser() {
-    const { isMobile, state } = useSidebar();
+    const { isMobile, setOpenMobile } = useSidebar();
     const { isLoggedIn } = useAuthActions();
     const { role } = useAuthState();
     const { data: profile } = $api.useQuery(
@@ -31,7 +31,6 @@ export function NavUser() {
     );
     const { logOut } = useAuthActions();
     const router = useRouter();
-    const isCollapsed = state === 'collapsed';
 
     const handleLogout = async () => {
         await logOut();
@@ -39,6 +38,7 @@ export function NavUser() {
     };
 
     const handleSettings = () => {
+        setOpenMobile(false);
         router.navigate({ to: '/settings' });
     };
 
@@ -94,8 +94,9 @@ export function NavUser() {
                         align='end'
                         sideOffset={4}
                     >
-                        {/* Show user info as menu item when sidebar is collapsed */}
-                        {isCollapsed && !isMobile && (
+                        {/* The desktop rail has no room for the user info, so the menu
+                            shows it */}
+                        {!isMobile && (
                             <>
                                 <DropdownMenuItem className='hover:bg-transparent focus:bg-transparent'>
                                     <User />

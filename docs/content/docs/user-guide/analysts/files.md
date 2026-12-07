@@ -11,9 +11,10 @@ searched, and connected to related artifacts.
 
 ## Add files to a note
 Use the file picker in the editor or paste directly from the clipboard. Uploaded
-files appear in the attachments table below the editor, where you can insert a
-reference into the note, copy a reference, or delete the file. All uploaded
-files can also be browsed in the `Files` panel.
+files are listed in the note's **Files** section, which the paperclip button at
+the top of the note opens beside the editor. There you can insert a reference
+into the note, copy a reference, or delete the file. All uploaded files can also
+be browsed in the `Files` panel.
 
 ## File dashboards
 Click a file in the `Files` panel, or in a dashboard's `Files` tab, to open its

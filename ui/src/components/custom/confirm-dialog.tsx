@@ -27,8 +27,9 @@ interface ConfirmDialogProps {
 }
 
 /**
- * Confirmation alert dialog for list actions ("Confirm Deletion" by default), with an
- * optional type-to-confirm field. The typed text is cleared whenever the dialog closes.
+ * Confirmation alert dialog, set up for deletion by default ("Confirm Deletion"), with
+ * an optional type-to-confirm field. The typed text is cleared whenever the dialog
+ * closes.
  */
 export function ConfirmDialog({
     open,

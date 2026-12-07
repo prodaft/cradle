@@ -1,4 +1,4 @@
-import PageHeader from '@/components/base/page-header';
+import PageHeader from '@/components/base/page-header/page-header';
 import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';

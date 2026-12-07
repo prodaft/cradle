@@ -55,8 +55,9 @@ settings and may be overridden per user by an administrator. Storage bucket
 size also applies.
 
 Files can be uploaded using the file selection button in the editor or by
-pasting from the clipboard. Uploaded files appear in a table below the editor
-where you can insert references, copy references, or delete files.
+pasting from the clipboard. Uploaded files are listed in the note's **Files**
+section, which the paperclip button at the top of the note opens beside the
+editor. From there you can insert references, copy references, or delete files.
 
 If a file is an image, it renders in the note when you prepend its reference
 with an exclamation mark, for example `![image][image.png]`.
@@ -70,9 +71,13 @@ connected to each other, and a note that links no entities adds no connections.
 
 If an edit to a published note adds a link CRADLE can't use, such as an
 unknown entry class or an entity that doesn't exist, the edit is still saved,
-but the note is marked **Invalid**. Click the status in the editor's bottom bar
-to see every problem link with its line, and click one to jump to it. Until
-the problems are fixed, the note keeps the links it had at its last valid save.
+but the note is marked **Invalid**. Click **invalid links** in the editor's
+bottom bar to open the **Issues** panel under the editor. It lists every problem
+link with its line and what is wrong; filter it by kind of problem, step through
+the links with the arrow buttons, or click one to jump to it. While editing, a
+link can be fixed from its row: **Unlink** keeps only its text, and a mistyped
+entry class offers **Change to** the class it most likely meant. Until the
+problems are fixed, the note keeps the links it had at its last valid save.
 
 ## Fleeting notes
 

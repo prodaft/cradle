@@ -40,4 +40,5 @@ linked to. Tabs list:
 - **Warnings** and **Errors**: everything skipped or refused while processing.
 
 Relations and notes are only listed when you can access them. While a digest
-is still processing, the page refreshes until it finishes.
+is still processing, the page refreshes until it finishes. To delete the
+digest, use the **⋯** menu at the top right of the page.

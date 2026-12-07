@@ -1,13 +1,14 @@
-"""Tests for PresignedUploadFlow."""
+"""Tests for file_transfer.uploads: the presigned upload flow and the cleanup of expired uploads."""
 
 import uuid
 from datetime import timedelta
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, call, patch
 
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from file_transfer.models import FileReference, PendingUpload
+from file_transfer.storage import DigestStorage, FileTransferStorage
 from file_transfer.uploads.exceptions import (
     InvalidFileNameException,
     QuotaExceededException,
@@ -19,6 +20,8 @@ from file_transfer.uploads.flows import (
     check_upload_quota,
     sanitize_upload_filename,
 )
+from file_transfer.uploads.tasks import cleanup_all_expired_uploads, cleanup_expired_upload_generic
+from intelio.models import PendingDigestUpload
 from management.settings import FileSettings
 from user.models import CradleUser
 
@@ -149,3 +152,106 @@ class SanitizeUploadFilenameTest(SimpleTestCase):
         with self.assertRaises(InvalidFileNameException):
             sanitize_upload_filename("..")
         self.assertEqual(len(clean("x" * 500)), 255)
+
+
+@patch("file_transfer.uploads.models.delete_object")
+class ExpiredUploadCleanupTests(TestCase):
+    """Expired pending uploads lose their stored object and their row; live ones stay."""
+
+    def setUp(self):
+        self.user = CradleUser.objects.create_user(
+            username="cleanup_u", email="cleanup_u@example.com", password="test-pass-123"
+        )
+
+    def pending(self, model=PendingUpload, *, expired):
+        upload_id = uuid.uuid4()
+        return model.objects.create(
+            id=upload_id,
+            object_key=f"{self.user.id}/{upload_id}",
+            file_name="doc.txt",
+            user=self.user,
+            expires_at=timezone.now() + timedelta(minutes=-1 if expired else 10),
+        )
+
+    def test_expired_upload_is_deleted_with_its_object(self, mock_delete):
+        upload = self.pending(expired=True)
+
+        cleanup_expired_upload_generic(str(upload.id), "file_transfer.PendingUpload", "cradle-files")
+
+        self.assertFalse(PendingUpload.objects.filter(pk=upload.pk).exists())
+        mock_delete.assert_called_once_with("cradle-files", upload.object_key)
+
+    def test_live_upload_is_kept(self, mock_delete):
+        upload = self.pending(expired=False)
+
+        cleanup_expired_upload_generic(str(upload.id), "file_transfer.PendingUpload", "cradle-files")
+
+        self.assertTrue(PendingUpload.objects.filter(pk=upload.pk).exists())
+        mock_delete.assert_not_called()
+
+    def test_upload_already_gone_is_ignored(self, mock_delete):
+        cleanup_expired_upload_generic(str(uuid.uuid4()), "file_transfer.PendingUpload", "cradle-files")
+
+        mock_delete.assert_not_called()
+
+    def test_row_is_deleted_when_the_object_cannot_be(self, mock_delete):
+        mock_delete.side_effect = RuntimeError("storage down")
+        upload = self.pending(expired=True)
+
+        with self.assertLogs("file_transfer.uploads.models", "ERROR"):
+            cleanup_expired_upload_generic(str(upload.id), "file_transfer.PendingUpload", "cradle-files")
+
+        self.assertFalse(PendingUpload.objects.filter(pk=upload.pk).exists())
+
+    def test_invalid_model_path_is_ignored(self, mock_delete):
+        upload = self.pending(expired=True)
+
+        for model_path in ("PendingUpload", "file_transfer.NoSuchModel"):
+            with self.subTest(model_path), self.assertLogs("django.request", "ERROR"):
+                cleanup_expired_upload_generic(str(upload.id), model_path, "cradle-files")
+
+        self.assertTrue(PendingUpload.objects.filter(pk=upload.pk).exists())
+        mock_delete.assert_not_called()
+
+    def test_periodic_cleanup_removes_every_expired_upload(self, mock_delete):
+        expired_file, live_file = self.pending(expired=True), self.pending(expired=False)
+        expired_digest = self.pending(PendingDigestUpload, expired=True)
+        live_digest = self.pending(PendingDigestUpload, expired=False)
+
+        cleanup_all_expired_uploads()
+
+        self.assertEqual(list(PendingUpload.objects.values_list("id", flat=True)), [live_file.id])
+        self.assertEqual(list(PendingDigestUpload.objects.values_list("id", flat=True)), [live_digest.id])
+        self.assertCountEqual(
+            mock_delete.call_args_list,
+            [
+                call(FileTransferStorage.bucket_name, expired_file.object_key),
+                call(DigestStorage.bucket_name, expired_digest.object_key),
+            ],
+        )
+
+    def test_periodic_cleanup_continues_after_a_failure(self, mock_delete):
+        for model in (PendingUpload, PendingDigestUpload):
+            self.pending(model, expired=True)
+            self.pending(model, expired=True)
+        failed = {}
+
+        def fail_first_of_each_kind(upload_id, model_path, bucket_name):
+            if model_path not in failed:
+                failed[model_path] = uuid.UUID(upload_id)
+                raise RuntimeError("database error")
+            return cleanup_expired_upload_generic(upload_id, model_path, bucket_name)
+
+        with (
+            patch("file_transfer.uploads.tasks.cleanup_expired_upload_generic", side_effect=fail_first_of_each_kind),
+            self.assertLogs("django.request", "ERROR"),
+        ):
+            cleanup_all_expired_uploads()
+
+        self.assertEqual(
+            list(PendingUpload.objects.values_list("id", flat=True)), [failed["file_transfer.PendingUpload"]]
+        )
+        self.assertEqual(
+            list(PendingDigestUpload.objects.values_list("id", flat=True)), [failed["intelio.PendingDigestUpload"]]
+        )
+        self.assertEqual(mock_delete.call_count, 2)

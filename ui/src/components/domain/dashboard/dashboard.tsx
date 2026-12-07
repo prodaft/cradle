@@ -46,7 +46,7 @@ function EntryDashboard() {
 
     return (
         <DashboardLayout
-            prefix={entry.type ? (entry.subtype ?? entry.type) : undefined}
+            tag={entry.type ? (entry.subtype ?? entry.type) : undefined}
             title={entry.name}
             description={entry.description}
             tabs={DASHBOARD_ITEMS}

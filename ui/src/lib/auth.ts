@@ -15,30 +15,13 @@ function getRole(): string {
     return getStorageItem('role') || '';
 }
 
-/**
- * Check if user is an admin
- * This matches the logic in AuthProvider but works outside React context
- *
- * Used in router beforeLoad hooks where React context is not available.
- * For components, use useAuthState().isAdmin instead.
- *
- * @returns true if user is an admin
- */
-function isAdmin(): boolean {
-    return getRole() === 'admin';
+/** Whether the role is admin, as AuthProvider's isAdmin. */
+function isAdmin(role: string): boolean {
+    return role === 'admin';
 }
 
-/**
- * Check if user is a manager or admin
- * This matches the logic in AuthProvider but works outside React context
- *
- * Used in router beforeLoad hooks where React context is not available.
- * For components, use useAuthState().isManager instead.
- *
- * @returns true if user is a manager or admin
- */
-function isManager(): boolean {
-    const role = getRole();
+/** Whether the role is manager or admin, as AuthProvider's isManager. */
+function isManager(role: string): boolean {
     return role === 'manager' || role === 'admin';
 }
 
@@ -53,14 +36,15 @@ const ADMIN_MANAGE_PATHS = [
 const TEAM_MANAGE_PATHS = [/^\/manage\/teams(\/|$)/, /^\/manage\/entities\/[^/]+\/?$/];
 
 /**
- * Whether the current user may open a page under /manage.
+ * Whether a user may open a page under /manage: admin pages need admin, team pages and
+ * entity settings are open to everyone, and the rest needs manager.
  *
- * Used in router beforeLoad hooks: admin pages need admin, team pages and entity settings
- * are open to everyone, and the rest needs manager.
+ * The role defaults to the stored one, for router beforeLoad hooks where React context
+ * is not available; components pass useAuthState().role.
  */
-export function canOpenManagePath(path: string): boolean {
-    if (ADMIN_MANAGE_PATHS.some((p) => path.startsWith(p))) return isAdmin();
-    return isManager() || TEAM_MANAGE_PATHS.some((pattern) => pattern.test(path));
+export function canOpenManagePath(path: string, role: string = getRole()): boolean {
+    if (ADMIN_MANAGE_PATHS.some((p) => path.startsWith(p))) return isAdmin(role);
+    return isManager(role) || TEAM_MANAGE_PATHS.some((pattern) => pattern.test(path));
 }
 
 type UserRole = components['schemas']['UserRoleEnum'];

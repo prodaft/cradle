@@ -1,5 +1,5 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
-import TableActionsButton from '@/components/base/table-actions-button';
+import TableActionsButton from '@/components/base/table-actions-button/table-actions-button';
 import {
     ActionBar,
     ActionBarClose,

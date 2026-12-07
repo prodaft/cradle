@@ -1,5 +1,6 @@
-import { PageLoader } from '@/components/base/page-loader';
-import { NotificationsPanel } from '@/components/domain/notifications';
+import PageLoader from '@/components/base/page-loader/page-loader';
+import NotificationsPanel from '@/components/domain/notifications/notifications-panel';
+import SearchDialog from '@/components/domain/search/search-command';
 import { AppDockviewShell } from '@/components/layout/app-dockview-shell';
 import { AppSidebar } from '@/components/layout/sidebar/app-sidebar';
 import {
@@ -13,15 +14,15 @@ import { useNotificationSocket } from '@/hooks/use-notification-socket';
 import { $api } from '@services/openapi/client';
 
 import React, { useState } from 'react';
-import Navbar from '../navbar/navbar';
+import { useHotkeys } from 'react-hotkeys-hook';
 
 /**
  * MainLayout component - The main layout that includes sidebar and content area
  *
  * This component provides the main structure for authenticated pages with:
- * - Top navbar with navigation and search
- * - Left sidebar with main navigation items
+ * - Left sidebar (an icon rail on desktop, a sheet on phones) with search and navigation
  * - Content area with Dockview (VS Code–style tabs / splits) hosting the route outlet
+ * - The "/" search shortcut
  *
  * @example
  * ```tsx
@@ -32,6 +33,7 @@ export default function MainLayout(): React.JSX.Element {
     const { isInitializing } = useAuthState();
     const { isLoggedIn } = useAuthActions();
     const [showNotifications, setShowNotifications] = useState(false);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
     const loggedIn = !isInitializing && isLoggedIn();
     const notificationsReady = useNotificationSocket(loggedIn);
 
@@ -43,6 +45,12 @@ export default function MainLayout(): React.JSX.Element {
     );
     const unreadNotificationsCount = unreadNotifications?.count ?? 0;
 
+    useHotkeys('/', () => setIsSearchOpen(true), {
+        useKey: true,
+        ignoreModifiers: true,
+        preventDefault: true,
+    });
+
     const handleNotifications = () => {
         setShowNotifications(!showNotifications);
     };
@@ -52,18 +60,15 @@ export default function MainLayout(): React.JSX.Element {
     }
 
     return (
-        <SidebarProvider defaultOpen={false}>
+        <SidebarProvider open={false}>
             {/* Sidebar */}
             <AppSidebar
+                onSearchClick={() => setIsSearchOpen(true)}
                 onNotificationsClick={handleNotifications}
                 unreadNotificationsCount={unreadNotificationsCount}
             />
 
-            {/* Main Content Area with Navbar */}
             <SidebarInset className='overflow-hidden'>
-                {/* Navbar - Top of screen */}
-                <Navbar />
-
                 {/* Content: Dockview editor area (tabs, drag/split, + / split actions) */}
                 <div className='relative min-h-0 flex-1 overflow-hidden'>
                     <AppDockviewShell />
@@ -99,6 +104,10 @@ export default function MainLayout(): React.JSX.Element {
                     )}
                 </div>
             </SidebarInset>
+            <SearchDialog
+                isOpen={isSearchOpen}
+                onClose={() => setIsSearchOpen(false)}
+            />
         </SidebarProvider>
     );
 }

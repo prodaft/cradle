@@ -2,36 +2,40 @@ import { EntryChip } from '@/components/base/entry-chip/entry-chip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusIcon } from '@/components/base/status-icon/status-icon';
 import { Badge } from '@/components/custom/badge';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
-import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
-import { Button } from '@/components/ui/button';
+import PageActionsMenu from '@/components/layout/page-actions-menu';
+import PageBar from '@/components/layout/page-bar';
 import { Card, CardContent } from '@/components/ui/card';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
-import { queryKeys } from '@/hooks/query';
+import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { type SearchSchema } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
+    ArrowsClockwiseIcon,
     CalendarIcon,
     CaretDownIcon,
     ClockIcon,
-    DownloadSimpleIcon,
+    ExportIcon,
     EyeSlashIcon,
+    TrashIcon,
     UserIcon,
     WarningCircleIcon,
     WarningIcon,
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { type ColumnVisibilityState } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -49,8 +53,8 @@ interface EnricherMessage {
 
 /** How often a request whose enrichers are still running is refetched. */
 const RUNNING_REFETCH_MS = 5000;
-/** Largest page the relations endpoint serves; used to fetch everything for a download. */
-const DOWNLOAD_PAGE_SIZE = 100;
+/** Largest page the relations endpoint serves; used to fetch everything for an export. */
+const EXPORT_PAGE_SIZE = 100;
 
 const isRunning = (status?: string) => status === 'working' || status === 'waiting';
 
@@ -144,12 +148,14 @@ export default function EnrichmentResults() {
     const params = useParams({ strict: false });
     const id = String((params as { id?: string }).id ?? '');
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
 
     const [tab, setTab] = useState<ResultsTab>('relations');
     const { page, pageSize, onPageChange, onPageSizeChange, applied, applySearch } =
         usePagedSearch();
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
-    const [isDownloading, setIsDownloading] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
     const {
         data: request,
@@ -170,6 +176,40 @@ export default function EnrichmentResults() {
         },
     );
     const running = isRunning(request?.status);
+
+    const rerun = useMutation({
+        mutationFn: async () => {
+            const { error, response } = await fetchClient.POST(
+                '/enrichments/{enrichment_id}/restart/',
+                { params: { path: { enrichment_id: id } } },
+            );
+            if (error) throw { response, error };
+        },
+        meta: {
+            successMessage: 'Retrying the enrichment request',
+            invalidateQueries: invalidate(
+                queryKeys.enrichment.requests.lists(),
+                queryKeys.enrichment.requests.details(),
+                queryKeys.enrichment.relations(),
+            ),
+        },
+        onMutate: () => onPageChange(1),
+    });
+
+    const deleteRequest = useMutation({
+        mutationFn: async () => {
+            const { error, response } = await fetchClient.DELETE(
+                '/enrichments/{enrichment_id}/',
+                { params: { path: { enrichment_id: id } } },
+            );
+            if (error) throw { response, error };
+        },
+        meta: {
+            successMessage: 'Enrichment request deleted',
+            invalidateQueries: invalidate(queryKeys.enrichment.requests.lists()),
+        },
+        onSuccess: () => navigate({ to: '/enrichment', replace: true }),
+    });
 
     const previousStatus = useRef(request?.status);
     useEffect(() => {
@@ -347,8 +387,9 @@ export default function EnrichmentResults() {
     );
 
     /** Downloads every relation matching the current filters, not just the visible page. */
-    const download = async () => {
-        setIsDownloading(true);
+    const exportResults = async () => {
+        setIsExporting(true);
+        const toastId = toast.loading('Exporting the enrichment results…');
         try {
             const all: EnrichmentRelation[] = [];
             for (let next = 1, total = 1; next <= total; next++) {
@@ -360,7 +401,7 @@ export default function EnrichmentResults() {
                             query: {
                                 ...relationsQuery,
                                 page: next,
-                                page_size: DOWNLOAD_PAGE_SIZE,
+                                page_size: EXPORT_PAGE_SIZE,
                             },
                         },
                     },
@@ -394,10 +435,11 @@ export default function EnrichmentResults() {
             link.click();
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
+            toast.dismiss(toastId);
         } catch {
-            toast.error('Could not download the enrichment results.');
+            toast.error('Could not export the enrichment results.', { id: toastId });
         } finally {
-            setIsDownloading(false);
+            setIsExporting(false);
         }
     };
 
@@ -417,29 +459,38 @@ export default function EnrichmentResults() {
 
     return (
         <div className='w-full h-full flex flex-col overflow-auto'>
+            <PageBar sticky>
+                <PageActionsMenu>
+                    <DropdownMenuItem
+                        onClick={exportResults}
+                        disabled={!relationsCount || isExporting}
+                    >
+                        <ExportIcon weight='bold' />
+                        <span className='flex-1'>Export</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        onClick={() => rerun.mutate()}
+                        disabled={rerun.isPending}
+                    >
+                        <ArrowsClockwiseIcon weight='bold' />
+                        <span className='flex-1'>Rerun</span>
+                        {rerun.isPending && <Spinner />}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        onClick={() => setIsDeleteOpen(true)}
+                        variant='destructive'
+                    >
+                        <TrashIcon weight='bold' />
+                        <span className='flex-1'>Delete</span>
+                    </DropdownMenuItem>
+                </PageActionsMenu>
+            </PageBar>
             {/* Header */}
             <div className='w-full border-b border-border px-4 py-4'>
-                <div className='flex items-start justify-between gap-2 mb-2'>
-                    <h1 className='text-2xl font-medium break-all text-foreground'>
-                        {request.title || `Enrichment Request #${id}`}
-                    </h1>
-                    <TooltipHint label='Download all matching results as JSON'>
-                        <Button
-                            variant='outline'
-                            size='icon'
-                            className='shrink-0'
-                            onClick={download}
-                            disabled={!relationsCount || isDownloading}
-                            aria-label='Download all matching results as JSON'
-                        >
-                            {isDownloading ? (
-                                <Spinner />
-                            ) : (
-                                <DownloadSimpleIcon weight='bold' />
-                            )}
-                        </Button>
-                    </TooltipHint>
-                </div>
+                <h1 className='text-2xl font-bold tracking-tight break-all text-foreground mb-2'>
+                    {request.title || `Enrichment Request #${id}`}
+                </h1>
                 <div className='h-px bg-card mb-2' />
                 <div className='flex flex-wrap items-center gap-4 text-xs text-muted-foreground'>
                     {request.status && (
@@ -552,6 +603,12 @@ export default function EnrichmentResults() {
                     />
                 )}
             </div>
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={setIsDeleteOpen}
+                description='Are you sure you want to delete this enrichment request? This action is irreversible.'
+                onConfirm={() => deleteRequest.mutate()}
+            />
         </div>
     );
 }

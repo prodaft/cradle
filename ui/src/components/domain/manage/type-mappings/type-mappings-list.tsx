@@ -1,4 +1,4 @@
-import PageHeader from '@/components/base/page-header';
+import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';

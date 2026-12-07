@@ -49,8 +49,8 @@ export function NavMain({
 }) {
     const router = useRouter();
     const matchRoute = useMatchRoute();
-    const { state } = useSidebar();
-    const isCollapsed = state === 'collapsed';
+    const { isMobile } = useSidebar();
+    const isCollapsed = !isMobile;
 
     const isSubItemActive = (subItemUrl: string) => {
         return !!matchRoute({ to: subItemUrl as any });
@@ -72,7 +72,13 @@ export function NavMain({
 
     return (
         <SidebarGroup>
-            {showLabel && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
+            {/* Collapsed, the label fades out and moves up over the group above it;
+                let clicks through to that group's last button. */}
+            {showLabel && (
+                <SidebarGroupLabel className='group-data-[collapsible=icon]:pointer-events-none'>
+                    {label}
+                </SidebarGroupLabel>
+            )}
             <SidebarMenu className='gap-1'>
                 {items.map((item) =>
                     item.items && item.items.length > 0 ? (

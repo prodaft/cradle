@@ -7,6 +7,7 @@ import { SelectContent } from '@/components/custom/select';
 import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
 import AddEntityForm from '@/components/domain/manage/entities/add-entity-form';
+import PageBarButton from '@/components/layout/page-bar-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -36,7 +37,7 @@ import {
     FREE_TEXT_SCHEMA,
     type SearchState,
 } from '@/lib/search-query/search-schema';
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { PlusIcon, ShieldPlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -271,16 +272,18 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
         <div className='space-y-4'>
             {canManage && (
                 <SettingsHeaderActionsPortal>
-                    <div className='flex items-center gap-2'>
-                        <Button variant='outline' onClick={() => setIsCreateOpen(true)}>
-                            <PlusIcon weight='bold' />
-                            New entity
-                        </Button>
-                        <Button onClick={() => setIsGrantOpen(true)}>
-                            <PlusIcon weight='bold' />
-                            Grant access
-                        </Button>
-                    </div>
+                    <PageBarButton
+                        label='New entity'
+                        onClick={() => setIsCreateOpen(true)}
+                    >
+                        <PlusIcon weight='bold' />
+                    </PageBarButton>
+                    <PageBarButton
+                        label='Grant access'
+                        onClick={() => setIsGrantOpen(true)}
+                    >
+                        <ShieldPlusIcon weight='bold' />
+                    </PageBarButton>
                 </SettingsHeaderActionsPortal>
             )}
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>

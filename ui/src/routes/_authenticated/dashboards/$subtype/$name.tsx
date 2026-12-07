@@ -1,4 +1,4 @@
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import Dashboard from '@/components/domain/dashboard/dashboard';
 import { dashboardValidateSearchSchema } from '@/components/domain/notes/notes-list-search-schema';
 import NotFound from '@/components/feedback/not-found';

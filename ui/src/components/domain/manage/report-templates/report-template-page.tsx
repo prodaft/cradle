@@ -2,8 +2,8 @@ import { SettingsPageLayout } from '@/components/base/settings-page-layout/setti
 import { Badge } from '@/components/custom/badge';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
+import PageBarButton from '@/components/layout/page-bar-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import {
     CopyIcon,
@@ -109,31 +109,26 @@ export default function ReportTemplatePage() {
                         {template.is_default && <Badge>Default</Badge>}
                     </div>
                 }
-                headingClassName='min-w-0'
                 description={
                     template.description || 'Branding for HTML and PDF reports'
                 }
                 actions={
                     <>
                         {!template.is_default && (
-                            <Button
-                                variant='outline'
-                                size='sm'
+                            <PageBarButton
+                                label='Make default'
                                 disabled={makeDefault.isPending}
                                 onClick={() => makeDefault.mutate(template.id)}
                             >
-                                <StarIcon weight='bold' data-icon='inline-start' />
-                                Make default
-                            </Button>
+                                <StarIcon weight='bold' />
+                            </PageBarButton>
                         )}
-                        <Button
-                            variant='outline'
-                            size='sm'
+                        <PageBarButton
+                            label='Duplicate'
                             onClick={() => setDuplicateOpen(true)}
                         >
-                            <CopyIcon weight='bold' data-icon='inline-start' />
-                            Duplicate
-                        </Button>
+                            <CopyIcon weight='bold' />
+                        </PageBarButton>
                     </>
                 }
                 tabs={TABS}

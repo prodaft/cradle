@@ -1,4 +1,4 @@
-import PageHeader from '@/components/base/page-header';
+import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {

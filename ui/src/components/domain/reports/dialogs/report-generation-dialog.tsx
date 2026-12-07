@@ -241,7 +241,7 @@ export default function ReportGenerationDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className='sm:max-w-md'>
                 <DialogHeader>
-                    <DialogTitle>Generate Report</DialogTitle>
+                    <DialogTitle>Export</DialogTitle>
                     <DialogDescription>
                         {isSingle
                             ? `Generate a report from "${targets[0]?.title || 'Untitled'}" in various formats (HTML, PDF, JSON, or plain text).`

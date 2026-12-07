@@ -39,8 +39,8 @@ graph responsive.
 
 ## Entry search
 
-Use the global search bar to find entries by name or identifier. Subtypes
-are hierarchical and use slashes for nesting.
+Use **Search** in the sidebar, or press `/`, to find entries by name or
+identifier. Subtypes are hierarchical and use slashes for nesting.
 
 ### Query patterns
 Use `subtype:value` to search a specific subtype (for example, `ip:1.1.1.1`).

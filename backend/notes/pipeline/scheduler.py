@@ -20,7 +20,7 @@ from ..exceptions import (
 from ..models import Note
 from ..revisions import record_revision, revision_details
 from ..tasks import note_processing_failed_task
-from .base import BaseTask
+from .steps import BaseTask
 
 
 class TaskScheduler:

@@ -4,6 +4,7 @@ import { Badge } from '@/components/custom/badge';
 import { type ComboboxOption, SingleCombobox } from '@/components/custom/combobox';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { SelectContent } from '@/components/custom/select';
+import PageBarButton from '@/components/layout/page-bar-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -291,10 +292,12 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
         <div className='space-y-4'>
             {canManage && (
                 <SettingsHeaderActionsPortal>
-                    <Button onClick={() => setIsAddOpen(true)}>
+                    <PageBarButton
+                        label='Add member'
+                        onClick={() => setIsAddOpen(true)}
+                    >
                         <UserPlusIcon weight='bold' />
-                        Add member
-                    </Button>
+                    </PageBarButton>
                 </SettingsHeaderActionsPortal>
             )}
             <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>

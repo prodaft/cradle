@@ -36,12 +36,14 @@ interface FindReplaceProps {
     view: EditorView | null;
     onClose: () => void;
     initialReplace?: boolean;
+    canReplace: boolean;
 }
 
 export default function FindReplace({
     view,
     onClose,
     initialReplace = false,
+    canReplace,
 }: FindReplaceProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [replacement, setReplacement] = useState('');
@@ -188,23 +190,27 @@ export default function FindReplace({
             <div className='flex flex-col gap-2'>
                 <div className='flex gap-1 items-start'>
                     {/* Toggle Button - h-auto so self-stretch can span the visible rows */}
-                    <TooltipHint
-                        label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
-                    >
-                        <Button
-                            variant='ghost'
-                            size='icon-sm'
-                            className='h-auto w-6 self-stretch text-foreground hover:bg-secondary hover:text-foreground'
-                            onClick={() => setIsReplaceOpen(!isReplaceOpen)}
-                            aria-label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
+                    {canReplace && (
+                        <TooltipHint
+                            label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
                         >
-                            {isReplaceOpen ? (
-                                <VscChevronDown className='text-sm' />
-                            ) : (
-                                <VscChevronRight className='text-sm' />
-                            )}
-                        </Button>
-                    </TooltipHint>
+                            <Button
+                                variant='ghost'
+                                size='icon-sm'
+                                className='h-auto w-6 self-stretch text-foreground hover:bg-secondary hover:text-foreground'
+                                onClick={() => setIsReplaceOpen(!isReplaceOpen)}
+                                aria-label={
+                                    isReplaceOpen ? 'Hide replace' : 'Show replace'
+                                }
+                            >
+                                {isReplaceOpen ? (
+                                    <VscChevronDown className='text-sm' />
+                                ) : (
+                                    <VscChevronRight className='text-sm' />
+                                )}
+                            </Button>
+                        </TooltipHint>
+                    )}
 
                     {/* Fields Container */}
                     <div className='flex flex-col gap-2 flex-1 min-w-0'>
@@ -332,7 +338,7 @@ export default function FindReplace({
                         </div>
 
                         {/* Replace Input */}
-                        {isReplaceOpen && (
+                        {canReplace && isReplaceOpen && (
                             <div className='flex flex-col gap-1'>
                                 <div className='flex items-center gap-1 min-w-0'>
                                     <Input

@@ -39,6 +39,9 @@ Internally, CRADLE matches each artifact to the selected techniques. If an
 artifact does not match any technique, it is ignored and shown as ignored in
 the results.
 
+The **⋯** menu at the top right of a request's page exports the results that
+match your search as JSON, reruns the request, or deletes it.
+
 ## How enrichment appears in the graph
 Each enrichment request appears as its own node in the graph. The nodes
 found by the enrichment are linked to the enrichment node, and the enrichment

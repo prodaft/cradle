@@ -19,7 +19,7 @@ from ..exceptions import (
     with_link_issues,
 )
 from ..models import Note
-from .base import BaseTask
+from .steps import BaseTask
 
 
 class ValidateNoteTask(BaseTask):

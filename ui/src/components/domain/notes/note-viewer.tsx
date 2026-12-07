@@ -1,14 +1,16 @@
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { TooltipHint } from '@/components/custom/tooltip';
+import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
 import ShareNoteDialog from '@/components/domain/notes/dialogs/share-note-dialog';
 import RestrictedNote from '@/components/domain/notes/restricted-note';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
 import NotFound from '@/components/feedback/not-found';
 import {
-    useDockPanelActiveForNavbar,
     useDockPanelTab,
+    useDockPanelTabPresence,
     type DockPanelTabMetadata,
+    type DockPanelTabPresence,
 } from '@/components/layout/dock-panel-tab-context';
 import {
     AlertDialog,
@@ -19,12 +21,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-    Avatar,
-    AvatarFallback,
-    AvatarGroup,
-    AvatarGroupCount,
-} from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -42,7 +38,7 @@ import {
 } from '@/components/ui/resizable';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { useAuthState } from '@/hooks/auth';
+import { useAuthState } from '@/hooks/auth/use-auth';
 import { apiKey, queryKeys } from '@/hooks/query';
 import { getDisplayMessage, parseAPIError } from '@/lib/api';
 import { CradleEditor } from '@/lib/editor/enhancements';
@@ -50,17 +46,11 @@ import extractHeaderHierarchy, { HeaderNode } from '@/lib/editor/outline';
 import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connection';
 import type { LivePeer } from '@/lib/editor/sync/remote-cursors';
 import { formatFileSize } from '@/lib/files';
-import { parseMarkdownInline } from '@/lib/parser';
+import { parseMarkdownInline } from '@/lib/parser/parse';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { Prec } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
-import {
-    BookOpenIcon,
-    InfoIcon,
-    PaperclipIcon,
-    PencilSimpleIcon,
-    XIcon,
-} from '@phosphor-icons/react';
+import { PaperclipIcon, XIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -73,9 +63,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import { EnrichmentRequestDialog } from '../enrichment';
 import GraphExplorer from '../graph/graph-explorer';
 import NoteGraphSearch from '../graph/note-graph-search';
 import ActionsDropdown from './actions-dropdown';
@@ -87,6 +75,7 @@ import {
 } from './constants';
 import FilesOutline from './files-outline';
 import FindReplace from './find-replace';
+import NoteBar from './note-bar';
 import NoteHistory from './note-history';
 import NoteOutline from './note-outline';
 import ReferencesOutline from './references-outline';
@@ -129,7 +118,6 @@ function readSidebarSections(): SidebarSection[] {
     // Before sections, the sidebar held only the outline.
     return localStorage.getItem('showOutline') === 'true' ? ['outline'] : [];
 }
-const MAX_LIVE_AVATARS = 3;
 
 /**
  * NoteViewer component - displays note content with editing capabilities
@@ -203,19 +191,6 @@ export default function NoteViewer() {
     const [findPanelEditorView, setFindPanelEditorView] = useState<EditorView | null>(
         null,
     );
-    const [navbarActionsEl, setNavbarActionsEl] = useState<HTMLElement | null>(null);
-
-    const isNavbarActive = useDockPanelActiveForNavbar();
-
-    useEffect(() => {
-        setFindPanelEditorView(null);
-    }, [noteId]);
-
-    useEffect(() => {
-        const el = document.getElementById('navbar-actions');
-        setNavbarActionsEl(el);
-        return () => setNavbarActionsEl(null);
-    }, []);
 
     const publishNote = useMutation({
         mutationFn: async (noteId: string) => {
@@ -314,7 +289,7 @@ export default function NoteViewer() {
             localStorage.setItem('richEditor', rich.toString());
             router.navigate({
                 to: location.pathname as any,
-                search: { ...(search as any), source: !rich },
+                search: { ...(search as any), source: !rich, view: undefined },
                 replace: true,
             });
         },
@@ -331,10 +306,6 @@ export default function NoteViewer() {
                 ? prev.filter((shown) => shown !== section)
                 : [...prev, section],
         );
-    }, []);
-
-    const toggleEditing = useCallback(() => {
-        setEnableEditing((current) => !current);
     }, []);
 
     const smartLink = useCallback(
@@ -511,7 +482,17 @@ export default function NoteViewer() {
         permissionSource?.permission === 'read' ||
         permissionSource?.permission === 'read-write';
     const isWritable = permissionSource?.permission === 'read-write';
+    const isEditing = enableEditing && isWritable;
     const isAuthor = Boolean(userId) && permissionSource?.created_by?.id === userId;
+
+    const tabPresence = useMemo((): DockPanelTabPresence | null => {
+        const [first] = liveUsers;
+        return first
+            ? { names: liveUsers.map((p) => p.username), color: first.color }
+            : null;
+    }, [liveUsers]);
+    useDockPanelTabPresence(tabPresence);
+
     const hasFiles = files.length > 0;
     const totalFileSize = useMemo(
         () => files.reduce((sum, file) => sum + (file.size ?? 0), 0),
@@ -745,7 +726,7 @@ export default function NoteViewer() {
                 );
             else
                 toast.info(
-                    `Uploading ${pluralize(selected.length, 'file')}. Open Files from the note menu to follow progress.`,
+                    `Uploading ${pluralize(selected.length, 'file')}. Open Files at the top of the note to follow progress.`,
                 );
             startUploads(selected);
         },
@@ -791,7 +772,7 @@ export default function NoteViewer() {
                 },
             },
         ];
-        if (isWritable) {
+        if (isEditing) {
             bindings.push(
                 {
                     key: 'Mod-s',
@@ -810,7 +791,7 @@ export default function NoteViewer() {
             );
         }
         return [Prec.highest(keymap.of(bindings))];
-    }, [find, replace, saveNow, isWritable]);
+    }, [find, replace, saveNow, isEditing]);
 
     useEffect(() => {
         if (!isDirty && !isSaving) return;
@@ -927,89 +908,33 @@ export default function NoteViewer() {
 
     return (
         <>
-            {/* Portal note actions into Navbar */}
-            {navbarActionsEl &&
-                isNavbarActive &&
-                createPortal(
-                    <>
-                        {liveUsers.length > 0 && (
-                            <TooltipHint
-                                label={`Also editing: ${liveUsers.map((p) => p.username).join(', ')}`}
-                            >
-                                <AvatarGroup
-                                    className='mr-1 cursor-default'
-                                    data-testid='live-peers'
-                                >
-                                    {liveUsers.slice(0, MAX_LIVE_AVATARS).map((p) => (
-                                        <Avatar key={p.username} size='sm'>
-                                            <AvatarFallback
-                                                className='text-[0.625rem] font-semibold text-white'
-                                                style={{ backgroundColor: p.color }}
-                                            >
-                                                {p.username.charAt(0).toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                    ))}
-                                    {liveUsers.length > MAX_LIVE_AVATARS && (
-                                        <AvatarGroupCount>
-                                            +{liveUsers.length - MAX_LIVE_AVATARS}
-                                        </AvatarGroupCount>
-                                    )}
-                                </AvatarGroup>
-                            </TooltipHint>
-                        )}
-                        {note && (
-                            <TooltipHint label='About'>
-                                <Button
-                                    aria-label='About'
-                                    variant='ghost'
-                                    size='icon'
-                                    onClick={() => setIsAboutOpen(true)}
-                                    className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                    data-testid='about-note-btn'
-                                >
-                                    <InfoIcon weight='bold' />
-                                </Button>
-                            </TooltipHint>
-                        )}
-                        {isWritable && (
-                            <TooltipHint
-                                label={enableEditing ? 'Editing view' : 'Reading view'}
-                            >
-                                <Button
-                                    aria-label={
-                                        enableEditing ? 'Editing view' : 'Reading view'
-                                    }
-                                    variant='ghost'
-                                    size='icon'
-                                    onClick={() => toggleEditing()}
-                                    className='text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                    data-testid='edit-mode-toggle-btn'
-                                >
-                                    {enableEditing ? (
-                                        <PencilSimpleIcon weight='bold' />
-                                    ) : (
-                                        <BookOpenIcon weight='bold' />
-                                    )}
-                                </Button>
-                            </TooltipHint>
-                        )}
-                        {isReadable && (
+            <div className='w-full h-full flex flex-col'>
+                <NoteBar
+                    liveUsers={liveUsers}
+                    isContentView={activeView === ViewMode.CONTENT}
+                    isWritable={permissionSource ? isWritable : null}
+                    enableEditing={enableEditing}
+                    setEnableEditing={setEnableEditing}
+                    sidebarSections={sidebarSections}
+                    setSidebarSections={setSidebarSections}
+                    onAbout={note ? () => setIsAboutOpen(true) : undefined}
+                    onShare={
+                        isFleeting && isAuthor ? () => setIsShareOpen(true) : undefined
+                    }
+                    actions={
+                        isReadable && (
                             <ActionsDropdown
                                 activeView={activeView}
                                 richEditor={richEditor}
-                                enableEditing={enableEditing && isWritable}
+                                enableEditing={isEditing}
                                 setActiveView={changeView}
                                 setRichEditor={changeRichEditor}
-                                sidebarSections={sidebarSections}
-                                toggleSidebarSection={toggleSidebarSection}
                                 isLspLoaded={isLspLoaded}
                                 smartLink={smartLink}
                                 isAdmin={isAdmin}
                                 relink={relink}
                                 isFleeting={isFleeting}
                                 isAuthor={isAuthor}
-                                share={() => setIsShareOpen(true)}
                                 publish={publish}
                                 isSaving={isSaving}
                                 exportReport={exportReport}
@@ -1021,14 +946,11 @@ export default function NoteViewer() {
                                 replace={replace}
                                 enrich={enrich}
                             />
-                        )}
-                    </>,
-                    navbarActionsEl,
-                )}
-
-            <div className='w-full h-full flex flex-col'>
+                        )
+                    }
+                />
                 {/* View content */}
-                <div className='flex-1'>
+                <div className='flex-1 min-h-0'>
                     {/* Content View */}
                     {activeView === ViewMode.CONTENT && (
                         <div className='w-full h-full overflow-hidden flex flex-col'>
@@ -1048,6 +970,7 @@ export default function NoteViewer() {
                                                     view={findPanelEditorView}
                                                     onClose={() => setIsFindOpen(false)}
                                                     initialReplace={isReplaceMode}
+                                                    canReplace={isEditing}
                                                 />
                                             )}
                                             <div className='flex-1 min-h-0'>
@@ -1192,7 +1115,7 @@ export default function NoteViewer() {
             <ConfirmDialog
                 open={isUnpublishOpen}
                 onOpenChange={setIsUnpublishOpen}
-                title='Unpublish this note?'
+                title='Unpublish'
                 description='The note becomes a private draft again. It is removed from the graph, and only you can see it until you share it or publish it again.'
                 confirmLabel='Unpublish'
                 onConfirm={unpublish}

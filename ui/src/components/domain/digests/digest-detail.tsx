@@ -2,14 +2,18 @@ import { EntryChip } from '@/components/base/entry-chip/entry-chip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusIcon } from '@/components/base/status-icon/status-icon';
 import { Badge } from '@/components/custom/badge';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
+import PageActionsMenu from '@/components/layout/page-actions-menu';
+import PageBar from '@/components/layout/page-bar';
 import { Card, CardContent } from '@/components/ui/card';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
-import { queryKeys } from '@/hooks/query';
+import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
@@ -19,13 +23,14 @@ import {
     CalendarIcon,
     CaretDownIcon,
     FileTextIcon,
+    TrashIcon,
     UserIcon,
     WarningCircleIcon,
     WarningIcon,
 } from '@phosphor-icons/react';
-import { $api } from '@services/openapi/client';
+import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
 import JsonView from '@uiw/react-json-view';
 import upperFirst from 'lodash/upperFirst';
@@ -101,6 +106,7 @@ export default function DigestDetail() {
     const queryClient = useQueryClient();
 
     const [tab, setTab] = useState<DigestTab | null>(null);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const relationsPaging = usePagedSearch();
     const notesPaging = usePagedSearch();
 
@@ -123,6 +129,23 @@ export default function DigestDetail() {
         },
     );
     const isWorking = digest?.status === 'working';
+
+    const deleteDigest = useMutation({
+        mutationFn: async () => {
+            const { error, response } = await fetchClient.DELETE(
+                '/digests/{digest_id}/',
+                {
+                    params: { path: { digest_id: id } },
+                },
+            );
+            if (error) throw { response, error };
+        },
+        meta: {
+            successMessage: 'Digest deleted',
+            invalidateQueries: invalidate(queryKeys.digests.lists()),
+        },
+        onSuccess: () => router.navigate({ to: '/digest-data', replace: true }),
+    });
 
     const previousStatus = useRef(digest?.status);
     useEffect(() => {
@@ -370,9 +393,20 @@ export default function DigestDetail() {
 
     return (
         <div className='w-full h-full flex flex-col overflow-auto'>
+            <PageBar sticky>
+                <PageActionsMenu>
+                    <DropdownMenuItem
+                        onClick={() => setIsDeleteOpen(true)}
+                        variant='destructive'
+                    >
+                        <TrashIcon weight='bold' />
+                        <span className='flex-1'>Delete</span>
+                    </DropdownMenuItem>
+                </PageActionsMenu>
+            </PageBar>
             {/* Header */}
             <div className='w-full border-b border-border px-4 py-4'>
-                <h1 className='text-2xl font-medium break-all text-foreground mb-2'>
+                <h1 className='text-2xl font-bold tracking-tight break-all text-foreground mb-2'>
                     {digest.title}
                 </h1>
                 <div className='h-px bg-card mb-2' />
@@ -503,6 +537,12 @@ export default function DigestDetail() {
                     <MessageList messages={errors} kind='error' />
                 )}
             </div>
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={setIsDeleteOpen}
+                description='Are you sure you want to delete this digest? This action is irreversible.'
+                onConfirm={() => deleteDigest.mutate()}
+            />
         </div>
     );
 }

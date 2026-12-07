@@ -35,7 +35,7 @@ import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-table';
-import { parseMarkdownInline } from '@/lib/parser';
+import { parseMarkdownInline } from '@/lib/parser/parse';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';

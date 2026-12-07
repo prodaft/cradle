@@ -1,4 +1,4 @@
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import Dashboard from '@/components/domain/dashboard/dashboard';
 import KnowledgeGraphSearch from '@/components/domain/graph/knowledge-graph-search';
 import NotFound from '@/components/feedback/not-found';
@@ -31,9 +31,6 @@ const AccountSettings = lazy(
 );
 const DigestsList = lazy(() => import('@/components/domain/digests/digests-list'));
 const DigestDetail = lazy(() => import('@/components/domain/digests/digest-detail'));
-const EnrichmentLayout = lazy(
-    () => import('@/components/domain/enrichment/enrichment-layout'),
-);
 const EnrichmentList = lazy(
     () => import('@/components/domain/enrichment/enrichment-list'),
 );
@@ -43,7 +40,6 @@ const EnrichmentResults = lazy(
 const FilesList = lazy(() => import('@/components/domain/files/files-list'));
 const GraphExplorer = lazy(() => import('@/components/domain/graph/graph-explorer'));
 const HomePage = lazy(() => import('@/components/domain/home/home-page'));
-const NotesLayout = lazy(() => import('@/components/domain/notes/notes-layout'));
 const NotesList = lazy(() => import('@/components/domain/notes/notes-list'));
 const NoteViewer = lazy(() => import('@/components/domain/notes/note-viewer'));
 const ReportsList = lazy(() => import('@/components/domain/reports/reports-list'));
@@ -171,7 +167,6 @@ const notesRoute = createRoute({
     getParentRoute: () => authenticatedRoute,
     path: 'notes',
     validateSearch: notesValidateSearchSchema,
-    component: NotesLayout,
 });
 
 const notesIndexRoute = createRoute({
@@ -240,7 +235,6 @@ const knowledgeGraphRoute = createRoute({
 const enrichmentRoute = createRoute({
     getParentRoute: () => authenticatedRoute,
     path: 'enrichment',
-    component: EnrichmentLayout,
 });
 
 const enrichmentIndexRoute = createRoute({

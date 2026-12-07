@@ -1,9 +1,10 @@
 import { ActionBarSearch } from '@/components/base/action-bar-controls/action-bar-controls';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { type RefObject, ComponentType, useMemo, useState } from 'react';
 import ExplorerPanel, { ColorDot, displayName } from './explorer-panel';
 import type { GraphSigma } from './graph';
 import { type Edge, type EdgeRelation, type Node } from './graph-filter-utils';
-import GraphFilters from './graph-filters';
+import GraphLegend from './graph-legend';
 import GraphSettings from './graph-settings';
 
 /** How wide (in pixels) Focus makes a node at least, zooming in as needed. */
@@ -192,13 +193,17 @@ export default function GraphControl({
             </div>
 
             {/* Filters Panel Content */}
-            <div className={activePanel === 'filters' ? '' : 'hidden'}>
-                <GraphFilters
-                    entryGraphColors={entryGraphColors}
-                    disabledTypes={disabledTypes}
-                    toggleDisabledType={toggleDisabledType}
-                    setDisabledTypes={setDisabledTypes}
-                />
+            <div className={activePanel === 'filters' ? 'px-4 pt-3' : 'hidden'}>
+                <ScrollArea className='max-h-[60vh]'>
+                    <div className='-mx-4'>
+                        <GraphLegend
+                            entryGraphColors={entryGraphColors}
+                            disabledTypes={disabledTypes}
+                            toggleDisabledType={toggleDisabledType}
+                            setDisabledTypes={setDisabledTypes}
+                        />
+                    </div>
+                </ScrollArea>
             </div>
         </>
     );

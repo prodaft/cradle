@@ -1,5 +1,5 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { TableSkeleton } from '@/components/base/table-skeleton';
+import TableSkeleton from '@/components/base/table-skeleton/table-skeleton';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import OfflineIndicator from '@/components/feedback/offline-indicator';

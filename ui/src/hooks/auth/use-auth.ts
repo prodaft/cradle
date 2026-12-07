@@ -1,5 +1,8 @@
 /**
  * Hook for accessing authentication context
+ *
+ * For profile data, use $api.useQuery('get', '/users/{user_id}/') and invalidate with
+ * queryKeys.users.apiDetails().
  */
 
 import {

@@ -1,4 +1,4 @@
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import { Badge } from '@/components/custom/badge';
 import { TooltipHint } from '@/components/custom/tooltip';
 import { Button } from '@/components/ui/button';

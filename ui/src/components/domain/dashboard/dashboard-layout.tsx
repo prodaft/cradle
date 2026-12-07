@@ -1,3 +1,4 @@
+import { Badge } from '@/components/custom/badge';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
@@ -10,8 +11,8 @@ interface DashboardTab {
 }
 
 interface DashboardLayoutProps {
-    /** Shown before the title, e.g. the entry subtype. */
-    prefix?: string;
+    /** Shown as a tag after the title, e.g. the entry subtype. */
+    tag?: string;
     title?: string;
     description?: ReactNode;
     /** Right side of the header. */
@@ -27,7 +28,7 @@ interface DashboardLayoutProps {
 
 /** Shared layout of the entry and file dashboards: header, tab bar and tab content. */
 export default function DashboardLayout({
-    prefix,
+    tag,
     title,
     description,
     actions,
@@ -61,16 +62,23 @@ export default function DashboardLayout({
                 className='w-full h-full flex justify-center items-start overflow-x-hidden overflow-y-auto'
                 ref={dashboard}
             >
-                <div className='w-full min-h-full flex flex-col p-6 space-y-4 overflow-hidden'>
+                <div className='w-full min-h-full flex flex-col p-4 space-y-4 overflow-hidden'>
                     {title && (
                         <div className='flex justify-between items-center gap-4 w-full border-b border-border pr-4 pb-4'>
                             <div className='flex flex-col min-w-0'>
-                                <h1 className='text-3xl font-medium break-all text-foreground tracking-tight'>
-                                    {prefix && (
-                                        <span className='text-muted-foreground text-2xl mr-2'>{`${prefix}:`}</span>
+                                <div className='flex min-w-0 items-center gap-2'>
+                                    <h1 className='text-2xl font-bold tracking-tight break-all text-foreground'>
+                                        {title}
+                                    </h1>
+                                    {tag && (
+                                        <Badge
+                                            variant='secondary'
+                                            className='font-mono'
+                                        >
+                                            {tag}
+                                        </Badge>
                                     )}
-                                    {title}
-                                </h1>
+                                </div>
                                 {description && (
                                     <div className='text-sm text-foreground mt-2'>
                                         {description}

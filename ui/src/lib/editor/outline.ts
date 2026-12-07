@@ -1,10 +1,7 @@
-import { CradleEditor } from '@/lib/editor/enhancements';
+import { parseNote } from '@/lib/editor/note-parser';
 import { titleHeadingNumber } from '@/lib/editor/title-line';
-import { markdown } from '@codemirror/lang-markdown';
-import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { Text } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { GFM } from '@lezer/markdown';
 
 export interface HeaderNode {
     nodeName: string;
@@ -14,11 +11,6 @@ export interface HeaderNode {
     startLine: number;
     endLine: number;
 }
-
-/** Same block and link syntax as the editor, so code blocks and frontmatter are skipped. */
-const parser = yamlFrontmatter({
-    content: markdown({ extensions: [GFM, CradleEditor.extension()] }),
-}).language.parser;
 
 const HEADING = /^(?:ATXHeading|SetextHeading)(\d)$/;
 
@@ -80,7 +72,7 @@ export default function extractHeaderHierarchy(
     const stack: { level: number; node: HeaderNode }[] = [];
     let pendingSeparator = false;
 
-    parser.parse(content).iterate({
+    parseNote(content).iterate({
         enter: (ref) => {
             if (ref.name === 'HorizontalRule') {
                 pendingSeparator = true;

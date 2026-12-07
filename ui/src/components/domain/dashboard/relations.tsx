@@ -1,5 +1,5 @@
 import { SearchInput } from '@/components/base/search-input/search-input';
-import { TableSkeleton } from '@/components/base/table-skeleton';
+import TableSkeleton from '@/components/base/table-skeleton/table-skeleton';
 import {
     ActionBar,
     ActionBarClose,

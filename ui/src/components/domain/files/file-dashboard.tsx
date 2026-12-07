@@ -1,4 +1,4 @@
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { TooltipHint } from '@/components/custom/tooltip';
@@ -152,7 +152,7 @@ export default function FileDashboard() {
 
     return (
         <DashboardLayout
-            prefix={FILE_DASHBOARD_SUBTYPE}
+            tag={FILE_DASHBOARD_SUBTYPE}
             title={file.name || 'Unnamed file'}
             description={
                 <>

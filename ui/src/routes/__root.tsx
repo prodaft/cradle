@@ -1,5 +1,5 @@
 import { ExternalLinkConfirmProvider } from '@/components/base/external-link-confirm/external-link-confirm';
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/contexts/auth/auth-provider';

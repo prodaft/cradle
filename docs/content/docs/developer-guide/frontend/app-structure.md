@@ -16,7 +16,7 @@ mostly live under `/_auth` (with some public routes like `/confirm-email`,
 Key concepts:
 - `createFileRoute` defines routes from files in `src/routes`.
 - Auth protection happens in `src/routes/_authenticated.tsx` via `beforeLoad`.
-- `MainLayout` provides the app shell (sidebar, navbar, notifications panel, outlet).
+- `MainLayout` provides the app shell (sidebar with search, notifications panel, outlet).
 
 ## Provider tree
 

@@ -1,19 +1,30 @@
 """Convert markdown with entry links; supports remapping and anonymization."""
 
 import random
+from re import Match
 from typing import TYPE_CHECKING, Any, Dict, Tuple
 
 import mistune
-from mistune.core import BlockState
+from mistune.block_parser import BlockParser
+from mistune.core import BlockState, InlineState
+from mistune.inline_parser import InlineParser
 from mistune.plugins.table import table
 from mistune.renderers.markdown import MarkdownRenderer as BaseMarkdownRenderer
 from xeger import Xeger
 
-from .block_parser import NewlineAwareBlockParser
 from .utils import entry_link_plugin, footnote_plugin
 
 if TYPE_CHECKING:
     from entries.models import EntryClass
+
+
+class BlankLinePreservingBlockParser(BlockParser):
+    """Block parser that keeps each run of blank lines, so a markdown round-trip can write them back."""
+
+    def parse_blank_line(self, m: Match[str], state: BlockState) -> int:
+        """Store the blank lines as they were written."""
+        state.append_token({"type": "blank_line", "content": m.group(0)})
+        return m.end()
 
 
 class Anonymizer:
@@ -65,10 +76,6 @@ class MarkdownRenderer(BaseMarkdownRenderer):
         self.entry_remap = entry_remap or {}
         super().__init__()
 
-    def paragraph(self, token: Dict[str, Any], state: BlockState) -> str:
-        text = self.render_children(token, state)
-        return text + "\n"
-
     def entry_link(self, token: Dict[str, Any], state: BlockState) -> str:
         orig_key, value, alias, date, time, hidden = (
             token["attrs"].get("key"),
@@ -101,8 +108,14 @@ class MarkdownRenderer(BaseMarkdownRenderer):
         link = f"[[{key}:{value}|{alias}]]" if alias else f"[[{key}:{value}]]"
         return prefix + link + date_suffix
 
+    def escape(self, token: Dict[str, Any], state: BlockState) -> str:
+        return token["raw"]
+
+    def block_html(self, token: Dict[str, Any], state: BlockState) -> str:
+        return token["raw"].rstrip("\n") + "\n\n"
+
     def blank_line(self, token: Dict[str, Any], state: BlockState) -> str:
-        return token.get("content", "")
+        return token.get("content", "").partition("\n")[2]
 
     def footnote_ref(self, token: Dict[str, Any], state: BlockState) -> str:
         return self._render_footnote_ref(token, "")
@@ -160,14 +173,33 @@ class AnonymizedMarkdownRenderer(MarkdownRenderer):
         return f"{prefix}[[{key}:{anonymized_value}]]"
 
 
-def _create_markdown(renderer: BaseMarkdownRenderer, *, hard_wrap: bool = False) -> mistune.Markdown:
-    """Create mistune Markdown instance with entry link and footnote plugins."""
+def _parse_escape(inline: InlineParser, m: Match[str], state: InlineState) -> int:
+    """Keep backslash escapes as their own tokens (mistune turns them into plain text), so they can be written back."""
+    state.append_token({"type": "escape", "raw": m.group(0)})
+    return m.end()
+
+
+def _parse_reference(inline: InlineParser, m: Match[str], state: InlineState) -> int:
+    """Keep a "[name][key]" or "![name][key]" (a file the UI links) as a reference, so it is written back as it was.
+
+    The footnote plugin turns references it can't resolve into text, which the renderer would escape.
+    """
+    rule = m.lastgroup
+    attrs = {"key": m.group(f"{rule}_key"), "value": m.group(f"{rule}_value")}
+    state.append_token({"type": f"{rule}_ref", "attrs": attrs})
+    return m.end()
+
+
+def _create_markdown(renderer: BaseMarkdownRenderer) -> mistune.Markdown:
+    """Create a mistune Markdown instance that parses entry links and keeps blank lines, escapes and file references."""
     md = mistune.create_markdown(
         renderer=renderer,
         plugins=[table, entry_link_plugin, footnote_plugin],
-        hard_wrap=hard_wrap,
     )
-    md.block = NewlineAwareBlockParser()
+    md.block = BlankLinePreservingBlockParser()
+    md.inline.register("escape", None, _parse_escape)
+    for rule in ("footnote", "img_footnote"):
+        md.inline.register(rule, None, _parse_reference)
     return md
 
 
@@ -188,4 +220,4 @@ def remap_links(
 ) -> str:
     """Remap entry links by entry class and entry; returns markdown with updated links."""
     renderer = MarkdownRenderer(entryclass_remap=entryclass_remap, entry_remap=entry_remap)
-    return _create_markdown(renderer, hard_wrap=True)(md).strip()
+    return _create_markdown(renderer)(md).strip()

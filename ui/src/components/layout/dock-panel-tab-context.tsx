@@ -6,6 +6,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useSyncExternalStore,
 } from 'react';
 
 export type DockPanelTabIcon =
@@ -35,50 +36,41 @@ export interface DockPanelTabMetadata {
     icon: DockPanelTabIcon;
 }
 
+/** Other people working in a panel's page, shown as a dot on its tab. */
+export interface DockPanelTabPresence {
+    names: string[];
+    color: string;
+}
+
+/** Tooltip for the people shown working in a page, on its tab and in the page itself. */
+export function alsoEditingLabel(names: readonly string[]): string {
+    return `Also editing: ${names.join(', ')}`;
+}
+
 type DockPanelTabParams = {
     tabTitle?: string;
     tabIcon?: DockPanelTabIcon | null;
 };
 
-type SetMetadata = (metadata: DockPanelTabMetadata) => void;
-
-const DockPanelTabContext = createContext<SetMetadata | null>(null);
-
-/** When set, routes know whether their dock panel is active (foreground in its group). */
-const DockPanelActiveContext = createContext<boolean | null>(null);
-
-export function DockPanelActiveProvider({
-    active,
-    children,
-}: {
-    active: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <DockPanelActiveContext.Provider value={active}>
-            {children}
-        </DockPanelActiveContext.Provider>
-    );
+interface DockPanelTabContextValue {
+    panelId: string;
+    title: string;
+    setMetadata: (metadata: DockPanelTabMetadata) => void;
 }
 
-/**
- * In docked layout, only the active panel should use the shared `#navbar-actions` slot.
- * Outside a dock panel provider, returns true so portals keep working (e.g. tests).
- */
-export function useDockPanelActiveForNavbar(): boolean {
-    const active = useContext(DockPanelActiveContext);
-    return active !== false;
-}
+const DockPanelTabContext = createContext<DockPanelTabContextValue | null>(null);
 
 /** Provides a route-scoped way for pages to update their Dockview tab metadata. */
 export function DockPanelTabProvider({
     panelApi,
+    title,
     children,
 }: {
     panelApi: DockviewPanelApi;
+    title: string;
     children: ReactNode;
 }) {
-    const setTabMetadata = useCallback(
+    const setMetadata = useCallback(
         ({ title, icon }: DockPanelTabMetadata) => {
             panelApi.updateParameters({
                 ...panelApi.getParameters<DockPanelTabParams>(),
@@ -90,7 +82,10 @@ export function DockPanelTabProvider({
         [panelApi],
     );
 
-    const value = useMemo(() => setTabMetadata, [setTabMetadata]);
+    const value = useMemo(
+        () => ({ panelId: panelApi.id, title, setMetadata }),
+        [panelApi.id, title, setMetadata],
+    );
 
     return (
         <DockPanelTabContext.Provider value={value}>
@@ -104,7 +99,7 @@ export function useDockPanelTab(
     metadata: DockPanelTabMetadata,
     enabled: boolean = true,
 ): void {
-    const setMetadata = useContext(DockPanelTabContext);
+    const setMetadata = useContext(DockPanelTabContext)?.setMetadata;
     const { icon, title } = metadata;
     useEffect(() => {
         if (!setMetadata || !enabled) {
@@ -112,4 +107,43 @@ export function useDockPanelTab(
         }
         setMetadata({ icon, title });
     }, [enabled, icon, setMetadata, title]);
+}
+
+/** The current dock panel's tab title; empty outside a dock panel. */
+export function useDockPanelTabTitle(): string {
+    return useContext(DockPanelTabContext)?.title ?? '';
+}
+
+// Presence lives in memory, not in the panel parameters: those are saved with the
+// layout, so a reload would bring back a dot for a session that is gone.
+const presenceByPanel = new Map<string, DockPanelTabPresence>();
+const presenceListeners = new Set<() => void>();
+
+function subscribePresence(listener: () => void): () => void {
+    presenceListeners.add(listener);
+    return () => presenceListeners.delete(listener);
+}
+
+function setPresence(panelId: string, presence: DockPanelTabPresence | null): void {
+    if (presence) presenceByPanel.set(panelId, presence);
+    else presenceByPanel.delete(panelId);
+    presenceListeners.forEach((listener) => listener());
+}
+
+/** Shows who else is in this route's page on its dock tab, while mounted. */
+export function useDockPanelTabPresence(presence: DockPanelTabPresence | null): void {
+    const panelId = useContext(DockPanelTabContext)?.panelId;
+    useEffect(() => {
+        if (!panelId) return;
+        setPresence(panelId, presence);
+        return () => setPresence(panelId, null);
+    }, [panelId, presence]);
+}
+
+/** Who else is in the page of the dock panel with this id. */
+export function useDockPanelPresence(panelId: string): DockPanelTabPresence | null {
+    return useSyncExternalStore(
+        subscribePresence,
+        () => presenceByPanel.get(panelId) ?? null,
+    );
 }

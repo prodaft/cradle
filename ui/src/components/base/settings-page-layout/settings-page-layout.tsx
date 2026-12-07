@@ -5,6 +5,7 @@ import {
     SettingsHeaderActionsProvider,
     SettingsHeaderActionsTarget,
 } from '@/components/base/settings-header-actions/settings-header-actions';
+import PageBar from '@/components/layout/page-bar';
 import { CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -24,10 +25,8 @@ interface SettingsPageLayoutProps {
     titleClassName?: string;
     /** Replaces the default heading entirely. */
     heading?: ReactNode;
-    /** Extra classes for the block holding the heading and description. */
-    headingClassName?: string;
     description: ReactNode;
-    /** Header buttons shown before the portal target that forms fill (e.g. Save). */
+    /** Page bar buttons shown before the ones forms render there (e.g. Save). */
     actions?: ReactNode;
     /** Tab list; omit for a page with a single section, which then shows no tab bar. */
     tabs?: readonly SettingsTab[];
@@ -43,15 +42,14 @@ interface SettingsPageLayoutProps {
 }
 
 /**
- * Shell of a settings page: heading, description and header actions, an optional tab
- * list, and the scrolling content. Forms render their Save buttons into the header
- * through `SettingsHeaderActionsPortal`.
+ * Shell of a settings page: the page bar with the page's buttons, heading and
+ * description, an optional tab list, and the scrolling content. Forms render their Save
+ * buttons into the page bar through `SettingsHeaderActionsPortal`.
  */
 export function SettingsPageLayout({
     title,
     titleClassName,
     heading,
-    headingClassName,
     description,
     actions,
     tabs,
@@ -67,28 +65,18 @@ export function SettingsPageLayout({
             data-layout='fixed'
             className='px-4 pt-4 pb-6 flex grow flex-col overflow-hidden @7xl/content:mx-auto @7xl/content:w-full @7xl/content:max-w-7xl'
         >
-            <div className='flex flex-wrap items-end justify-between gap-2'>
-                <div className={cn('space-y-1', headingClassName)}>
-                    {heading ?? (
-                        <h2
-                            className={cn(
-                                'text-2xl font-bold tracking-tight',
-                                titleClassName,
-                            )}
-                        >
-                            {title}
-                        </h2>
-                    )}
-                    <p className='text-muted-foreground'>{description}</p>
-                </div>
-                {actions ? (
-                    <div className='flex items-center gap-2'>
-                        {actions}
-                        <SettingsHeaderActionsTarget />
-                    </div>
-                ) : (
-                    <SettingsHeaderActionsTarget />
+            <div className='space-y-1'>
+                {heading ?? (
+                    <h2
+                        className={cn(
+                            'text-2xl font-bold tracking-tight',
+                            titleClassName,
+                        )}
+                    >
+                        {title}
+                    </h2>
                 )}
+                <p className='text-muted-foreground'>{description}</p>
             </div>
             <div className='flex flex-1 flex-col space-y-2 overflow-hidden mt-4'>
                 {tabs && (
@@ -136,9 +124,23 @@ export function SettingsPageLayout({
         </main>
     );
 
+    const barAndPage = (
+        <>
+            <PageBar sticky>
+                {actions}
+                <SettingsHeaderActionsTarget />
+            </PageBar>
+            {page}
+        </>
+    );
+
     return (
         <SettingsHeaderActionsProvider>
-            {fill ? <div className='w-full h-full'>{page}</div> : page}
+            {fill ? (
+                <div className='w-full min-h-full'>{barAndPage}</div>
+            ) : (
+                barAndPage
+            )}
         </SettingsHeaderActionsProvider>
     );
 }

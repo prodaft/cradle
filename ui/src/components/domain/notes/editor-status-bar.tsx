@@ -1,7 +1,7 @@
 import { TooltipHint } from '@/components/custom/tooltip';
+import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
-import type { NoteIssueRow } from '@/lib/editor/note-issues';
 import { pluralize } from '@/lib/utils';
 import {
     CaretUpIcon,
@@ -14,16 +14,35 @@ import {
 } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import upperFirst from 'lodash/upperFirst';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, type Ref, useState } from 'react';
 import type { ConnectionNotice } from './connection-toast';
-import type { getSaveStatus } from './status-indicators';
 
 type NoteProcessingStatus = components['schemas']['NoteRetrieve']['status'];
-type SaveStatus = ReturnType<typeof getSaveStatus>;
-
+type SaveStatus = 'empty' | 'saving' | 'error' | 'unsaved' | 'saved';
 export type VimMode = 'normal' | 'insert' | 'visual' | 'replace';
 type SyncIndicator = 'live' | ConnectionNotice;
 export type TextCounts = { words: number; chars: number };
+
+export function getSaveStatus(
+    markdownContent: string,
+    isSaving: boolean,
+    isDirty: boolean,
+    hasSaveError: boolean,
+): SaveStatus {
+    if (!markdownContent || markdownContent.trim().length === 0) {
+        return 'empty';
+    }
+    if (isSaving) {
+        return 'saving';
+    }
+    if (isDirty && hasSaveError) {
+        return 'error';
+    }
+    if (isDirty) {
+        return 'unsaved';
+    }
+    return 'saved';
+}
 
 export function countText(text: string): TextCounts {
     return {
@@ -43,6 +62,10 @@ export function formatNoteStatusLabel(
 // below 28rem words drop and labels collapse to icons.
 const HIDE_NARROW = '@max-[40rem]:hidden';
 const HIDE_TINY = '@max-[28rem]:hidden';
+
+// The red chips darken while what they open is showing; the destructive Button has no open look.
+const CHIP_OPEN =
+    'aria-expanded:bg-destructive/20 dark:aria-expanded:bg-destructive/30';
 
 const VIM_MODE_CLASS: Record<VimMode, string> = {
     normal: 'bg-muted text-foreground',
@@ -119,13 +142,6 @@ function Count({ value, unit }: { value: number; unit: string }) {
     );
 }
 
-const ISSUE_LABEL: Record<NoteIssueRow['issue']['code'], string> = {
-    not_allowed: 'Entry class not allowed in notes',
-    unknown_class: 'Unknown entry class',
-    missing_entry: 'Linked entry does not exist',
-    invalid_value: "Value doesn't fit the entry class",
-};
-
 // A save error stays in the footer: the chip opens the full message and the resolve action.
 function SaveErrorPopover({
     error,
@@ -139,17 +155,18 @@ function SaveErrorPopover({
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger
                 render={
-                    <button
-                        type='button'
-                        className='inline-flex h-6 items-center gap-1.5 rounded-sm bg-destructive/10 px-2 font-medium text-destructive cursor-pointer'
+                    <Button
+                        variant='destructive'
+                        size='xs'
+                        className={CHIP_OPEN}
                         data-testid='save-status-dot'
                         data-state='error'
                     />
                 }
             >
-                <WarningIcon className='size-3.5 shrink-0' weight='bold' />
+                <WarningIcon className='size-3.5' weight='bold' />
                 Not saved
-                <CaretUpIcon className={`size-3 ${HIDE_TINY}`} weight='bold' />
+                <CaretUpIcon className={HIDE_TINY} weight='bold' />
             </PopoverTrigger>
             <PopoverContent side='top' align='end' sideOffset={6} className='w-80'>
                 <div className='flex items-start gap-2'>
@@ -168,16 +185,16 @@ function SaveErrorPopover({
                 </div>
                 {onResolve && (
                     <div className='flex justify-end border-t border-border pt-2'>
-                        <button
-                            type='button'
+                        <Button
+                            variant='link'
+                            size='xs'
                             onClick={() => {
                                 setOpen(false);
                                 onResolve();
                             }}
-                            className='font-semibold text-foreground underline underline-offset-2 cursor-pointer'
                         >
                             Resolve
-                        </button>
+                        </Button>
                     </div>
                 )}
             </PopoverContent>
@@ -188,87 +205,41 @@ function SaveErrorPopover({
     );
 }
 
-// An invalid note is saved but not processed; the chip lists its problem links, each
-// jumping to where it is.
-function NoteIssuesPopover({
-    issues,
-    onIssueSelect,
+// An invalid note is saved but not processed; the chip opens the issues panel above the footer.
+function NoteIssuesToggle({
+    ref,
+    count,
+    open,
+    panelId,
+    onToggle,
 }: {
-    issues: NoteIssueRow[];
-    onIssueSelect: (pos: number) => void;
+    ref: Ref<HTMLButtonElement>;
+    count: number;
+    open: boolean;
+    panelId: string;
+    onToggle: () => void;
 }) {
-    const [open, setOpen] = useState(false);
-    const count = pluralize(issues.length, 'issue');
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger
-                render={
-                    <button
-                        type='button'
-                        className='inline-flex h-6 items-center gap-1.5 rounded-sm bg-destructive/10 px-2 font-medium text-destructive cursor-pointer'
-                        aria-label={`Note status: Invalid, ${count}`}
-                    />
-                }
-            >
-                <XCircleIcon className='size-3.5 shrink-0' weight='bold' />
-                {issues.length}
-                <CaretUpIcon className={`size-3 ${HIDE_TINY}`} weight='bold' />
-            </PopoverTrigger>
-            <PopoverContent side='top' align='end' sideOffset={6} className='w-96'>
-                <div className='flex flex-col gap-0.5'>
-                    <span className='font-semibold'>Invalid · {count}</span>
-                    <span className='text-muted-foreground'>
-                        Saved, but its links won't update until these are fixed.
-                    </span>
-                </div>
-                <ul className='-mx-1 flex max-h-64 flex-col gap-0.5 overflow-y-auto'>
-                    {issues.map((row, i) => {
-                        const content = (
-                            <>
-                                <WarningIcon
-                                    className='size-3.5 shrink-0 mt-px text-destructive'
-                                    weight='bold'
-                                />
-                                <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                                    <span>{ISSUE_LABEL[row.issue.code]}</span>
-                                    <span className='truncate font-mono text-muted-foreground'>
-                                        {row.text}
-                                    </span>
-                                </span>
-                                {row.line !== null && (
-                                    <span className='shrink-0 font-mono text-muted-foreground'>
-                                        Ln {row.line}
-                                    </span>
-                                )}
-                            </>
-                        );
-                        const from = row.from;
-                        return (
-                            <li
-                                key={`${row.issue.key}:${row.issue.value}:${from ?? i}`}
-                            >
-                                {from === null ? (
-                                    <div className='flex items-start gap-2 px-1 py-1.5'>
-                                        {content}
-                                    </div>
-                                ) : (
-                                    <button
-                                        type='button'
-                                        onClick={() => {
-                                            setOpen(false);
-                                            onIssueSelect(from);
-                                        }}
-                                        className='flex w-full items-start gap-2 rounded-sm px-1 py-1.5 text-left hover:bg-muted cursor-pointer'
-                                    >
-                                        {content}
-                                    </button>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
-            </PopoverContent>
-        </Popover>
+        <Button
+            ref={ref}
+            variant='destructive'
+            size='xs'
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls={open ? panelId : undefined}
+            aria-label={`Note status: Invalid, ${pluralize(count, 'invalid link')}`}
+            className={CHIP_OPEN}
+        >
+            <XCircleIcon className='size-3.5' weight='bold' />
+            {count}
+            <span className={HIDE_TINY}>
+                {count === 1 ? 'invalid link' : 'invalid links'}
+            </span>
+            <CaretUpIcon
+                className={`transition-transform ${open ? 'rotate-180' : ''} ${HIDE_TINY}`}
+                weight='bold'
+            />
+        </Button>
     );
 }
 
@@ -282,8 +253,11 @@ interface EditorStatusBarProps {
     onSaveErrorClick?: () => void;
     noteStatus?: NoteProcessingStatus;
     noteStatusDescription: string;
-    noteStatusIssues: NoteIssueRow[];
-    onNoteIssueSelect: (pos: number) => void;
+    noteIssueCount: number;
+    issuesOpen: boolean;
+    issuesPanelId: string;
+    issuesToggleRef: Ref<HTMLButtonElement>;
+    onIssuesToggle: () => void;
 }
 
 export function EditorStatusBar({
@@ -296,8 +270,11 @@ export function EditorStatusBar({
     onSaveErrorClick,
     noteStatus,
     noteStatusDescription,
-    noteStatusIssues,
-    onNoteIssueSelect,
+    noteIssueCount,
+    issuesOpen,
+    issuesPanelId,
+    issuesToggleRef,
+    onIssuesToggle,
 }: EditorStatusBarProps) {
     const live = liveStatus ? LIVE_STATUS[liveStatus] : null;
     return (
@@ -366,10 +343,13 @@ export function EditorStatusBar({
                         </TooltipHint>
                     )}
                     <Divider />
-                    {noteStatusIssues.length > 0 ? (
-                        <NoteIssuesPopover
-                            issues={noteStatusIssues}
-                            onIssueSelect={onNoteIssueSelect}
+                    {noteIssueCount > 0 ? (
+                        <NoteIssuesToggle
+                            count={noteIssueCount}
+                            open={issuesOpen}
+                            ref={issuesToggleRef}
+                            panelId={issuesPanelId}
+                            onToggle={onIssuesToggle}
                         />
                     ) : (
                         <TooltipHint label={noteStatusDescription}>

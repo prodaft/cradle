@@ -13,6 +13,7 @@ import {
     highlightNoteIssues,
     locateNoteIssues,
     noteIssueHighlight,
+    type NoteIssueRow,
 } from '@/lib/editor/note-issues';
 import { revealAfterPointerSelection } from '@/lib/editor/plugin-decoration-utils';
 import {
@@ -110,10 +111,11 @@ import {
     countText,
     EditorStatusBar,
     formatNoteStatusLabel,
+    getSaveStatus,
     type TextCounts,
     type VimMode,
 } from './editor-status-bar';
-import { getSaveStatus } from './status-indicators';
+import { NoteIssuesPanel } from './note-issues-panel';
 
 type FileDownload = components['schemas']['FileDownload'];
 type FileReferenceWithNote = components['schemas']['FileReferenceWithNote'];
@@ -158,6 +160,20 @@ interface RichEditorRef {
 // Editing pauses once an edit has gone this long without the server accepting it, so
 // a long outage can't pile up unbounded unsaved work; it resumes once they're accepted.
 const MAX_UNSENT_MS = 120_000;
+
+// The fold chevron and the space before it fill what .cm-line's 6px left padding
+// (CodeMirror's, which prosemark's indents, quotes and code blocks build on) leaves of
+// 1rem, so the note's text lines up with page headers and the note bar.
+const FOLD_CHEVRON_SIZE = '10px';
+const FOLD_GUTTER_INSET = `max(0px, 1rem - 6px - ${FOLD_CHEVRON_SIZE})`;
+
+// A non-editable editor can't take focus, so its keymaps (Find on Mod-f) would never
+// run. The tabindex makes it focusable; the caret stays hidden so the note doesn't look
+// editable.
+const readOnlyFocus = [
+    EditorView.contentAttributes.of({ tabindex: '0' }),
+    EditorView.theme({ '.cm-cursorLayer': { display: 'none' } }),
+];
 
 const sourceModeSyntaxHighlighting = syntaxHighlighting(
     HighlightStyle.define([
@@ -740,6 +756,7 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
             ] as any) as any,
             EditorState.readOnly.of(!canEdit),
             EditorView.editable.of(canEdit),
+            ...(canEdit ? [] : readOnlyFocus),
             onUpdate,
             keymap.of([
                 {
@@ -780,11 +797,9 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                         // Rows take the line's font size (headings via
                         // headingGutterLineClass), so a 1lh-tall marker centers on
                         // the line's first visual row, including wrapped lines.
-                        // paddingLeft mirrors .cm-line's 6px left padding so the
-                        // chevron is centered between the editor edge and the text.
                         '.cm-foldGutter .cm-gutterElement': {
                             fontSize: '0.9rem',
-                            paddingLeft: '6px',
+                            paddingLeft: FOLD_GUTTER_INSET,
                             cursor: 'pointer',
                         },
                         '.cm-foldGutter .cm-gutter-heading-1': { fontSize: '1.44rem' },
@@ -796,7 +811,7 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            width: '14px',
+                            width: FOLD_CHEVRON_SIZE,
                             height: '1lh',
                             padding: '0',
                             color: 'transparent',
@@ -805,8 +820,8 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                         '.cm-foldGutter .cm-gutterElement > span::before': {
                             content: '""',
                             position: 'absolute',
-                            width: '12px',
-                            height: '12px',
+                            width: FOLD_CHEVRON_SIZE,
+                            height: FOLD_CHEVRON_SIZE,
                             backgroundColor: 'var(--muted-foreground)',
                             mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat`,
                             // Shown only on the hovered line (hoveredGutterLineClass)
@@ -1004,11 +1019,17 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         () => locateNoteIssues(markdownContent, noteStatusIssues),
         [markdownContent, noteStatusIssues],
     );
+    const [issuesOpen, setIssuesOpen] = useState(false);
+    if (issuesOpen && noteIssueRows.length === 0) setIssuesOpen(false);
+    const issuesPanelId = useId();
+    const issuesToggleRef = useRef<HTMLButtonElement>(null);
+    const entryClassSubtypes =
+        entryClasses?.map((entryClass) => entryClass.subtype) ?? [];
     useEffect(() => {
         const view = editorViewRef.current;
         if (view && isEditorReady) highlightNoteIssues(view, noteIssueRows);
     }, [noteIssueRows, isEditorReady]);
-    const jumpToNoteIssue = useCallback((pos: number) => {
+    const jumpToNoteIssue = useCallback((pos: number, focus: boolean) => {
         const view = editorViewRef.current;
         if (!view) return;
         if (pos > view.state.doc.length) return;
@@ -1016,8 +1037,18 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
             selection: { anchor: pos },
             effects: EditorView.scrollIntoView(pos, { y: 'center' }),
         });
-        view.focus();
+        if (focus) view.focus();
     }, []);
+    const replaceNoteIssue = (row: NoteIssueRow, text: string) => {
+        const view = editorViewRef.current;
+        if (!view || row.from === null || row.to === null) return;
+        if (view.state.sliceDoc(row.from, row.to) !== row.text) return;
+        view.dispatch({
+            changes: { from: row.from, to: row.to, insert: text },
+            effects: EditorView.scrollIntoView(row.from, { y: 'nearest' }),
+            userEvent: 'input.replace',
+        });
+    };
     const saveStatus = getSaveStatus(markdownContent, isSaving, isDirty, !!saveError);
 
     const noteStatusBadgeDescription =
@@ -1064,6 +1095,20 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                 />
             </div>
 
+            {issuesOpen && (
+                <NoteIssuesPanel
+                    id={issuesPanelId}
+                    rows={noteIssueRows}
+                    entryClassSubtypes={entryClassSubtypes}
+                    onSelect={jumpToNoteIssue}
+                    onReplace={canEdit ? replaceNoteIssue : undefined}
+                    onClose={() => {
+                        setIssuesOpen(false);
+                        issuesToggleRef.current?.focus();
+                    }}
+                />
+            )}
+
             <EditorStatusBar
                 counts={counts}
                 selection={selectionCounts}
@@ -1074,8 +1119,11 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                 onSaveErrorClick={onSaveErrorClick}
                 noteStatus={noteStatus}
                 noteStatusDescription={noteStatusBadgeDescription}
-                noteStatusIssues={noteIssueRows}
-                onNoteIssueSelect={jumpToNoteIssue}
+                noteIssueCount={noteIssueRows.length}
+                issuesOpen={issuesOpen}
+                issuesPanelId={issuesPanelId}
+                issuesToggleRef={issuesToggleRef}
+                onIssuesToggle={() => setIssuesOpen((open) => !open)}
             />
         </div>
     );

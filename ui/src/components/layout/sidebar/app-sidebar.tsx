@@ -17,6 +17,7 @@ import {
     Layers,
     Link2,
     Network,
+    Search,
     Sparkles,
     Users,
     UsersRound,
@@ -27,10 +28,12 @@ import * as React from 'react';
 import { Badge } from '@/components/custom/badge';
 import { NavMain } from '@/components/layout/sidebar/nav-main';
 import { NavUser } from '@/components/layout/sidebar/nav-user';
+import { Kbd } from '@/components/ui/kbd';
 import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
+    SidebarGroup,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -40,25 +43,30 @@ import {
 import { cn } from '@/lib/utils';
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
+    onSearchClick?: () => void;
     onNotificationsClick?: () => void;
     unreadNotificationsCount?: number;
 }
 
 export function AppSidebar({
+    onSearchClick,
     onNotificationsClick,
     unreadNotificationsCount = 0,
     ...props
 }: AppSidebarProps) {
     const matchRoute = useMatchRoute();
     const { isManager, isAdmin } = useAuthState();
-    const { state, isMobile } = useSidebar();
-    const isCollapsed = state === 'collapsed';
+    const { isMobile, setOpenMobile } = useSidebar();
+    const isCollapsed = !isMobile;
     const hasUnreadNotifications = unreadNotificationsCount > 0;
     const unreadCountLabel =
         unreadNotificationsCount > 9 ? '9+' : String(unreadNotificationsCount);
-    const useExpandedLogo = isMobile || !isCollapsed;
 
     const isActive = (to: string) => !!matchRoute({ to });
+
+    const closeSheetOnLink = (event: React.MouseEvent) => {
+        if ((event.target as Element).closest('a[href]')) setOpenMobile(false);
+    };
 
     const manageRoutes = [
         '/manage',
@@ -136,21 +144,37 @@ export function AppSidebar({
     return (
         <Sidebar collapsible='icon' {...props}>
             <SidebarHeader
-                className={`flex flex-col gap-2 pt-4 ${useExpandedLogo ? 'items-start px-4 pb-2' : 'items-center px-2 pb-2'}`}
+                onClick={closeSheetOnLink}
+                className={`pt-4 ${isCollapsed ? 'items-center' : 'px-4'}`}
             >
-                <Link
-                    to='/home'
-                    className={
-                        useExpandedLogo ? 'flex w-full justify-start' : 'shrink-0'
-                    }
-                >
-                    <Logo
-                        text={useExpandedLogo}
-                        height={useExpandedLogo ? '36px' : '24px'}
-                    />
+                <Link to='/home'>
+                    <Logo text={!isCollapsed} height={isCollapsed ? '24px' : '36px'} />
                 </Link>
             </SidebarHeader>
-            <SidebarContent>
+            <SidebarContent onClick={closeSheetOnLink}>
+                <SidebarGroup>
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                tooltip={{
+                                    children: (
+                                        <>
+                                            Search
+                                            <Kbd>/</Kbd>
+                                        </>
+                                    ),
+                                }}
+                                onClick={() => {
+                                    setOpenMobile(false);
+                                    onSearchClick?.();
+                                }}
+                            >
+                                <Search aria-hidden />
+                                <span>Search</span>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroup>
                 <NavMain items={navMain} showLabel label='General' />
                 <NavMain
                     items={[
@@ -241,7 +265,10 @@ export function AppSidebar({
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             tooltip='Notifications'
-                            onClick={onNotificationsClick}
+                            onClick={() => {
+                                setOpenMobile(false);
+                                onNotificationsClick?.();
+                            }}
                             className={cn(
                                 hasUnreadNotifications &&
                                     isCollapsed &&

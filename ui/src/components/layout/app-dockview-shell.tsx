@@ -1,13 +1,13 @@
-import { PageLoader } from '@/components/base/page-loader';
+import PageLoader from '@/components/base/page-loader/page-loader';
 import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
 import { panelRouteTree } from '@/components/layout/dock-panel-route-tree';
 import {
-    DockPanelActiveProvider,
+    alsoEditingLabel,
     DockPanelTabProvider,
+    useDockPanelPresence,
     type DockPanelTabIcon,
 } from '@/components/layout/dock-panel-tab-context';
-import NavbarBreadcrumb from '@/components/layout/navbar/navbar-breadcrumb';
 import { Button } from '@/components/ui/button';
 import {
     ContextMenu,
@@ -15,6 +15,7 @@ import {
     ContextMenuItem,
     ContextMenuTrigger,
 } from '@/components/ui/context-menu';
+import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import {
     createMemoryHistory,
@@ -506,27 +507,27 @@ const RoutePanel: React.FunctionComponent<IDockviewPanelProps<AppRouteTabParams>
 
     return (
         <div className='relative box-border h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-background text-foreground'>
-            <DockPanelActiveProvider active={isActive}>
-                <DockPanelTabProvider panelApi={props.api}>
-                    <RouterContextProvider router={panelRouter as AnyRouter}>
-                        <PanelRouteSync
-                            isActive={isActive}
-                            containerApi={props.containerApi}
-                            outerRouter={outerRouter}
-                            panelApi={props.api}
-                        />
-                        <NavbarBreadcrumb title={props.params.tabTitle ?? ''} />
-                        {/* Background tabs (e.g. restored from the saved layout in a new
-                            browser tab) mount on first show, so they don't fetch data or open
-                            live-note sessions. Matches loads the panel router on mount. */}
-                        {hasBeenVisible && (
-                            <Suspense fallback={<PageLoader fill='container' />}>
-                                <Matches />
-                            </Suspense>
-                        )}
-                    </RouterContextProvider>
-                </DockPanelTabProvider>
-            </DockPanelActiveProvider>
+            <DockPanelTabProvider
+                panelApi={props.api}
+                title={props.params.tabTitle ?? ''}
+            >
+                <RouterContextProvider router={panelRouter as AnyRouter}>
+                    <PanelRouteSync
+                        isActive={isActive}
+                        containerApi={props.containerApi}
+                        outerRouter={outerRouter}
+                        panelApi={props.api}
+                    />
+                    {/* Background tabs (e.g. restored from the saved layout in a new
+                        browser tab) mount on first show, so they don't fetch data or open
+                        live-note sessions. Matches loads the panel router on mount. */}
+                    {hasBeenVisible && (
+                        <Suspense fallback={<PageLoader fill='container' />}>
+                            <Matches />
+                        </Suspense>
+                    )}
+                </RouterContextProvider>
+            </DockPanelTabProvider>
         </div>
     );
 };
@@ -541,6 +542,8 @@ function AppDockviewTab(
     const { api } = props;
     const title = props.params.tabTitle ?? '';
     const Icon = title ? tabIconForParams(props.params) : undefined;
+    const presence = useDockPanelPresence(api.id);
+    const presenceLabel = presence ? alsoEditingLabel(presence.names) : '';
 
     const middleButtonDown = useRef(false);
 
@@ -612,6 +615,16 @@ function AppDockviewTab(
                     />
                 ) : null}
                 <span className='cradle-dockview-tab-title-text'>{title}</span>
+                {presence ? (
+                    <TooltipHint label={presenceLabel} side='bottom'>
+                        <span
+                            role='img'
+                            aria-label={presenceLabel}
+                            className='size-1.5 shrink-0'
+                            style={{ backgroundColor: presence.color }}
+                        />
+                    </TooltipHint>
+                ) : null}
                 <Button
                     type='button'
                     variant='ghost'
@@ -689,6 +702,49 @@ function DockviewGroupHeaderActions(props: IDockviewHeaderActionsProps) {
                     <Plus strokeWidth={2} />
                 </Button>
             </TooltipHint>
+        </div>
+    );
+}
+
+/** Whether the group's tab bar is the dock area's top-left one, while enabled. */
+function useIsTopLeftGroup(
+    { group, containerApi }: IDockviewHeaderActionsProps,
+    enabled: boolean,
+): boolean {
+    const [isTopLeft, setIsTopLeft] = useState(false);
+
+    useEffect(() => {
+        if (!enabled) return;
+        const update = () => {
+            const dock = group.element.closest('.cradle-dockview');
+            const groupBox = group.element.getBoundingClientRect();
+            const dockBox = dock?.getBoundingClientRect();
+            setIsTopLeft(
+                group.api.location.type === 'grid' &&
+                    dockBox !== undefined &&
+                    Math.abs(groupBox.left - dockBox.left) < 1 &&
+                    Math.abs(groupBox.top - dockBox.top) < 1,
+            );
+        };
+        update();
+        const subscription = containerApi.onDidLayoutChange(update);
+        return () => subscription.dispose();
+    }, [containerApi, enabled, group]);
+
+    return enabled && isTopLeft;
+}
+
+/**
+ * On phones the sidebar is an off-canvas sheet with no rail to open it from, so its
+ * button starts the top-left tab bar.
+ */
+function DockviewGroupHeaderPrefix(props: IDockviewHeaderActionsProps) {
+    const { isMobile } = useSidebar();
+    const isTopLeft = useIsTopLeftGroup(props, isMobile);
+    if (!isTopLeft) return null;
+    return (
+        <div className='flex h-full items-center border-r border-border px-1'>
+            <SidebarTrigger />
         </div>
     );
 }
@@ -852,6 +908,7 @@ export function AppDockviewShell(): React.JSX.Element {
             components={components}
             defaultTabComponent={AppDockviewTab}
             onReady={onReady}
+            prefixHeaderActionsComponent={DockviewGroupHeaderPrefix}
             rightHeaderActionsComponent={DockviewGroupHeaderActions}
         />
     );

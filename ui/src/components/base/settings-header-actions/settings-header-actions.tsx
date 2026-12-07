@@ -1,3 +1,4 @@
+import PageBarButton from '@/components/layout/page-bar-button';
 import { CheckIcon, FloppyDiskIcon } from '@phosphor-icons/react';
 import {
     createContext,
@@ -10,7 +11,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
 const SAVED_FEEDBACK_MS = 1500;
@@ -36,7 +36,7 @@ export function SettingsHeaderActionsProvider({ children }: { children: ReactNod
 export function SettingsHeaderActionsTarget() {
     const context = useContext(SettingsHeaderActionsContext);
 
-    return <div ref={context?.setContainer} className='flex items-center' />;
+    return <div ref={context?.setContainer} className='flex items-center gap-1' />;
 }
 
 function useSettingsHeaderActionsContainer() {
@@ -81,23 +81,23 @@ export function SettingsSaveButton({
     }, [saved]);
 
     const showSaved = saved && !isDirty && !saving;
+    const label = saving ? 'Saving…' : showSaved ? 'Saved' : 'Save';
 
     return (
-        <Button
+        <PageBarButton
+            label={label}
             type={form ? 'submit' : 'button'}
             form={form}
-            variant={showSaved ? 'outline' : 'default'}
             disabled={saving || !isDirty}
             onClick={onSave}
         >
             {saving ? (
-                <Spinner data-icon='inline-start' />
+                <Spinner />
             ) : showSaved ? (
-                <CheckIcon data-icon='inline-start' weight='bold' />
+                <CheckIcon weight='bold' />
             ) : (
-                <FloppyDiskIcon data-icon='inline-start' weight='bold' />
+                <FloppyDiskIcon weight='bold' />
             )}
-            {saving ? 'Saving…' : showSaved ? 'Saved' : 'Save'}
-        </Button>
+        </PageBarButton>
     );
 }

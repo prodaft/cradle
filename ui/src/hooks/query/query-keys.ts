@@ -64,6 +64,7 @@ export const queryKeys = {
         },
         requests: {
             lists: () => apiKey('/enrichments/'),
+            details: () => apiKey('/enrichments/{enrichment_id}/'),
         },
         relations: () => apiKey('/enrichments/{enrichment_id}/relations/'),
     },
