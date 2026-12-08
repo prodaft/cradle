@@ -2,15 +2,15 @@ import {
     pluginReplaceSpansLineBreak,
     revealSelection,
     revealStateChanged,
+    treeChanged,
 } from '@/lib/editor/plugin-decoration-utils';
 import type { CopyableWidget } from '@/lib/editor/rendered-copy';
 import { syntaxTree } from '@codemirror/language';
-import { Diagnostic, forEachDiagnostic } from '@codemirror/lint';
+import { Diagnostic, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint';
 import {
     EditorState,
     Range,
     RangeSet,
-    RangeSetBuilder,
     StateEffect,
     StateField,
     type Text,
@@ -22,6 +22,7 @@ import {
     GutterMarker,
     ViewPlugin,
     WidgetType,
+    type ViewUpdate,
 } from '@codemirror/view';
 import { SyntaxNode } from '@lezer/common';
 import { WarningCircleIcon } from '@phosphor-icons/react';
@@ -198,24 +199,14 @@ export function cradleLinksPlugin(
                 this.decorations = this.buildDecorations(view);
             }
 
-            update(update: {
-                docChanged: boolean;
-                viewportChanged: boolean;
-                selectionSet: boolean;
-                view: EditorView;
-                startState: EditorState;
-                state: EditorState;
-            }) {
-                const oldDiagnosticCount = countDiagnostics(update.startState);
-                const newDiagnosticCount = countDiagnostics(update.state);
-                const diagnosticsChanged = oldDiagnosticCount !== newDiagnosticCount;
-
+            update(update: ViewUpdate) {
                 if (
                     update.docChanged ||
                     update.viewportChanged ||
                     update.selectionSet ||
+                    treeChanged(update) ||
                     revealStateChanged(update) ||
-                    diagnosticsChanged
+                    diagnosticsChanged(update)
                 ) {
                     this.decorations = this.buildDecorations(update.view);
                 }
@@ -281,12 +272,12 @@ export function headingLineClassPlugin(sourceMode: boolean) {
                 this.decorations = this.buildDecorations(view);
             }
 
-            update(update: {
-                docChanged: boolean;
-                viewportChanged: boolean;
-                view: EditorView;
-            }) {
-                if (update.docChanged || update.viewportChanged) {
+            update(update: ViewUpdate) {
+                if (
+                    update.docChanged ||
+                    update.viewportChanged ||
+                    treeChanged(update)
+                ) {
                     this.decorations = this.buildDecorations(update.view);
                 }
             }
@@ -336,23 +327,44 @@ const headingGutterClasses = [1, 2, 3].map(
     (level) => new GutterClass(`cm-gutter-heading-${level}`),
 );
 
+/** Gutter classes for ATX heading lines (levels 1-3) among lines `first`..`last`. */
+function headingGutterMarkers(doc: Text, first: number, last: number) {
+    const markers: Range<GutterMarker>[] = [];
+    for (let i = first; i <= last; i++) {
+        const line = doc.line(i);
+        const hashes = /^ {0,3}(#{1,3})(?:\s|$)/.exec(line.text)?.[1];
+        const marker = hashes && headingGutterClasses[hashes.length - 1];
+        if (marker) markers.push(marker.range(line.from));
+    }
+    return markers;
+}
+
 /**
  * Tags gutter rows of ATX heading lines (levels 1-3, the ones prosemark enlarges)
  * so gutter markers can be sized to the heading's row. A plain line scan instead
  * of the syntax tree, which finishes parsing in transactions without doc changes
- * and would leave this stale. A false hit (e.g. a `#` comment in a code block)
- * only resizes an empty gutter row; setext headings and headings nested in
- * quotes or lists are not tagged.
+ * and would leave this stale; an edit rescans only the lines it touched. A false
+ * hit (e.g. a `#` comment in a code block) only resizes an empty gutter row;
+ * setext headings and headings nested in quotes or lists are not tagged.
  */
-export const headingGutterLineClass = gutterLineClass.compute(['doc'], (state) => {
-    const builder = new RangeSetBuilder<GutterMarker>();
-    for (let i = 1; i <= state.doc.lines; i++) {
-        const line = state.doc.line(i);
-        const hashes = /^ {0,3}(#{1,3})(?:\s|$)/.exec(line.text)?.[1];
-        const marker = hashes && headingGutterClasses[hashes.length - 1];
-        if (marker) builder.add(line.from, line.from, marker);
-    }
-    return builder.finish();
+export const headingGutterLineClass = StateField.define<RangeSet<GutterMarker>>({
+    create: (state) => RangeSet.of(headingGutterMarkers(state.doc, 1, state.doc.lines)),
+    update(markers, tr) {
+        if (!tr.docChanged) return markers;
+        let updated = markers.map(tr.changes);
+        tr.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+            const first = tr.state.doc.lineAt(fromB);
+            const last = tr.state.doc.lineAt(toB);
+            updated = updated.update({
+                filterFrom: first.from,
+                filterTo: last.to,
+                filter: () => false,
+                add: headingGutterMarkers(tr.state.doc, first.number, last.number),
+            });
+        });
+        return updated;
+    },
+    provide: (field) => gutterLineClass.from(field),
 });
 
 const setHoveredLine = StateEffect.define<number | null>();
@@ -442,24 +454,14 @@ export function cradleLinkColorPlugin(
                 this.decorations = this.buildDecorations(view);
             }
 
-            update(update: {
-                docChanged: boolean;
-                viewportChanged: boolean;
-                selectionSet: boolean;
-                view: EditorView;
-                startState: EditorState;
-                state: EditorState;
-            }) {
-                const oldDiagnosticCount = countDiagnostics(update.startState);
-                const newDiagnosticCount = countDiagnostics(update.state);
-                const diagnosticsChanged = oldDiagnosticCount !== newDiagnosticCount;
-
+            update(update: ViewUpdate) {
                 if (
                     update.docChanged ||
                     update.viewportChanged ||
                     update.selectionSet ||
+                    treeChanged(update) ||
                     revealStateChanged(update) ||
-                    diagnosticsChanged
+                    diagnosticsChanged(update)
                 ) {
                     this.decorations = this.buildDecorations(update.view);
                 }
@@ -504,12 +506,11 @@ export function cradleLinkColorPlugin(
     );
 }
 
-function countDiagnostics(state: EditorState): number {
-    let count = 0;
-    forEachDiagnostic(state, () => {
-        count++;
-    });
-    return count;
+/** Whether the update set new diagnostics, e.g. after a lint run. */
+function diagnosticsChanged(update: ViewUpdate): boolean {
+    return update.transactions.some((tr) =>
+        tr.effects.some((effect) => effect.is(setDiagnosticsEffect)),
+    );
 }
 
 function collectDiagnostics(state: EditorState): Diagnostic[] {
@@ -557,7 +558,6 @@ function parseCradleLink(
     let name = '';
     let alias = '';
     let timestamp = '';
-    let widgetEnd = to;
 
     let child = node.node.firstChild;
     while (child) {
@@ -572,13 +572,12 @@ function parseCradleLink(
             alias = childText;
         } else if (child.type.name === 'CradleLinkTimestamp') {
             timestamp = childText;
-            widgetEnd = child.to;
         }
         child = child.nextSibling;
     }
 
-    const cursorInLink = cursorPos >= from && cursorPos < widgetEnd;
-    const selectionOverlapsLink = selFrom < widgetEnd && selTo > from;
+    const cursorInLink = cursorPos >= from && cursorPos < to;
+    const selectionOverlapsLink = selFrom < to && selTo > from;
     if (cursorInLink || selectionOverlapsLink) {
         return null;
     }
@@ -588,10 +587,10 @@ function parseCradleLink(
     }
 
     const lintIssues = diagnostics.filter(
-        (diagnostic) => diagnostic.from < widgetEnd && diagnostic.to > from,
+        (diagnostic) => diagnostic.from < to && diagnostic.to > from,
     );
 
-    if (pluginReplaceSpansLineBreak(doc, from, widgetEnd)) {
+    if (pluginReplaceSpansLineBreak(doc, from, to)) {
         return null;
     }
 
@@ -611,7 +610,7 @@ function parseCradleLink(
         ),
         inclusive: false,
         block: false,
-    }).range(from, widgetEnd);
+    }).range(from, to);
 }
 
 function createColorMarks(
@@ -633,23 +632,20 @@ function createColorMarks(
     }
 
     let type = '';
-    let linkEnd = to;
     let child = node.node.firstChild;
 
     while (child) {
         if (child.type.name === 'CradleLinkType') {
             type = text.slice(child.from, child.to);
-        } else if (child.type.name === 'CradleLinkTimestamp') {
-            linkEnd = child.to;
         }
         child = child.nextSibling;
     }
 
-    const cursorInLink = cursorPos >= from && cursorPos < linkEnd;
-    const selectionOverlapsLink = selFrom < linkEnd && selTo > from;
+    const cursorInLink = cursorPos >= from && cursorPos < to;
+    const selectionOverlapsLink = selFrom < to && selTo > from;
 
     const hasLintIssues = diagnostics.some(
-        (diagnostic) => diagnostic.from < linkEnd && diagnostic.to > from,
+        (diagnostic) => diagnostic.from < to && diagnostic.to > from,
     );
 
     if (cursorInLink || hasLintIssues || sourceMode || selectionOverlapsLink) {
@@ -664,7 +660,7 @@ function createColorMarks(
                 attributes: {
                     style: `color: ${color} !important;`,
                 },
-            }).range(from, linkEnd),
+            }).range(from, to),
         );
 
         child = node.node.firstChild;

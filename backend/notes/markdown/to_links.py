@@ -4,14 +4,13 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any, Optional
 
-import frontmatter
 import mistune
 from mistune.core import BaseRenderer, BlockState
 from mistune.plugins.table import table
 
 from core.exceptions import InvalidRequestException
 
-from .utils import ErrorBypassYAMLHandler, entry_link_plugin, footnote_plugin, parse_entry_date
+from .utils import entry_link_plugin, footnote_plugin, parse_entry_date, parse_frontmatter
 
 
 class NodeType(enum.Enum):
@@ -459,7 +458,7 @@ def build_reference_tree(
     base_id: str = "",
 ) -> Node:
     """Parse markdown into a Node tree with entry links and frontmatter entries."""
-    metadata, content = frontmatter.parse(md, handler=ErrorBypassYAMLHandler())
+    metadata, content = parse_frontmatter(md)
     root_entries = metadata.pop("entries", {})
 
     if not isinstance(root_entries, dict):

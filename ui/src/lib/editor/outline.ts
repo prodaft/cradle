@@ -23,19 +23,15 @@ const HIDDEN_NODES = new Set([
     'LinkMark',
 ]);
 
-/** The value and alias of a cradle link's `[[type:value|alias]]` body. */
-const CRADLE_LINK_BODY = /^[^:]*:?((?:\\.|[^|\\])*)(?:\|(.*))?$/s;
-
 /** A heading's plain text: markdown markers removed, cradle links shown by alias or value. */
 function inlineText(node: SyntaxNode, source: string): string {
     if (HIDDEN_NODES.has(node.name)) return '';
     if (node.name === 'Escape') return source.slice(node.from + 1, node.to);
     if (node.name === 'CradleLink') {
-        // Read the raw link: the parser's value range is off when it has spaces.
-        const raw = source.slice(node.from, node.to);
-        const body = raw.slice(raw.indexOf('[[') + 2, raw.lastIndexOf(']]'));
-        const [, value = '', alias] = CRADLE_LINK_BODY.exec(body) ?? [];
-        return (alias ?? value).trim().replace(/\\([[\]|])/g, '$1');
+        const shown =
+            node.getChild('CradleLinkAlias') ?? node.getChild('CradleLinkValue');
+        if (!shown) return '';
+        return source.slice(shown.from, shown.to).replace(/\\([[\]|])/g, '$1');
     }
 
     // A link shows only its label, not its destination, title or reference.
@@ -51,8 +47,7 @@ function inlineText(node: SyntaxNode, source: string): string {
         child = child.nextSibling
     ) {
         text += source.slice(pos, child.from) + inlineText(child, source);
-        // A cradle link's timestamp child ends past the link node itself.
-        pos = Math.max(child.to, child.getChild('CradleLinkTimestamp')?.to ?? 0);
+        pos = child.to;
     }
     return text + source.slice(pos, Math.max(pos, end));
 }

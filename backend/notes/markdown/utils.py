@@ -1,12 +1,12 @@
-"""Markdown utilities: entry link regex, YAML handler, image embedding, plugins."""
+"""Markdown utilities: frontmatter, entry dates, image embedding, plugins."""
 
 import base64
 import datetime
 import mimetypes
+import re
 from io import BytesIO
-from typing import Match
+from typing import Any, Match, NamedTuple
 
-import frontmatter
 import yaml
 from django.utils.timezone import make_aware
 from mistune import InlineParser, Markdown
@@ -41,15 +41,47 @@ def embed_image_as_data_url(img: BytesIO, path: str) -> str:
     return f"data:{mime};base64,{base64.b64encode(data).decode('utf-8')}"
 
 
-class ErrorBypassYAMLHandler(frontmatter.YAMLHandler):
-    """YAML handler that returns empty dict on parse errors instead of raising."""
+_FRONTMATTER_OPEN = re.compile(r"\ufeff?---\r?\n")
+_FRONTMATTER_CLOSE = re.compile(r"^---\r?$\n?", re.MULTILINE)
 
-    def load(self, *args, **kwargs):
-        try:
-            result = super().load(*args, **kwargs)
-            return result if result is not None else {}
-        except yaml.YAMLError:
-            return {}
+
+class SplitNote(NamedTuple):
+    """A note split into its frontmatter and body; the parts join back into the note."""
+
+    opening: str  # the first "---" line, or "" when the note has no frontmatter
+    frontmatter: str  # the YAML between the "---" lines
+    closing: str  # the closing "---" line, or "" when there is none
+    body: str
+
+
+def split_frontmatter(md: str) -> SplitNote:
+    """Split off YAML frontmatter the way the UI's preview does.
+
+    It opens with a "---" line at the very start of the note and closes at the next "---" line; left open, it runs to
+    the end of the note. A "---" line anywhere else is a horizontal rule.
+    """
+    opening = _FRONTMATTER_OPEN.match(md)
+    if opening is None:
+        return SplitNote("", "", "", md)
+    closing = _FRONTMATTER_CLOSE.search(md, opening.end())
+    if closing is None:
+        return SplitNote(opening.group(), md[opening.end() :], "", "")
+    return SplitNote(opening.group(), md[opening.end() : closing.start()], closing.group(), md[closing.end() :])
+
+
+def load_frontmatter(text: str) -> dict[str, Any]:
+    """Load frontmatter YAML; YAML that is invalid or not a mapping gives no metadata."""
+    try:
+        metadata = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return {}
+    return metadata if isinstance(metadata, dict) else {}
+
+
+def parse_frontmatter(md: str) -> tuple[dict[str, Any], str]:
+    """Return a note's frontmatter metadata and its body."""
+    note = split_frontmatter(md)
+    return load_frontmatter(note.frontmatter), note.body
 
 
 def parse_entry_link(inline: InlineParser, m: Match[str], state: InlineState) -> int:

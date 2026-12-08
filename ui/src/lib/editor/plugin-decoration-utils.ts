@@ -1,3 +1,4 @@
+import { syntaxTree } from '@codemirror/language';
 import {
     StateEffect,
     StateField,
@@ -39,6 +40,18 @@ export function revealStateChanged(update: {
         startState.readOnly !== state.readOnly ||
         startState.facet(revealSuspended) !== state.facet(revealSuspended)
     );
+}
+
+/**
+ * Whether the syntax tree changed. The parser finishes in the background, in
+ * transactions that change neither the document nor the viewport, so decorations
+ * built from the tree need rebuilding on this too.
+ */
+export function treeChanged(update: {
+    startState: EditorState;
+    state: EditorState;
+}): boolean {
+    return syntaxTree(update.startState) !== syntaxTree(update.state);
 }
 
 const endPointerSelection = StateEffect.define<null>();

@@ -136,11 +136,7 @@ export function SettingsPageLayout({
 
     return (
         <SettingsHeaderActionsProvider>
-            {fill ? (
-                <div className='w-full min-h-full'>{barAndPage}</div>
-            ) : (
-                barAndPage
-            )}
+            {fill ? <div className='w-full min-h-full'>{barAndPage}</div> : barAndPage}
         </SettingsHeaderActionsProvider>
     );
 }

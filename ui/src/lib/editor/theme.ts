@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
  * Creates a custom CodeMirror theme for the Cradle editor.
  * Uses CSS variables from globals.css for automatic light/dark switching.
  */
-export function createCradleTheme(isDarkMode: boolean) {
+function createCradleTheme(isDarkMode: boolean) {
     return EditorView.theme(
         {
             '&': {
@@ -88,7 +88,7 @@ export function createCradleTheme(isDarkMode: boolean) {
             // entirely in the scan. Prosemark still removes this class when the cursor
             // is inside the node, so the marks become visible for editing as usual.
             '.cm-hidden-token': { display: 'none' },
-            // Search panel styling
+            // Panels: the lint list, go-to-line and vim's command line.
             '.cm-panel': {
                 backgroundColor: 'var(--card)',
                 border: '1px solid var(--border)',
@@ -96,20 +96,13 @@ export function createCradleTheme(isDarkMode: boolean) {
                 boxShadow: 'var(--shadow-lg)',
                 fontSize: '0.8125rem',
             },
-            // CodeMirror styles the search panel via `.cm-panel.cm-search`, so these
-            // selectors need the same specificity to win.
-            '.cm-panel.cm-search': {
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                padding: '8px',
-            },
-            '.cm-panel.cm-search label': {
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.75rem',
-                color: 'var(--foreground)',
+            // The find bar's host (see rich-editor): an empty panel the bar floats
+            // from, so no border, its own or the panel strip's, may push the text down.
+            // The strip stays under the tooltips (50): completions draw over the bar.
+            '.cm-panel.cm-find-panel': { border: 'none' },
+            '.cm-panels-top:has(> .cm-find-panel)': {
+                borderBottom: 'none',
+                zIndex: 49,
             },
             '.cm-textfield': {
                 backgroundColor: 'var(--secondary)',
@@ -235,3 +228,9 @@ export function createCradleTheme(isDarkMode: boolean) {
         { dark: isDarkMode },
     );
 }
+
+/** The Cradle editor theme per mode, made once: each theme adds its CSS to the page. */
+export const cradleThemes = {
+    light: createCradleTheme(false),
+    dark: createCradleTheme(true),
+};

@@ -5,12 +5,11 @@ import html
 from io import BytesIO
 from typing import Any, Callable, Dict, Optional, Tuple
 
-import frontmatter
 import mistune
 from mistune.plugins.table import table
 from mistune.renderers.html import HTMLRenderer as BaseHTMLRenderer
 
-from .utils import ErrorBypassYAMLHandler, embed_image_as_data_url, entry_link_plugin, footnote_plugin
+from .utils import embed_image_as_data_url, entry_link_plugin, footnote_plugin, split_frontmatter
 
 
 class HTMLRenderer(BaseHTMLRenderer):
@@ -63,7 +62,7 @@ def markdown_to_html(
     Returns:
         HTML string.
     """
-    _, content = frontmatter.parse(md, handler=ErrorBypassYAMLHandler())
+    content = split_frontmatter(md).body
 
     renderer = HTMLRenderer(fetch_image)
     markdown = mistune.create_markdown(renderer=renderer, plugins=[table, entry_link_plugin, footnote_plugin])

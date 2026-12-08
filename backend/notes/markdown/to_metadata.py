@@ -2,13 +2,12 @@
 
 from typing import Any
 
-import frontmatter
 import mistune
 from mistune.core import BlockState
 from mistune.renderers.markdown import MarkdownRenderer
 
 from ..models import Note
-from .utils import ErrorBypassYAMLHandler
+from .utils import parse_frontmatter
 
 MAX_TITLE_LENGTH = Note._meta.get_field("title").max_length
 MAX_DESCRIPTION_LENGTH = Note._meta.get_field("description").max_length
@@ -46,7 +45,7 @@ class MetadataGuesser(MarkdownRenderer):
 
 def infer_metadata(md_text: str) -> tuple[int, dict[str, Any]]:
     """Extract metadata from markdown: frontmatter YAML + first heading (title), first paragraph (description)."""
-    metadata, content = frontmatter.parse(md_text, handler=ErrorBypassYAMLHandler())
+    metadata, content = parse_frontmatter(md_text)
     renderer = MetadataGuesser()
     markdown = mistune.create_markdown(renderer=renderer)
     markdown(content)
@@ -59,4 +58,4 @@ def infer_metadata(md_text: str) -> tuple[int, dict[str, Any]]:
             s = "" if val is None else str(val).strip()[: _NORMALIZE_LIMITS[key]]
             renderer.metadata[key] = s
 
-    return len(md_text) - len(content), renderer.metadata
+    return len(md_text) - len(content.lstrip()), renderer.metadata

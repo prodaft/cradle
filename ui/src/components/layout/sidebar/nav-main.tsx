@@ -32,6 +32,7 @@ export function NavMain({
     items,
     showLabel = false,
     label = 'Navigation',
+    children,
 }: {
     items: {
         title: string;
@@ -46,6 +47,7 @@ export function NavMain({
     }[];
     showLabel?: boolean;
     label?: string;
+    children?: React.ReactNode;
 }) {
     const router = useRouter();
     const matchRoute = useMatchRoute();
@@ -80,6 +82,7 @@ export function NavMain({
                 </SidebarGroupLabel>
             )}
             <SidebarMenu className='gap-1'>
+                {children}
                 {items.map((item) =>
                     item.items && item.items.length > 0 ? (
                         isCollapsed ? (

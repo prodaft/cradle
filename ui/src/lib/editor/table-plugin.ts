@@ -1,6 +1,7 @@
 import {
     revealSelection,
     revealStateChanged,
+    treeChanged,
 } from '@/lib/editor/plugin-decoration-utils';
 import { syntaxTree } from '@codemirror/language';
 import { EditorState, Range, StateField } from '@codemirror/state';
@@ -89,6 +90,11 @@ function cradleLinksPlugin(
     };
 }
 
+// Drawn sizes in the editor's theme: a table row, and the empty line boxes
+// above and below the block widget inside its line.
+const TABLE_ROW_HEIGHT_PX = 37;
+const TABLE_LINE_BOXES_PX = 49;
+
 /**
  * Widget to render markdown tables as HTML tables
  */
@@ -114,8 +120,13 @@ class TableWidget extends WidgetType {
         this.navigate = navigate;
     }
 
+    get estimatedHeight(): number {
+        return TABLE_LINE_BOXES_PX + (this.rows.length + 1) * TABLE_ROW_HEIGHT_PX;
+    }
+
     eq(other: TableWidget): boolean {
         if (
+            this.entryColors !== other.entryColors ||
             this.headers.length !== other.headers.length ||
             this.rows.length !== other.rows.length ||
             this.alignments.length !== other.alignments.length
@@ -350,7 +361,12 @@ export function tablePlugin(
             return buildTableDecorations(state, sourceMode, entryColors, navigate);
         },
         update(decorations, tr) {
-            if (tr.docChanged || tr.selection || revealStateChanged(tr)) {
+            if (
+                tr.docChanged ||
+                tr.selection ||
+                treeChanged(tr) ||
+                revealStateChanged(tr)
+            ) {
                 return buildTableDecorations(
                     tr.state,
                     sourceMode,

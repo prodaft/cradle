@@ -2,7 +2,9 @@ import {
     pluginReplaceSpansLineBreak,
     revealSelection,
     revealStateChanged,
+    treeChanged,
 } from '@/lib/editor/plugin-decoration-utils';
+import type { CopyableWidget } from '@/lib/editor/rendered-copy';
 import {
     FILE_KIND_TONE,
     formatFileSize,
@@ -96,7 +98,7 @@ function openFile(
  * Widget to display the reference link.
  * It renders as a styled span element, hiding the underlying markdown syntax.
  */
-class ReferenceLinkWidget extends WidgetType {
+class ReferenceLinkWidget extends WidgetType implements CopyableWidget {
     text: string;
     file: FileReferenceWithNote;
     resolveMinioLink: (file: FileDownloadRequest) => Promise<FileDownload>;
@@ -119,6 +121,10 @@ class ReferenceLinkWidget extends WidgetType {
             other.file.size === this.file.size &&
             other.file.mime_type === this.file.mime_type
         );
+    }
+
+    copyText(): string {
+        return this.text;
     }
 
     toDOM(_view: EditorView) {
@@ -164,13 +170,17 @@ class ReferenceLinkWidget extends WidgetType {
 /**
  * Widget for a reference whose file no longer exists (or is not visible to the user).
  */
-class MissingReferenceWidget extends WidgetType {
+class MissingReferenceWidget extends WidgetType implements CopyableWidget {
     constructor(readonly text: string) {
         super();
     }
 
     eq(other: MissingReferenceWidget) {
         return other.text === this.text;
+    }
+
+    copyText(): string {
+        return this.text;
     }
 
     toDOM(_view: EditorView) {
@@ -198,7 +208,7 @@ class MissingReferenceWidget extends WidgetType {
  * It renders as a standard img tag, hiding the underlying markdown syntax.
  * Uses a static cache to preserve image URLs across widget recreations (e.g., when scrolling).
  */
-class ReferenceImageWidget extends WidgetType {
+class ReferenceImageWidget extends WidgetType implements CopyableWidget {
     // Static cache to store resolved presigned URLs by file ID
     // This prevents images from unloading when scrolling out of view and back
     private static urlCache = new Map<string, string>();
@@ -220,6 +230,10 @@ class ReferenceImageWidget extends WidgetType {
 
     eq(other: ReferenceImageWidget) {
         return other.text === this.text && other.file.id === this.file.id;
+    }
+
+    copyText(): string {
+        return this.text;
     }
 
     toDOM(_view: EditorView) {
@@ -475,6 +489,7 @@ export function referenceLinksPlugin(
                     update.docChanged ||
                     update.viewportChanged ||
                     update.selectionSet ||
+                    treeChanged(update) ||
                     revealStateChanged(update)
                 ) {
                     this.decorations = this.buildDecorations(update.view);
@@ -496,7 +511,6 @@ export function referenceLinksPlugin(
                             const decoration = createReferenceDecoration(
                                 doc,
                                 node,
-                                doc.toString(),
                                 cursorPos,
                                 this.mappings,
                                 this.resolveMinioLink,
@@ -684,7 +698,6 @@ function buildFileCard(
 function createReferenceDecoration(
     doc: Text,
     node: { from: number; to: number; node: SyntaxNode },
-    text: string,
     cursorPos: number,
     mappings: Record<string, FileReferenceWithNote>,
     resolveMinioLink: (file: FileDownloadRequest) => Promise<FileDownload>,
@@ -696,10 +709,6 @@ function createReferenceDecoration(
     const from = node.from;
     const to = node.to;
 
-    if (to > text.length) {
-        return null;
-    }
-
     if (pluginReplaceSpansLineBreak(doc, from, to)) {
         return null;
     }
@@ -708,7 +717,7 @@ function createReferenceDecoration(
         return null;
     }
 
-    const ref = referenceKey(node.node, (start, end) => text.slice(start, end));
+    const ref = referenceKey(node.node, (start, end) => doc.sliceString(start, end));
     if (!ref) return null;
     const { linkText, key } = ref;
 

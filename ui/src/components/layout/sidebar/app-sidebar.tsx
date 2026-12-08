@@ -33,7 +33,6 @@ import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
-    SidebarGroup,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -152,30 +151,27 @@ export function AppSidebar({
                 </Link>
             </SidebarHeader>
             <SidebarContent onClick={closeSheetOnLink}>
-                <SidebarGroup>
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                tooltip={{
-                                    children: (
-                                        <>
-                                            Search
-                                            <Kbd>/</Kbd>
-                                        </>
-                                    ),
-                                }}
-                                onClick={() => {
-                                    setOpenMobile(false);
-                                    onSearchClick?.();
-                                }}
-                            >
-                                <Search aria-hidden />
-                                <span>Search</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                </SidebarGroup>
-                <NavMain items={navMain} showLabel label='General' />
+                <NavMain items={navMain} showLabel label='General'>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            tooltip={{
+                                children: (
+                                    <>
+                                        Search
+                                        <Kbd>/</Kbd>
+                                    </>
+                                ),
+                            }}
+                            onClick={() => {
+                                setOpenMobile(false);
+                                onSearchClick?.();
+                            }}
+                        >
+                            <Search aria-hidden />
+                            <span>Search</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </NavMain>
                 <NavMain
                     items={[
                         ...(isManager

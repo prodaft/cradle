@@ -1,10 +1,11 @@
 """Convert markdown with entry links; supports remapping and anonymization."""
 
 import random
-from re import Match
+import re
 from typing import TYPE_CHECKING, Any, Dict, Tuple
 
 import mistune
+import yaml
 from mistune.block_parser import BlockParser
 from mistune.core import BlockState, InlineState
 from mistune.inline_parser import InlineParser
@@ -12,7 +13,7 @@ from mistune.plugins.table import table
 from mistune.renderers.markdown import MarkdownRenderer as BaseMarkdownRenderer
 from xeger import Xeger
 
-from .utils import entry_link_plugin, footnote_plugin
+from .utils import entry_link_plugin, footnote_plugin, load_frontmatter, split_frontmatter
 
 if TYPE_CHECKING:
     from entries.models import EntryClass
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 class BlankLinePreservingBlockParser(BlockParser):
     """Block parser that keeps each run of blank lines, so a markdown round-trip can write them back."""
 
-    def parse_blank_line(self, m: Match[str], state: BlockState) -> int:
+    def parse_blank_line(self, m: re.Match[str], state: BlockState) -> int:
         """Store the blank lines as they were written."""
         state.append_token({"type": "blank_line", "content": m.group(0)})
         return m.end()
@@ -69,7 +70,7 @@ class MarkdownRenderer(BaseMarkdownRenderer):
 
     def __init__(
         self,
-        entryclass_remap: Dict[str, str] | None = None,
+        entryclass_remap: Dict[str, str | None] | None = None,
         entry_remap: Dict[Tuple[str, str], str | None] | None = None,
     ) -> None:
         self.entryclass_remap = entryclass_remap or {}
@@ -173,13 +174,13 @@ class AnonymizedMarkdownRenderer(MarkdownRenderer):
         return f"{prefix}[[{key}:{anonymized_value}]]"
 
 
-def _parse_escape(inline: InlineParser, m: Match[str], state: InlineState) -> int:
+def _parse_escape(inline: InlineParser, m: re.Match[str], state: InlineState) -> int:
     """Keep backslash escapes as their own tokens (mistune turns them into plain text), so they can be written back."""
     state.append_token({"type": "escape", "raw": m.group(0)})
     return m.end()
 
 
-def _parse_reference(inline: InlineParser, m: Match[str], state: InlineState) -> int:
+def _parse_reference(inline: InlineParser, m: re.Match[str], state: InlineState) -> int:
     """Keep a "[name][key]" or "![name][key]" (a file the UI links) as a reference, so it is written back as it was.
 
     The footnote plugin turns references it can't resolve into text, which the renderer would escape.
@@ -203,21 +204,120 @@ def _create_markdown(renderer: BaseMarkdownRenderer) -> mistune.Markdown:
     return md
 
 
+# The top-level "entries" key of the frontmatter.
+_ENTRIES_KEY = re.compile(r"""^(?:entries|"entries"|'entries')[ \t]*:(?=\s|$)""", re.MULTILINE)
+# The blank lines between the frontmatter and the body.
+_BLANK_LINES = re.compile(r"(?:[ \t\r]*\n)*")
+# Strings the UI's YAML 1.2 parser reads as numbers; PyYAML, which follows YAML 1.1, leaves some unquoted (1e3, 0o17).
+_YAML12_NUMBER = re.compile(
+    r"0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"
+)
+
+
+class _FrontmatterDumper(yaml.SafeDumper):
+    """YAML dumper that also quotes the strings YAML 1.2 would read as numbers."""
+
+    def represent_str(self, data: str) -> yaml.ScalarNode:
+        if _YAML12_NUMBER.fullmatch(data):
+            return self.represent_scalar("tag:yaml.org,2002:str", data, style="'")
+        return super().represent_str(data)
+
+
+_FrontmatterDumper.add_representer(str, _FrontmatterDumper.represent_str)
+
+
+def _is_text(value: Any) -> bool:
+    """Whether one entry class's frontmatter value is all text: no value, a name, names, or names with dates."""
+    if isinstance(value, list):
+        return all(isinstance(name, str) for name in value)
+    if isinstance(value, dict):
+        return all(isinstance(name, str) and isinstance(date, str) for name, date in value.items())
+    return value is None or isinstance(value, str)
+
+
+def _remap_entry_names(subtype: str, value: Any, entry_remap: Dict[Tuple[str, str], str | None]) -> Any:
+    """Rename or drop the names in one entry class's frontmatter value: a name, a list of names, or names with dates."""
+
+    def remap(name: str | None) -> str | None:
+        return entry_remap.get((subtype, name), name)
+
+    if isinstance(value, list):
+        return [name for name in map(remap, value) if name is not None]
+    if isinstance(value, dict):
+        return {new: date for name, date in value.items() if (new := remap(name)) is not None}
+    return remap(value)
+
+
+def _remap_frontmatter(
+    text: str,
+    entryclass_remap: Dict[str, str | None],
+    entry_remap: Dict[Tuple[str, str], str | None],
+) -> str:
+    """Remap the frontmatter's entries like the links in the body; the rest of the YAML stays as written.
+
+    Only the "entries" block is rewritten, and only when it changes. A renamed entry class whose new name is already a
+    key there keeps its old name, so nothing merges silently: the editor marks it as an unknown entry class.
+    """
+    metadata = load_frontmatter(text)
+    entries = metadata.get("entries")
+    if not isinstance(entries, dict) or not all(
+        isinstance(key, str) and _is_text(value) for key, value in entries.items()
+    ):
+        return text
+
+    remapped = {}
+    for subtype, value in entries.items():
+        new_subtype = entryclass_remap.get(subtype, subtype)
+        if new_subtype is None:
+            continue
+        if new_subtype != subtype and (new_subtype in entries or new_subtype in remapped):
+            new_subtype = subtype
+        new_value = _remap_entry_names(subtype, value, entry_remap)
+        if value and not new_value:
+            continue
+        remapped[new_subtype] = new_value
+
+    key = _ENTRIES_KEY.search(text)
+    if remapped == entries or key is None:
+        return text
+
+    start = end = block_end = key.start()
+    for i, line in enumerate(text[start:].splitlines(keepends=True)):
+        content = line.strip()
+        if i and content and line[0] not in " \t" and not content.startswith("#"):
+            break
+        end += len(line)
+        if content and not content.startswith("#"):
+            block_end = end
+
+    block = yaml.dump(
+        {"entries": remapped}, Dumper=_FrontmatterDumper, sort_keys=False, allow_unicode=True, width=float("inf")
+    )
+    rewritten = text[:start] + block + text[block_end:]
+    return rewritten if load_frontmatter(rewritten) == {**metadata, "entries": remapped} else text
+
+
 def anonymize_markdown(
     md: str,
     entry_classes: Dict[str, "EntryClass"],
     anonymizer: Anonymizer,
 ) -> str:
-    """Create anonymized markdown by replacing entry links with randomized values."""
+    """Create anonymized markdown by replacing entry links with randomized values.
+
+    The frontmatter is left out: it holds the note's title and its entries as written.
+    """
     renderer = AnonymizedMarkdownRenderer(entry_classes, anonymizer)
-    return _create_markdown(renderer)(md).strip()
+    return _create_markdown(renderer)(split_frontmatter(md).body).strip()
 
 
 def remap_links(
     md: str,
-    entryclass_remap: Dict[str, str],
+    entryclass_remap: Dict[str, str | None],
     entry_remap: Dict[Tuple[str, str], str | None],
 ) -> str:
-    """Remap entry links by entry class and entry; returns markdown with updated links."""
+    """Remap entry links, and the frontmatter's entries, by entry class and entry; returns the updated markdown."""
     renderer = MarkdownRenderer(entryclass_remap=entryclass_remap, entry_remap=entry_remap)
-    return _create_markdown(renderer)(md).strip()
+    note = split_frontmatter(md)
+    frontmatter = note.opening + _remap_frontmatter(note.frontmatter, entryclass_remap, entry_remap) + note.closing
+    blank_lines = _BLANK_LINES.match(note.body).group()
+    return (frontmatter + blank_lines + _create_markdown(renderer)(note.body).strip()).strip()

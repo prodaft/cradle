@@ -20,7 +20,7 @@ index dfaaa7bc24252a91be8543fb3e2572473df252a1..fe423104a5ad446447d5e50710a2eeb1
  //# sourceMappingURL=main.d.ts.map
 \ No newline at end of file
 diff --git a/dist/main.js b/dist/main.js
-index 43cc8b021d577ec23b6a60554f38a0680fb991f9..55f445d140f6f593a08a1b34f4ff27ca38830041 100644
+index 43cc8b021d577ec23b6a60554f38a0680fb991f9..9232614ceef1eab650b02d88599d2f2796943757 100644
 --- a/dist/main.js
 +++ b/dist/main.js
 @@ -38,6 +38,18 @@ function stateWORDAt(state, pos) {
@@ -69,6 +69,15 @@ index 43cc8b021d577ec23b6a60554f38a0680fb991f9..55f445d140f6f593a08a1b34f4ff27ca
  		return deco.map(tr.changes);
  	},
  	provide: (f) => [
+@@ -422,7 +434,7 @@ const blockQuoteExtension = ViewPlugin.fromClass(class {
+ 	}
+ 	update(u) {
+ 		if (u.docChanged) this.decorations = this.decorations.map(u.changes);
+-		if (u.docChanged || u.viewportChanged) this.requestMeasure(u.view);
++		if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.requestMeasure(u.view);
+ 	}
+ 	requestMeasure(view) {
+ 		view.requestMeasure({
 @@ -455,7 +467,7 @@ const buildDecorations = (state) => {
  	const specs = state.facet(foldableSyntaxFacet);
  	syntaxTree(state).iterate({ enter: (node) => {
@@ -96,6 +105,15 @@ index 43cc8b021d577ec23b6a60554f38a0680fb991f9..55f445d140f6f593a08a1b34f4ff27ca
  		return deco.map(tr.changes);
  	},
  	provide: (f) => [EditorView.decorations.from(f)]
+@@ -1824,7 +1836,7 @@ const codeBlockDecorationsExtension = ViewPlugin.fromClass(class {
+ 		this.decorations = codeBlockDecorations(view);
+ 	}
+ 	update(update) {
+-		if (update.docChanged || update.viewportChanged) this.decorations = codeBlockDecorations(update.view);
++		if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = codeBlockDecorations(update.view);
+ 	}
+ }, { decorations: (v) => v.decorations });
+ const codeFenceTheme = EditorView.theme({
 @@ -2082,5 +2094,5 @@ const prosemarkBaseThemeSetup = () => [
  const prosemarkLightThemeSetup = () => [prosemarkBaseThemeSetup(), lightTheme];
  

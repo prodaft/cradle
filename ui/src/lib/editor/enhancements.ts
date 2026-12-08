@@ -2,17 +2,19 @@ import { snippetCompletion } from '@codemirror/autocomplete';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yamlFrontmatter, yamlLanguage } from '@codemirror/lang-yaml';
 import {
+    ensureSyntaxTree,
     syntaxTree,
     type LanguageSupport,
     type LRLanguage,
 } from '@codemirror/language';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import type { EditorState } from '@codemirror/state';
-import type { MarkdownExtension } from '@lezer/markdown';
+import type { SyntaxNode } from '@lezer/common';
+import type { Element as MarkdownElement, MarkdownExtension } from '@lezer/markdown';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { format } from 'date-fns';
-import { load as loadYaml } from 'js-yaml';
+import { load as loadYaml, type YAMLException } from 'js-yaml';
 import { DynamicTrie } from './trie';
 
 type Snippet = components['schemas']['Snippet'];
@@ -35,6 +37,69 @@ function replaceSlashWithDoubleUnderscore(str: string): string {
  */
 function replaceDoubleUnderscoreWithSlash(str: string): string {
     return str.replace(/__/g, '/');
+}
+
+/**
+ * The syntax tree of the whole document. The editor parses only around the
+ * viewport, so a long note's end may not be parsed yet; this parses the rest, for
+ * at most two seconds.
+ */
+function fullSyntaxTree(state: EditorState) {
+    return ensureSyntaxTree(state, state.doc.length, 2000) ?? syntaxTree(state);
+}
+
+/**
+ * Name matches with overlaps settled: the longest wins, the earlier on a tie, and
+ * the matches it overlaps are dropped. Matches of one span (a name in several entry
+ * classes) come back together.
+ */
+function longestMatches<T extends { from: number; to: number }>(matches: T[]): T[][] {
+    const spans = new Map<string, { from: number; to: number; matches: T[] }>();
+    for (const match of matches) {
+        const key = `${match.from}:${match.to}`;
+        const span = spans.get(key) ?? { from: match.from, to: match.to, matches: [] };
+        span.matches.push(match);
+        spans.set(key, span);
+    }
+    const kept: Array<{ from: number; to: number; matches: T[] }> = [];
+    const longestFirst = [...spans.values()].sort(
+        (a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from,
+    );
+    for (const span of longestFirst) {
+        if (!kept.some((k) => span.from < k.to && span.to > k.from)) kept.push(span);
+    }
+    return kept.map((span) => span.matches);
+}
+
+/** Nodes whose text is not prose: no link suggestions or snippets there. */
+const NOT_PROSE = new Set([
+    'Link',
+    'Frontmatter',
+    'CradleLink',
+    'CodeBlock',
+    'FencedCode',
+    'InlineCode',
+    'LinkLabel',
+    'URL',
+    'Comment',
+    'CommentBlock',
+    'ProcessingInstruction',
+    'ProcessingInstructionBlock',
+]);
+
+/** The pairs of a YAML mapping node: each key's text and its key and value nodes. */
+function yamlPairs(mapping: SyntaxNode | null | undefined, text: string) {
+    return (mapping?.getChildren('Pair') ?? []).map((pair) => {
+        const keyNode = pair.getChild('Key') ?? pair;
+        const scalar = keyNode.firstChild;
+        const key = scalar ? text.slice(scalar.from, scalar.to) : '';
+        const value = pair.lastChild === keyNode ? null : pair.lastChild;
+        return {
+            key: scalar?.name === 'QuotedLiteral' ? key.slice(1, -1) : key,
+            keyNode,
+            valueNode: value?.name === ':' ? null : value,
+        };
+    });
 }
 
 /*==============================================================================
@@ -64,7 +129,15 @@ interface AutocompleteResult {
     from: number;
     to?: number;
     options: Array<{ type: string; label: string }>;
+    validFor?: RegExp;
 }
+
+/**
+ * `validFor` of a result from a fixed list (entry classes, frontmatter keys,
+ * snippets): while the typed text stays a word, CodeMirror refilters the list
+ * instead of asking again. Entry names are fetched by prefix, so not theirs.
+ */
+const FIXED_LIST = /^\w*$/;
 
 interface MarkdownLanguageConfig {
     base: LRLanguage;
@@ -257,7 +330,7 @@ export class CradleEditor {
                 const bigTrie = new DynamicTrie(null, '', -1);
 
                 for (const entryClass of Object.values(this.entryClasses ?? {})) {
-                    if (!entryClass.format || entryClass.type !== 'entity') continue;
+                    if (entryClass.type !== 'entity') continue;
                     if (!this.tries) continue;
                     const subTrie = this.tries[entryClass.subtype];
                     if (!subTrie) continue;
@@ -599,7 +672,7 @@ export class CradleEditor {
                             info: this.entryClasses?.[item]?.description ?? '',
                             type: 'keyword',
                         }));
-                        return { from, to, options };
+                        return { from, to, options, validFor: FIXED_LIST };
                     } else if (node.name === 'Literal') {
                         // Filling out value
                         if (!this.tries) return { from: context.pos, options: [] };
@@ -645,10 +718,16 @@ export class CradleEditor {
             // Add snippet completions for YAML context
             const snippetCompletions = this.createSnippetCompletions();
 
-            return { from, to, options: [...options, ...snippetCompletions] };
+            return {
+                from,
+                to,
+                options: [...options, ...snippetCompletions],
+                validFor: FIXED_LIST,
+            };
         }
 
-        // Default fallback - include snippet completions
+        // Default fallback - include snippet completions. Not FIXED_LIST: the next
+        // letter can start a key, which completes to more than snippets.
         const snippetCompletions = this.createSnippetCompletions();
         return { from: context.pos, options: snippetCompletions };
     }
@@ -671,6 +750,7 @@ export class CradleEditor {
         let to = node.to;
         let ratchet = false;
         let ratchetValue = false;
+        let validFor: RegExp | undefined;
 
         switch (node.name) {
             // @ts-expect-error intentional fallthrough into CradleLinkType
@@ -696,6 +776,7 @@ export class CradleEditor {
                         info: this.entryClasses?.[item]?.description ?? '',
                         type: 'keyword',
                     }));
+                    validFor = FIXED_LIST;
                     break;
                 }
                 // falls through
@@ -743,11 +824,30 @@ export class CradleEditor {
 
         // If no specific options were found, add snippet completions as fallback
         if (options.length === 0) {
-            const snippetCompletions = this.createSnippetCompletions();
-            options = snippetCompletions;
+            // Outside a link the node can be a whole heading or the document, so
+            // complete the word before the cursor instead.
+            if (!node.name.startsWith('CradleLink')) {
+                // Not in NOT_PROSE text: in code, Enter would take a snippet
+                // instead of a new line.
+                for (let n: SyntaxNode | null = node; n; n = n.parent)
+                    if (NOT_PROSE.has(n.name)) return { from: pos, options: [] };
+                const word = context.matchBefore(/\w*/);
+                if (word.from === word.to) {
+                    if (!context.explicit) return { from: pos, options: [] };
+                    // Ctrl-Space on a blank line: not FIXED_LIST, as the first
+                    // letter makes it a paragraph, which also completes entry names.
+                    return { from: pos, options: this.createSnippetCompletions() };
+                }
+                return {
+                    from: word.from,
+                    options: this.createSnippetCompletions(),
+                    validFor: FIXED_LIST,
+                };
+            }
+            options = this.createSnippetCompletions();
         }
 
-        return { from, to, options };
+        return { from, to, options, validFor };
     }
 
     /*============================================================================
@@ -765,17 +865,7 @@ export class CradleEditor {
         ) => void,
     ): void {
         const text: string = editor.state.doc.toString();
-        const tree = syntaxTree(editor.state);
-        const ignoreTypes = new Set([
-            'Link',
-            'Frontmatter',
-            'CradleLink',
-            'CodeBlock',
-            'FencedCode',
-            'InlineCode',
-            'LinkLabel',
-            'URL',
-        ]);
+        const tree = fullSyntaxTree(editor.state);
 
         tree.iterate({
             from: start,
@@ -783,7 +873,7 @@ export class CradleEditor {
             enter: (syntaxNode: any) => {
                 const node = syntaxNode.node;
                 const nodeText = text.slice(node.from, node.to);
-                if (ignoreTypes.has(node.name)) return false;
+                if (NOT_PROSE.has(node.name)) return false;
                 if (!node.firstChild) {
                     if (!nodeText.trim()) return;
 
@@ -830,8 +920,8 @@ export class CradleEditor {
   =============================================================================*/
 
     /**
-     * Auto-formats plain text into cradle links where applicable.
-     * Simplified version that iterates over linting suggestions and applies them in reverse order.
+     * The changes that turn plain text in [start, end] into cradle links and date
+     * the links that have no date, with their count.
      */
     async autoFormatLinks(
         editor: any,
@@ -839,16 +929,16 @@ export class CradleEditor {
         end: number,
         onlyTimestamps: boolean,
         timestampDate: Date,
-    ): Promise<[number, string]> {
+    ): Promise<[number, Array<{ from: number; to: number; insert: string }>]> {
         await this.ready();
-        if (!this.entryClasses) return [0, editor.state.doc.toString()];
+        if (!this.entryClasses) return [0, []];
 
-        const text: string = editor.state.doc.toString();
-        const changes: Array<{ from: number; to: number; replacement: string }> = [];
-        const tree = syntaxTree(editor.state);
+        const changes: Array<{ from: number; to: number; insert: string }> = [];
+        const tree = fullSyntaxTree(editor.state);
         const timestamp = format(timestampDate, 'dd-MM-yyyy');
 
-        // First, add timestamps to existing cradle links that don't have them
+        // First, add timestamps to existing cradle links that don't have them. The
+        // tree also enters links that only touch [start, end]: those are left alone.
         tree.iterate({
             from: start,
             to: end,
@@ -856,13 +946,15 @@ export class CradleEditor {
                 const node = syntaxNode.node;
                 if (node.name === 'CradleLink') {
                     if (
+                        node.from < end &&
+                        node.to > start &&
                         node.lastChild &&
                         node.lastChild.name !== 'CradleLinkTimestamp'
                     ) {
                         changes.push({
                             from: node.to,
                             to: node.to,
-                            replacement: `(${timestamp})`,
+                            insert: `(${timestamp})`,
                         });
                     }
                     return true;
@@ -871,44 +963,28 @@ export class CradleEditor {
         });
 
         if (!onlyTimestamps) {
-            // Collect all linting suggestions for link creation
+            const links: Array<{ from: number; to: number; insert: string }> = [];
             this.traverseTreeForSuggestions(
                 editor,
                 start,
                 end,
                 (suggestion, absoluteStart, absoluteEnd) => {
-                    const replacement = `[[${suggestion.type}:${suggestion.match}]](${timestamp})`;
-                    changes.push({
+                    // The traversal hands over whole paragraphs, so drop matches
+                    // outside [start, end].
+                    if (absoluteStart < start || absoluteEnd > end) return;
+                    links.push({
                         from: absoluteStart,
                         to: absoluteEnd,
-                        replacement,
+                        insert: `[[${suggestion.type}:${suggestion.match}]](${timestamp})`,
                     });
                 },
             );
+            // A name in more than one entry class is ambiguous: it stays unlinked.
+            for (const span of longestMatches(links)) {
+                if (span.length === 1) changes.push(...span);
+            }
         }
-
-        // When there is an overlap, keep the bigger one
-        const filteredChanges = changes.filter(
-            (change) =>
-                !changes.some(
-                    (other) =>
-                        other !== change &&
-                        change.from < other.to &&
-                        change.to > other.from &&
-                        other.to - other.from > change.to - change.from,
-                ),
-        );
-
-        // Apply changes in reverse order (from end to start) to preserve positions
-        filteredChanges.sort((a, b) => b.from - a.from);
-        let formattedText = text;
-        for (const change of filteredChanges) {
-            formattedText =
-                formattedText.slice(0, change.from) +
-                change.replacement +
-                formattedText.slice(change.to);
-        }
-        return [filteredChanges.length, formattedText];
+        return [changes.length, changes];
     }
 
     async artifactsAndEntries(
@@ -929,7 +1005,7 @@ export class CradleEditor {
             from: number;
             to: number;
         }> = [];
-        const tree = syntaxTree(editor.state);
+        const tree = fullSyntaxTree(editor.state);
 
         // Collect all cradle links and classify them as artifacts or entities
         tree.iterate({
@@ -990,7 +1066,7 @@ export class CradleEditor {
 
             const diagnostics: Diagnostic[] = [];
             const text = view.state.doc.toString();
-            const tree = syntaxTree(view.state);
+            const tree = fullSyntaxTree(view.state);
 
             // First handle link validation
             tree.iterate({
@@ -998,88 +1074,8 @@ export class CradleEditor {
                 to: view.state.doc.length,
                 enter: (syntaxNode) => {
                     const node = syntaxNode.node;
-                    if (
-                        node.name === 'Frontmatter' ||
-                        node.name === 'FrontMatterContent'
-                    ) {
-                        const frontmatter = text.slice(node.from, node.to);
-                        const yml = frontmatter
-                            .substring(3, frontmatter.length - 4)
-                            .trim();
-                        try {
-                            const parsedYaml = loadYaml(yml) as {
-                                entries: { [key: string]: any };
-                            };
-
-                            // Handle entries if they exist
-                            if (
-                                parsedYaml &&
-                                parsedYaml.entries &&
-                                typeof parsedYaml.entries === 'object'
-                            ) {
-                                for (const [type, value] of Object.entries(
-                                    parsedYaml.entries,
-                                )) {
-                                    if (!this.entryClasses?.[type]) {
-                                        diagnostics.push({
-                                            from: node.from + 3,
-                                            to: node.to - 3,
-                                            severity: 'error' as const,
-                                            message: `Invalid entry class: ${type}`,
-                                        });
-                                        continue;
-                                    }
-
-                                    // Validate values for known type
-                                    if (Array.isArray(value)) {
-                                        value.forEach((item, index) => {
-                                            const valueDiagnostics =
-                                                this.validateLinkValue(
-                                                    type,
-                                                    String(item),
-                                                    node.from,
-                                                );
-                                            if (valueDiagnostics.length > 0) {
-                                                const adjustedDiagnostics =
-                                                    valueDiagnostics.map((d) => ({
-                                                        ...d,
-                                                        from: d.from + index * 2,
-                                                        to: d.to + index * 2,
-                                                    }));
-                                                diagnostics.push(
-                                                    ...adjustedDiagnostics,
-                                                );
-                                            }
-                                        });
-                                    } else if (typeof value !== 'object') {
-                                        diagnostics.push(
-                                            ...this.validateLinkValue(
-                                                type,
-                                                String(value),
-                                                node.from,
-                                            ),
-                                        );
-                                    } else {
-                                        diagnostics.push({
-                                            from: node.from + 3,
-                                            to: node.to - 3,
-                                            severity: 'error' as const,
-                                            message: `Invalid value for ${type}`,
-                                        });
-                                    }
-                                }
-                            }
-                        } catch (e: any) {
-                            const loc = e.mark;
-                            const from = loc ? loc.position : 0;
-                            const to = from;
-                            diagnostics.push({
-                                from,
-                                to,
-                                message: e.reason,
-                                severity: 'error' as const,
-                            });
-                        }
+                    if (node.name === 'Frontmatter') {
+                        diagnostics.push(...this.lintFrontmatter(node, text));
                         return false;
                     }
                     if (node.name === 'CradleLinkType') {
@@ -1102,7 +1098,7 @@ export class CradleEditor {
                         const t = text.slice(sibling.from, sibling.to);
                         const value = text.slice(node.from, node.to);
                         diagnostics.push(
-                            ...this.validateLinkValue(t, value, node.from),
+                            ...this.validateLinkValue(t, value, node.from, node.to),
                         );
                         return false;
                     } else if (node.name === 'CradleLink') {
@@ -1113,36 +1109,112 @@ export class CradleEditor {
                 },
             });
 
+            const suggestions: Array<{ from: number; to: number; link: string }> = [];
             this.traverseTreeForSuggestions(
                 view,
                 0,
                 view.state.doc.length,
                 (suggestion, absoluteStart, absoluteEnd) => {
-                    diagnostics.push({
+                    suggestions.push({
                         from: absoluteStart,
                         to: absoluteEnd,
-                        severity: 'warning',
-                        message: `Possible link: [[${suggestion.type}:${suggestion.match}]]`,
-                        actions: [
-                            {
-                                name: 'Link',
-                                apply(view, from, to) {
-                                    view.dispatch({
-                                        changes: {
-                                            from,
-                                            to,
-                                            insert: `[[${suggestion.type}:${suggestion.match}]]`,
-                                        },
-                                    });
-                                },
-                            },
-                        ],
+                        link: `[[${suggestion.type}:${suggestion.match}]]`,
                     });
                 },
             );
+            // Overlaps settled as Auto Link does; a name in several entry classes
+            // gets a warning for each, to pick from.
+            for (const { from, to, link } of longestMatches(suggestions).flat()) {
+                diagnostics.push({
+                    from,
+                    to,
+                    severity: 'warning',
+                    message: `Possible link: ${link}`,
+                    actions: [
+                        {
+                            name: 'Link',
+                            apply(view, from, to) {
+                                view.dispatch({ changes: { from, to, insert: link } });
+                            },
+                        },
+                    ],
+                });
+            }
 
             return diagnostics;
         });
+    }
+
+    /**
+     * Checks the frontmatter's YAML and its `entries`: each key must be an entry
+     * class and each value valid for it. Diagnostics mark the key or value.
+     */
+    private lintFrontmatter(frontmatter: SyntaxNode, text: string): Diagnostic[] {
+        const yaml = frontmatter.getChild('Stream');
+        if (!yaml) return [];
+        let parsed: unknown;
+        try {
+            parsed = loadYaml(text.slice(yaml.from, yaml.to));
+        } catch (e) {
+            const error = e as YAMLException;
+            const pos = yaml.from + (error.mark?.position ?? 0);
+            return [{ from: pos, to: pos, severity: 'error', message: error.reason }];
+        }
+        const entries = (parsed as { entries?: unknown } | null)?.entries;
+        if (entries == null) return [];
+
+        const document = yaml.getChild('Document');
+        const mapping =
+            document?.getChild('BlockMapping') ?? document?.getChild('FlowMapping');
+        const entriesPair = yamlPairs(mapping, text).find(
+            (pair) => pair.key === 'entries',
+        );
+        const entriesNode = entriesPair?.valueNode;
+        if (typeof entries !== 'object' || Array.isArray(entries)) {
+            const at = entriesNode ?? entriesPair?.keyNode ?? yaml;
+            return [
+                {
+                    from: at.from,
+                    to: at.to,
+                    severity: 'error',
+                    message: 'entries must map entry classes to values',
+                },
+            ];
+        }
+
+        const diagnostics: Diagnostic[] = [];
+        for (const { key: type, keyNode, valueNode } of yamlPairs(entriesNode, text)) {
+            const value = (entries as Record<string, unknown>)[type];
+            const at = valueNode ?? keyNode;
+            if (!this.entryClasses?.[type]) {
+                diagnostics.push({
+                    from: keyNode.from,
+                    to: keyNode.to,
+                    severity: 'error',
+                    message: `Invalid entry class: ${type}`,
+                });
+            } else if (Array.isArray(value)) {
+                const items = valueNode?.getChildren('Item') ?? [];
+                value.forEach((item, index) => {
+                    const { from, to } = items[index] ?? at;
+                    diagnostics.push(
+                        ...this.validateLinkValue(type, String(item), from, to),
+                    );
+                });
+            } else if (typeof value !== 'object') {
+                diagnostics.push(
+                    ...this.validateLinkValue(type, String(value), at.from, at.to),
+                );
+            } else {
+                diagnostics.push({
+                    from: at.from,
+                    to: at.to,
+                    severity: 'error',
+                    message: `Invalid value for ${type}`,
+                });
+            }
+        }
+        return diagnostics;
     }
 
     /**
@@ -1153,6 +1225,7 @@ export class CradleEditor {
         linkType: string,
         value: string,
         from: number,
+        to: number,
     ): Diagnostic[] {
         if (!this.entryClasses) return [];
         const diagnostics: Diagnostic[] = [];
@@ -1165,7 +1238,7 @@ export class CradleEditor {
             if (!regex.test(value)) {
                 diagnostics.push({
                     from,
-                    to: from + value.length,
+                    to,
                     severity: 'error',
                     message: `${value} does not match ${linkType}'s regex!`,
                 });
@@ -1176,7 +1249,7 @@ export class CradleEditor {
             if (!this.tries?.[linkType]?.search(value).found) {
                 diagnostics.push({
                     from,
-                    to: from + value.length,
+                    to,
                     severity: 'error',
                     message: `${value} is not a valid option for ${linkType}!`,
                 });
@@ -1245,14 +1318,21 @@ export class CradleEditor {
                             content += String.fromCharCode(cx.char(i));
                         }
 
-                        // Parse type, value, and alias
-                        let linkValue: string | null = null;
-                        let linkAlias: string | null = null;
+                        // Split into type, value and alias. Each part's node covers
+                        // its text without the surrounding spaces, which the backend
+                        // ignores.
+                        const trimmedSpan = (
+                            from: number,
+                            to: number,
+                        ): [number, number] => {
+                            const part = content.slice(from - start, to - start);
+                            const lead = part.length - part.trimStart().length;
+                            return [from + lead, from + lead + part.trim().length];
+                        };
                         const colonIndex = content.indexOf(':');
-                        const linkType =
-                            colonIndex === -1
-                                ? content.trim()
-                                : content.slice(0, colonIndex).trim();
+                        const typeEnd = colonIndex === -1 ? end : start + colonIndex;
+                        let valueSpan: [number, number] | null = null;
+                        let aliasSpan: [number, number] | null = null;
                         if (colonIndex !== -1) {
                             const remainder = content.slice(colonIndex + 1);
 
@@ -1268,47 +1348,33 @@ export class CradleEditor {
                                 }
                             }
 
+                            const valueFrom = typeEnd + 1;
                             if (pipeIndex === -1) {
-                                linkValue = remainder.trim();
+                                valueSpan = trimmedSpan(valueFrom, end);
                             } else {
-                                linkValue = remainder.slice(0, pipeIndex).trim();
-                                linkAlias = remainder.slice(pipeIndex + 1).trim();
-                            }
-                        }
-
-                        // Create the base node and add prefix (if present), type, value, and alias
-                        const node = cx.elt('CradleLink', pos, end + 2, []);
-
-                        // Add prefix node if "~" was found
-                        if (hasPrefix) {
-                            node.children.push(
-                                cx.elt('CradleLinkPrefix', pos, pos + 1),
-                            );
-                        }
-
-                        node.children.push(
-                            cx.elt('CradleLinkType', start, start + linkType.length),
-                        );
-                        if (linkValue !== null) {
-                            const valueStart = start + linkType.length + 1;
-                            node.children.push(
-                                cx.elt(
-                                    'CradleLinkValue',
-                                    valueStart,
-                                    valueStart + linkValue.length,
-                                ),
-                            );
-                            if (linkAlias !== null) {
-                                const aliasStart = valueStart + linkValue.length + 1;
-                                node.children.push(
-                                    cx.elt(
-                                        'CradleLinkAlias',
-                                        aliasStart,
-                                        aliasStart + linkAlias.length,
-                                    ),
+                                valueSpan = trimmedSpan(
+                                    valueFrom,
+                                    valueFrom + pipeIndex,
                                 );
+                                aliasSpan = trimmedSpan(valueFrom + pipeIndex + 1, end);
                             }
                         }
+
+                        // The link's parts; the link node is made last, once its end
+                        // (past a date, if one follows) is known.
+                        const children: MarkdownElement[] = [];
+                        if (hasPrefix) {
+                            children.push(cx.elt('CradleLinkPrefix', pos, pos + 1));
+                        }
+                        const [typeFrom, typeTo] = trimmedSpan(start, typeEnd);
+                        children.push(cx.elt('CradleLinkType', typeFrom, typeTo));
+                        if (valueSpan) {
+                            children.push(cx.elt('CradleLinkValue', ...valueSpan));
+                        }
+                        if (aliasSpan) {
+                            children.push(cx.elt('CradleLinkAlias', ...aliasSpan));
+                        }
+                        let linkEnd = end + 2;
 
                         // Look for timestamp after ]]
                         let timestampStart = end + 2;
@@ -1341,19 +1407,21 @@ export class CradleEditor {
                                 const timeRegex =
                                     /^(?:(\d{2}:\d{2}\s+))?\d{2}-\d{2}-\d{4}$/;
                                 if (timeRegex.test(timestamp)) {
-                                    node.children.push(
+                                    linkEnd = timestampEnd + 1;
+                                    children.push(
                                         cx.elt(
                                             'CradleLinkTimestamp',
                                             timestampStart,
-                                            timestampEnd + 1,
+                                            linkEnd,
                                         ),
                                     );
-                                    return cx.append(node, timestampEnd + 1);
                                 }
                             }
                         }
 
-                        return cx.append(node);
+                        return cx.addElement(
+                            cx.elt('CradleLink', pos, linkEnd, children),
+                        );
                     },
                 },
             ],

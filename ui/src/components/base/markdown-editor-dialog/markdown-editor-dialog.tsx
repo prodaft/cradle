@@ -40,6 +40,10 @@ interface MarkdownEditorDialogProps {
     description?: string;
 }
 
+// Stable, like onChange (a state setter): the editor reconfigures whenever its
+// extensions or onChange change, so new ones each render would do it per keystroke.
+const extensions = [markdown({ codeLanguages: languages }), EditorView.lineWrapping];
+
 /**
  * MarkdownEditorDialog component - provides a markdown editor with syntax highlighting
  *
@@ -96,11 +100,6 @@ export default function MarkdownEditorDialog({
         }
     }, [open, initialContent, title]);
 
-    const extensions = [
-        markdown({ codeLanguages: languages }),
-        EditorView.lineWrapping,
-    ];
-
     const handleConfirm = async () => {
         setIsSubmitting(true);
         try {
@@ -113,10 +112,6 @@ export default function MarkdownEditorDialog({
 
     const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setNoteTitle(e.target.value);
-    };
-
-    const handleContentChange = (value: string) => {
-        setUserInput(value);
     };
 
     return (
@@ -147,7 +142,7 @@ export default function MarkdownEditorDialog({
                         <CodeMirror
                             aria-labelledby={contentLabelId}
                             value={userInput}
-                            onChange={handleContentChange}
+                            onChange={setUserInput}
                             theme={isDarkMode ? 'dark' : eclipse}
                             height='400px'
                             extensions={extensions}

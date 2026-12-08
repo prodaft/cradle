@@ -32,10 +32,10 @@ links in tables, escape the alias separator, for example `[[ip:1.1.1.1\|C2 IP]]`
 
 ### Link dates
 If you need link dates to remain stable across note edits, add a date
-suffix after the link in `(MM-DD-YYYY)` format. CRADLE can add these dates
-automatically.
+suffix right after the link, with no space, in `(DD-MM-YYYY)` format. CRADLE
+can add these dates automatically.
 
-Example: `[[ip:1.1.1.1]] (10-10-1000)`.
+Example: `[[ip:1.1.1.1]](25-12-2025)`.
 
 ### Graph exclusions
 Prefix a link with `~` to keep it out of the graph while still mentioning it

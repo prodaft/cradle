@@ -35,14 +35,14 @@ import {
 } from '@/lib/editor/sync/remote-cursors';
 import { tablePlugin } from '@/lib/editor/table-plugin';
 import { handleLinkClick } from '@/lib/editor/text-editor';
-import { createCradleTheme } from '@/lib/editor/theme';
+import { cradleThemes } from '@/lib/editor/theme';
 import { titleLineExtension } from '@/lib/editor/title-line';
 import { logger } from '@/lib/logger';
 import {
     acceptCompletion,
     autocompletion,
     closeBrackets,
-    completionKeymap,
+    closeBracketsKeymap,
 } from '@codemirror/autocomplete';
 import {
     defaultKeymap,
@@ -53,12 +53,24 @@ import {
 import { markdown } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import {
+    bracketMatching,
+    foldKeymap,
     HighlightStyle,
     indentOnInput,
     syntaxHighlighting,
 } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
+import { lintKeymap } from '@codemirror/lint';
+import {
+    getSearchQuery,
+    highlightSelectionMatches,
+    openSearchPanel,
+    search,
+    searchKeymap,
+    searchPanelOpen,
+    SearchQuery,
+    setSearchQuery,
+} from '@codemirror/search';
 import {
     EditorState,
     Extension,
@@ -96,6 +108,7 @@ import { useTheme } from 'next-themes';
 import {
     forwardRef,
     memo,
+    type RefObject,
     useCallback,
     useEffect,
     useId,
@@ -105,6 +118,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { type ConnectionNotice, ConnectionToast } from './connection-toast';
 import {
@@ -115,6 +129,7 @@ import {
     type TextCounts,
     type VimMode,
 } from './editor-status-bar';
+import FindReplace from './find-replace';
 import { NoteIssuesPanel } from './note-issues-panel';
 
 type FileDownload = components['schemas']['FileDownload'];
@@ -150,11 +165,19 @@ interface RichEditorProps {
     noteStatus?: NoteProcessingStatus;
     noteStatusMessage?: string | null;
     noteStatusIssues?: NoteStatusIssue[];
-    onEditorViewChange?: (view: EditorView | null) => void;
+    findCarry: RefObject<FindCarry | null>;
+}
+
+/** The find bar of a note's editor that was unmounted with it open. */
+export interface FindCarry {
+    noteid: string;
+    query: SearchQuery;
+    replace: boolean;
 }
 
 interface RichEditorRef {
     view: EditorView | null;
+    openFind: (replace: boolean) => void;
 }
 
 // Editing pauses once an edit has gone this long without the server accepting it, so
@@ -167,6 +190,66 @@ const MAX_UNSENT_MS = 120_000;
 const FOLD_CHEVRON_SIZE = '10px';
 const FOLD_GUTTER_INSET = `max(0px, 1rem - 6px - ${FOLD_CHEVRON_SIZE})`;
 
+// Rich mode has only the fold gutter: drop the source-mode gutter chrome from
+// cradleTheme (Prec.high) so it reads like prosemark's. Themes live at module level:
+// one made inside the extensions memo adds its CSS again on every reconfigure.
+const richModeGutter = [
+    headingGutterLineClass,
+    hoveredGutterLineClass,
+    Prec.highest(
+        EditorView.theme({
+            '.cm-gutters': {
+                backgroundColor: 'transparent',
+                borderRight: 'none',
+            },
+            '.cm-foldGutter .cm-gutterElement': {
+                fontSize: '0.9rem',
+                paddingLeft: FOLD_GUTTER_INSET,
+                cursor: 'pointer',
+            },
+            '.cm-foldGutter .cm-gutter-heading-1': { fontSize: '1.44rem' },
+            '.cm-foldGutter .cm-gutter-heading-2': { fontSize: '1.26rem' },
+            '.cm-foldGutter .cm-gutter-heading-3': { fontSize: '1.08rem' },
+            '.cm-foldGutter .cm-gutterElement > span': {
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: FOLD_CHEVRON_SIZE,
+                height: '1lh',
+                padding: '0',
+                color: 'transparent',
+                position: 'relative',
+            },
+            '.cm-foldGutter .cm-gutterElement > span::before': {
+                content: '""',
+                position: 'absolute',
+                width: FOLD_CHEVRON_SIZE,
+                height: FOLD_CHEVRON_SIZE,
+                backgroundColor: 'var(--muted-foreground)',
+                mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat`,
+                opacity: '0',
+            },
+            '.cm-foldGutter .cm-gutterElement.cm-gutter-hovered > span::before': {
+                opacity: '1',
+            },
+            '.cm-foldGutter .cm-gutterElement:hover > span::before': {
+                backgroundColor: 'var(--foreground)',
+            },
+            '.cm-foldGutter .cm-gutterElement > span[title="Unfold line"]::before': {
+                transform: 'rotate(-90deg)',
+                opacity: '1',
+            },
+            '.cm-content': { padding: '1rem 1rem 1rem 0' },
+        }),
+    ),
+];
+
+// The editor fills its container and scrolls inside it.
+const fillContainer = EditorView.theme({
+    '&': { height: '100%' },
+    '.cm-scroller': { overflow: 'auto' },
+});
+
 // A non-editable editor can't take focus, so its keymaps (Find on Mod-f) would never
 // run. The tabindex makes it focusable; the caret stays hidden so the note doesn't look
 // editable.
@@ -174,6 +257,31 @@ const readOnlyFocus = [
     EditorView.contentAttributes.of({ tabindex: '0' }),
     EditorView.theme({ '.cm-cursorLayer': { display: 'none' } }),
 ];
+
+// The CodeMirror basics prosemarkBasicSetup() gives rich mode, for source mode, which
+// has no prosemark: all but its fold gutter (source mode shows line numbers), its
+// formatting keys and its drop cursor, which never shows (the dock handles dragover
+// before the editor). Both modes add autocompletion, which brings its own keymap.
+const sourceModeSetup = [
+    history(),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    keymap.of([
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...searchKeymap,
+        ...historyKeymap,
+        ...foldKeymap,
+        ...lintKeymap,
+        indentWithTab,
+    ]),
+    EditorView.lineWrapping,
+];
+
+// Vim's `:w` is one command for every editor, so it saves the one it was typed in.
+const vimSaves = new WeakMap<EditorView, () => void>();
+Vim.defineEx('write', 'w', (cm: CodeMirror) => vimSaves.get(cm.cm6)?.());
 
 const sourceModeSyntaxHighlighting = syntaxHighlighting(
     HighlightStyle.define([
@@ -257,7 +365,7 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         noteStatus,
         noteStatusMessage,
         noteStatusIssues = NO_NOTE_ISSUES,
-        onEditorViewChange,
+        findCarry,
     },
     ref,
 ) {
@@ -276,8 +384,6 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
     const openExternalLink = useOpenExternalLink();
     const routerRef = useRef(router);
     routerRef.current = router;
-    const onEditorViewChangeRef = useRef(onEditorViewChange);
-    onEditorViewChangeRef.current = onEditorViewChange;
     const navigate = useCallback((url: string) => {
         const dashboardMatch = url.match(/^\/dashboards\/([^/]+)\/([^/]+)\/?$/);
         if (dashboardMatch) {
@@ -555,13 +661,20 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         [],
     );
 
-    const cradleTheme = useMemo(() => createCradleTheme(isDarkMode), [isDarkMode]);
+    const cradleTheme = cradleThemes[isDarkMode ? 'dark' : 'light'];
 
     useImperativeHandle(
         ref,
         () => ({
             get view() {
                 return editorViewRef.current;
+            },
+            openFind(replace: boolean) {
+                const view = editorViewRef.current;
+                if (!view) return;
+                if (replace || !searchPanelOpen(view.state))
+                    setFindReplaceOpen(replace);
+                openSearchPanel(view);
             },
         }),
         [],
@@ -577,37 +690,6 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         setLineNumberRef.current = setLineNumber;
         onUploadFilesRef.current = onUploadFiles;
     }, [setMarkdownContent, saveNote, setLineNumber, onUploadFiles]);
-
-    const codeBlockCopyExtension = useMemo(() => {
-        return EditorView.domEventHandlers({
-            click: (event) => {
-                const target = event.target;
-                if (
-                    target instanceof HTMLElement &&
-                    target.classList.contains('code-block-copy-btn')
-                ) {
-                    const codeBlock = target.closest('pre');
-                    if (codeBlock) {
-                        const code = codeBlock.textContent || '';
-                        const originalText = target.innerText;
-                        target.innerText = 'Copied!';
-                        setTimeout(() => {
-                            target.innerText = originalText;
-                        }, 900);
-                        navigator.clipboard
-                            .writeText(code)
-                            .catch(() =>
-                                toast.error(
-                                    'Copy failed. Check permissions or try again.',
-                                ),
-                            );
-                    }
-                    return true;
-                }
-                return false;
-            },
-        });
-    }, []);
 
     const fileUploadInteractionHandler = useMemo(() => {
         return Prec.high(
@@ -697,14 +779,57 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         [referenceMappings, source],
     );
 
-    const extensions = useMemo(() => {
-        const onLinkClick = handleLinkClick(navigate, openExternalLink);
-        let exts: Extension[] = [
+    const decorationPlugins = useMemo(
+        () => [
             cradleLinksPlugin(entryColors, navigate, source),
             cradleLinkColorPlugin(entryColors, source),
             headingLineClassPlugin(source),
             referenceLinksPlugin(referenceMappings, fileDownloadFn, source),
             tablePlugin(entryColors, navigate, source),
+        ],
+        [entryColors, navigate, source, referenceMappings, fileDownloadFn],
+    );
+
+    const [findPanel, setFindPanel] = useState<{
+        dom: HTMLElement;
+        view: EditorView;
+        query: SearchQuery;
+    } | null>(null);
+    const [findReplaceOpen, setFindReplaceOpen] = useState(false);
+    const findReplaceOpenRef = useRef(findReplaceOpen);
+    findReplaceOpenRef.current = findReplaceOpen;
+    const searchExtension = useMemo(
+        () =>
+            search({
+                createPanel: (view) => {
+                    const dom = document.createElement('div');
+                    dom.className = 'cm-find-panel';
+                    const show = () =>
+                        setFindPanel({ dom, view, query: getSearchQuery(view.state) });
+                    return {
+                        dom,
+                        top: true,
+                        mount: show,
+                        update: (update) => {
+                            const queryChanged = update.transactions.some((tr) =>
+                                tr.effects.some((e) => e.is(setSearchQuery)),
+                            );
+                            if (queryChanged) show();
+                        },
+                        destroy: () =>
+                            setFindPanel((panel) =>
+                                panel?.dom === dom ? null : panel,
+                            ),
+                    };
+                },
+            }),
+        [],
+    );
+
+    const extensions = useMemo(() => {
+        const onLinkClick = handleLinkClick(navigate, openExternalLink);
+        const exts: Extension[] = [
+            ...decorationPlugins,
             noteIssueHighlight,
             languageExtension,
             ...(!source
@@ -712,7 +837,6 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                       prosemarkBasicSetup(),
                       prosemarkBaseThemeSetup(),
                       htmlBlockExtension,
-                      codeBlockCopyExtension,
                       renderedCopy,
                       revealAfterPointerSelection,
                       titleLineExtension,
@@ -730,33 +854,19 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                       }),
                       baseSyntaxHighlights,
                   ]
-                : [sourceModeSyntaxHighlighting]),
+                : [sourceModeSetup, sourceModeSyntaxHighlighting]),
             fileUploadInteractionHandler,
             Prec.high(cradleTheme),
-            EditorView.lineWrapping,
-            history(),
-            search({ top: true }),
+            searchExtension,
             highlightSelectionMatches(),
             drawSelection(),
             rectangularSelection(),
             ...(canEdit ? [highlightActiveLine()] : []),
-            indentOnInput(),
-            closeBrackets(),
-            Prec.highest(
-                keymap.of([
-                    ...(completionKeymap as any),
-                    { key: 'Tab', run: acceptCompletion },
-                ] as any) as any,
-            ),
-            keymap.of([
-                indentWithTab,
-                ...(defaultKeymap as any),
-                ...(historyKeymap as any),
-                ...(searchKeymap as any),
-            ] as any) as any,
+            Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
             EditorState.readOnly.of(!canEdit),
             EditorView.editable.of(canEdit),
             ...(canEdit ? [] : readOnlyFocus),
+            EditorView.contentAttributes.of({ 'aria-label': 'Note editor' }),
             onUpdate,
             keymap.of([
                 {
@@ -772,113 +882,30 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
             autocompletion({ interactionDelay: 0 }),
             ...editorUtils.autocomplete(),
             editorUtils.lint(),
-            EditorView.theme({
-                '&': { height: '100%' },
-                '.cm-scroller': { overflow: 'auto' },
-            }),
+            fillContainer,
             ...additionalExtensions,
             ...syncExtensions,
         ];
 
-        if (source) {
-            exts.push(lineNumbers());
-        } else {
-            // Only the fold gutter is present here; drop the source-mode gutter chrome
-            // from cradleTheme (Prec.high) so it reads like prosemark's.
-            exts.push(
-                headingGutterLineClass,
-                hoveredGutterLineClass,
-                Prec.highest(
-                    EditorView.theme({
-                        '.cm-gutters': {
-                            backgroundColor: 'transparent',
-                            borderRight: 'none',
-                        },
-                        // Rows take the line's font size (headings via
-                        // headingGutterLineClass), so a 1lh-tall marker centers on
-                        // the line's first visual row, including wrapped lines.
-                        '.cm-foldGutter .cm-gutterElement': {
-                            fontSize: '0.9rem',
-                            paddingLeft: FOLD_GUTTER_INSET,
-                            cursor: 'pointer',
-                        },
-                        '.cm-foldGutter .cm-gutter-heading-1': { fontSize: '1.44rem' },
-                        '.cm-foldGutter .cm-gutter-heading-2': { fontSize: '1.26rem' },
-                        '.cm-foldGutter .cm-gutter-heading-3': { fontSize: '1.08rem' },
-                        // The text glyphs (⌄ ›) sit off-center in their box, so they
-                        // are hidden and a centered chevron is drawn instead.
-                        '.cm-foldGutter .cm-gutterElement > span': {
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: FOLD_CHEVRON_SIZE,
-                            height: '1lh',
-                            padding: '0',
-                            color: 'transparent',
-                            position: 'relative',
-                        },
-                        '.cm-foldGutter .cm-gutterElement > span::before': {
-                            content: '""',
-                            position: 'absolute',
-                            width: FOLD_CHEVRON_SIZE,
-                            height: FOLD_CHEVRON_SIZE,
-                            backgroundColor: 'var(--muted-foreground)',
-                            mask: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat`,
-                            // Shown only on the hovered line (hoveredGutterLineClass)
-                            // or when folded, so a fold can always be found again.
-                            opacity: '0',
-                        },
-                        '.cm-foldGutter .cm-gutterElement.cm-gutter-hovered > span::before':
-                            { opacity: '1' },
-                        '.cm-foldGutter .cm-gutterElement:hover > span::before': {
-                            backgroundColor: 'var(--foreground)',
-                        },
-                        '.cm-foldGutter .cm-gutterElement > span[title="Unfold line"]::before':
-                            { transform: 'rotate(-90deg)', opacity: '1' },
-                        '.cm-content': { padding: '1rem 1rem 1rem 0' },
-                    }),
-                ),
-            );
-        }
+        exts.push(source ? lineNumbers() : richModeGutter);
 
-        if (profile?.vim_mode) {
-            exts = exts.concat(vim());
-        }
-
-        return exts;
+        return profile?.vim_mode ? [vim(), ...exts] : exts;
     }, [
         editorUtils,
         languageExtension,
         profile?.vim_mode,
         additionalExtensions,
-        entryColors,
+        decorationPlugins,
         source,
         canEdit,
         cradleTheme,
-        codeBlockCopyExtension,
         fileUploadInteractionHandler,
-        referenceMappings,
         navigate,
         openExternalLink,
-        fileDownloadFn,
         onUpdate,
+        searchExtension,
         syncExtensions,
     ]);
-
-    useEffect(() => {
-        if (profile?.vim_mode) {
-            Vim.defineEx('write', 'w', (cm: CodeMirror) => {
-                try {
-                    setMarkdownContentRef.current(cm.cm6.state.doc.toString());
-                    saveNoteRef.current();
-                } catch (error) {
-                    toast.error('Failed to save note. Please try again with Ctrl-S.');
-                    logger.error('Save via Vim :w failed', error);
-                }
-                return true;
-            });
-        }
-    }, [profile?.vim_mode]);
 
     useEffect(() => {
         if (editorViewRef.current) {
@@ -891,7 +918,6 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
     useEffect(() => {
         if (prevNoteIdRef.current !== noteid) {
             if (editorViewRef.current) {
-                onEditorViewChangeRef.current?.(null);
                 editorViewRef.current.destroy();
                 editorViewRef.current = null;
                 setIsEditorReady(false);
@@ -926,7 +952,23 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                 });
 
                 editorViewRef.current = view;
-                onEditorViewChangeRef.current?.(view);
+                vimSaves.set(view, () => {
+                    try {
+                        setMarkdownContentRef.current(view.state.doc.toString());
+                        saveNoteRef.current();
+                    } catch (error) {
+                        toast.error(
+                            'Failed to save note. Please try again with Ctrl-S.',
+                        );
+                        logger.error('Save via Vim :w failed', error);
+                    }
+                });
+                if (findCarry.current?.noteid === noteid) {
+                    const { query, replace } = findCarry.current;
+                    setFindReplaceOpen(replace);
+                    view.dispatch({ effects: setSearchQuery.of(query) });
+                    openSearchPanel(view);
+                }
                 setIsEditorReady(true);
             } catch (error) {
                 logger.error('Editor init failed', error);
@@ -942,17 +984,25 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
         editorSyncHydrated,
         needsEditorSyncHydration,
         editorSyncSession,
+        findCarry,
     ]);
 
     useEffect(() => {
         return () => {
-            if (editorViewRef.current) {
-                onEditorViewChangeRef.current?.(null);
-                editorViewRef.current.destroy();
+            const view = editorViewRef.current;
+            if (view) {
+                findCarry.current = searchPanelOpen(view.state)
+                    ? {
+                          noteid: prevNoteIdRef.current,
+                          query: getSearchQuery(view.state),
+                          replace: findReplaceOpenRef.current,
+                      }
+                    : null;
+                view.destroy();
                 editorViewRef.current = null;
             }
         };
-    }, []);
+    }, [findCarry]);
 
     useEffect(() => {
         const view = editorViewRef.current;
@@ -972,47 +1022,9 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                 insert: markdownContent,
             },
             selection: { anchor: nextCursorPos, head: nextCursorPos },
+            annotations: Transaction.addToHistory.of(false),
         });
     }, [markdownContent, editorSyncSession, noteid]);
-
-    useEffect(() => {
-        if (!isEditorReady) return;
-        const view = editorViewRef.current;
-        if (!view) return;
-
-        const updateLabels = () => {
-            const panel = view.dom.querySelector('.cm-search');
-            if (!panel) return;
-
-            const labelMap: Record<string, string> = {
-                'match case': 'Match Case',
-                'by word': 'Match Whole Word',
-                regexp: 'Use Regular Expression',
-            };
-
-            panel.querySelectorAll('label').forEach((label) => {
-                const textNode = Array.from(label.childNodes).find(
-                    (node) =>
-                        node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-                );
-                if (textNode) {
-                    const newText = labelMap[textNode.textContent?.trim() || ''];
-                    if (newText) textNode.textContent = newText;
-                }
-            });
-        };
-
-        const observer = new MutationObserver(() => {
-            if (view.dom.querySelector('.cm-search')) {
-                requestAnimationFrame(updateLabels);
-            }
-        });
-
-        observer.observe(view.dom, { childList: true, subtree: true });
-        requestAnimationFrame(updateLabels);
-
-        return () => observer.disconnect();
-    }, [isEditorReady]);
 
     const counts = useMemo(() => countText(markdownContent), [markdownContent]);
     const noteIssueRows = useMemo(
@@ -1088,12 +1100,19 @@ const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEdito
                     id='codemirror-container'
                     ref={editorRef}
                     className='absolute inset-0 rich-editor markdown-body'
-                    role='textbox'
-                    aria-label='Rich text editor'
-                    aria-multiline='true'
-                    tabIndex={0}
                 />
             </div>
+            {findPanel &&
+                createPortal(
+                    <FindReplace
+                        view={findPanel.view}
+                        query={findPanel.query}
+                        canReplace={canEdit}
+                        replaceOpen={findReplaceOpen}
+                        onReplaceOpenChange={setFindReplaceOpen}
+                    />,
+                    findPanel.dom,
+                )}
 
             {issuesOpen && (
                 <NoteIssuesPanel

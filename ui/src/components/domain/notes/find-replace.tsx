@@ -8,17 +8,19 @@ import {
 } from '@/components/ui/input-group';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
-    getSearchQuery,
+    closeSearchPanel,
+    findNext,
+    findPrevious,
     replaceAll,
     replaceNext,
     SearchQuery,
+    selectMatches,
     setSearchQuery,
 } from '@codemirror/search';
-import { EditorSelection } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { XIcon } from '@phosphor-icons/react';
 import { Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
     VscArrowDown,
     VscArrowUp,
@@ -33,177 +35,89 @@ import {
 } from 'react-icons/vsc';
 
 interface FindReplaceProps {
-    view: EditorView | null;
-    onClose: () => void;
-    initialReplace?: boolean;
+    view: EditorView;
+    query: SearchQuery;
     canReplace: boolean;
+    replaceOpen: boolean;
+    onReplaceOpenChange: (open: boolean) => void;
 }
 
+/**
+ * The editor's search panel (see `search({ createPanel })` in the rich editor):
+ * CodeMirror keeps the query, highlights the matches and runs the commands.
+ */
 export default function FindReplace({
     view,
-    onClose,
-    initialReplace = false,
+    query,
     canReplace,
+    replaceOpen,
+    onReplaceOpenChange,
 }: FindReplaceProps) {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [replacement, setReplacement] = useState('');
-    const [caseSensitive, setCaseSensitive] = useState(false);
-    const [useRegex, setUseRegex] = useState(false);
-    const [wholeWord, setWholeWord] = useState(false);
-    const [isReplaceOpen, setIsReplaceOpen] = useState(initialReplace);
+    const findInputRef = useRef<HTMLInputElement>(null);
+    const replaceInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        if (!view || typeof view.dispatch !== 'function') return;
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
+    }, []);
 
-        const query = new SearchQuery({
-            search: searchTerm,
-            caseSensitive,
-            regexp: useRegex,
-            wholeWord,
-            replace: replacement,
+    const setQuery = (change: Partial<ConstructorParameters<typeof SearchQuery>[0]>) =>
+        view.dispatch({
+            effects: setSearchQuery.of(
+                new SearchQuery({
+                    search: query.search,
+                    caseSensitive: query.caseSensitive,
+                    literal: query.literal,
+                    regexp: query.regexp,
+                    replace: query.replace,
+                    wholeWord: query.wholeWord,
+                    ...change,
+                }),
+            ),
         });
 
-        view.dispatch({ effects: setSearchQuery.of(query) });
-    }, [view, searchTerm, replacement, caseSensitive, useRegex, wholeWord]);
-
-    const findNext = () => {
-        if (!view) return;
-        const query = getSearchQuery(view.state);
-        if (!query) return;
-
-        const cursor = query.getCursor(view.state, view.state.selection.main.to);
-        let match = cursor.next();
-
-        if (match.done) {
-            match = query.getCursor(view.state).next();
-        }
-
-        if (!match.done) {
-            view.dispatch({
-                selection: { anchor: match.value.from, head: match.value.to },
-                scrollIntoView: true,
-                effects: EditorView.announce.of(
-                    `Match ${match.value.from}-${match.value.to}`,
-                ),
-            });
-        }
-    };
-
-    const findPrevious = () => {
-        if (!view) return;
-        const query = getSearchQuery(view.state);
-        if (!query) return;
-
-        const rangeCursor = query.getCursor(
-            view.state,
-            0,
-            view.state.selection.main.from,
-        );
-
-        let match = rangeCursor.next();
-        let lastMatch: { from: number; to: number } | null = null;
-        while (!match.done) {
-            lastMatch = match.value;
-            match = rangeCursor.next();
-        }
-
-        if (lastMatch) {
-            view.dispatch({
-                selection: {
-                    anchor: lastMatch.from,
-                    head: lastMatch.to,
-                },
-                scrollIntoView: true,
-                effects: EditorView.announce.of(
-                    `Match ${lastMatch.from}-${lastMatch.to}`,
-                ),
-            });
-        } else {
-            const allCursor = query.getCursor(view.state);
-            let m = allCursor.next();
-            let last: { from: number; to: number } | null = null;
-            while (!m.done) {
-                last = m.value;
-                m = allCursor.next();
-            }
-            if (last) {
-                view.dispatch({
-                    selection: { anchor: last.from, head: last.to },
-                    scrollIntoView: true,
-                    effects: EditorView.announce.of(`Match ${last.from}-${last.to}`),
-                });
-            }
-        }
-    };
-
-    const selectAllMatches = () => {
-        if (!view) return;
-        const query = getSearchQuery(view.state);
-        if (!query || !searchTerm) return;
-
-        const ranges: { from: number; to: number }[] = [];
-        const cursor = query.getCursor(view.state);
-        let match = cursor.next();
-        while (!match.done) {
-            ranges.push(match.value);
-            match = cursor.next();
-        }
-
-        if (ranges.length > 0) {
-            const selections = ranges.map((range) =>
-                EditorSelection.range(range.from, range.to),
-            );
-            view.dispatch({
-                selection: EditorSelection.create(selections),
-                scrollIntoView: true,
-            });
-        }
-    };
-
-    const replaceOne = () => {
-        if (!view || !searchTerm.trim()) return;
-        replaceNext(view as never);
-    };
-
-    const replaceAllMatches = () => {
-        if (!view || !searchTerm.trim()) return;
-        replaceAll(view as never);
-    };
+    const close = () => closeSearchPanel(view);
 
     const onKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
+        const input = findInputRef.current;
+        if (
+            runScopeHandlers(view, e.nativeEvent, 'search-panel') ||
+            runScopeHandlers(view, e.nativeEvent, 'note')
+        ) {
             e.preventDefault();
-            if (e.shiftKey) {
-                findPrevious();
-            } else {
-                findNext();
-            }
-        } else if (e.key === 'Escape') {
-            onClose();
+        } else if (e.key === 'Enter' && input && e.target === input) {
+            e.preventDefault();
+            const { selectionStart, selectionEnd } = input;
+            (e.shiftKey ? findPrevious : findNext)(view);
+            input.setSelectionRange(selectionStart, selectionEnd);
+        } else if (e.key === 'Enter' && e.target === replaceInputRef.current) {
+            e.preventDefault();
+            replaceNext(view);
         }
     };
 
-    if (!view || typeof view.dispatch !== 'function') return null;
-
     return (
-        <div className='absolute top-2 right-4 z-50 w-[28rem] bg-card border border-border shadow-lg rounded-md p-2 text-sm'>
+        <div
+            className='absolute top-2 right-4 z-50 w-[28rem] bg-card text-card-foreground border border-border shadow-lg rounded-md p-2 text-sm'
+            onKeyDown={onKeyDown}
+        >
             <div className='flex flex-col gap-2'>
                 <div className='flex gap-1 items-start'>
                     {/* Toggle Button - h-auto so self-stretch can span the visible rows */}
                     {canReplace && (
                         <TooltipHint
-                            label={isReplaceOpen ? 'Hide replace' : 'Show replace'}
+                            label={replaceOpen ? 'Hide replace' : 'Show replace'}
                         >
                             <Button
                                 variant='ghost'
                                 size='icon-sm'
                                 className='h-auto w-6 self-stretch text-foreground hover:bg-secondary hover:text-foreground'
-                                onClick={() => setIsReplaceOpen(!isReplaceOpen)}
+                                onClick={() => onReplaceOpenChange(!replaceOpen)}
                                 aria-label={
-                                    isReplaceOpen ? 'Hide replace' : 'Show replace'
+                                    replaceOpen ? 'Hide replace' : 'Show replace'
                                 }
                             >
-                                {isReplaceOpen ? (
+                                {replaceOpen ? (
                                     <VscChevronDown className='text-sm' />
                                 ) : (
                                     <VscChevronRight className='text-sm' />
@@ -228,30 +142,35 @@ export default function FindReplace({
                                         />
                                     </InputGroupAddon>
                                     <InputGroupInput
+                                        ref={findInputRef}
                                         type='text'
-                                        value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
-                                        onKeyDown={onKeyDown}
+                                        value={query.search}
+                                        onChange={(e) =>
+                                            setQuery({ search: e.target.value })
+                                        }
                                         placeholder='Find'
                                         className='min-w-0 px-2 py-1.5'
-                                        autoFocus
+                                        main-field='true'
                                     />
                                     <InputGroupAddon align='inline-end'>
                                         <ToggleGroup
                                             multiple
                                             spacing={0}
                                             value={[
-                                                ...(caseSensitive ? ['case'] : []),
-                                                ...(wholeWord ? ['word'] : []),
-                                                ...(useRegex ? ['regex'] : []),
+                                                ...(query.caseSensitive
+                                                    ? ['case']
+                                                    : []),
+                                                ...(query.wholeWord ? ['word'] : []),
+                                                ...(query.regexp ? ['regex'] : []),
                                             ]}
-                                            onValueChange={(values) => {
-                                                setCaseSensitive(
-                                                    values.includes('case'),
-                                                );
-                                                setWholeWord(values.includes('word'));
-                                                setUseRegex(values.includes('regex'));
-                                            }}
+                                            onValueChange={(values) =>
+                                                setQuery({
+                                                    caseSensitive:
+                                                        values.includes('case'),
+                                                    wholeWord: values.includes('word'),
+                                                    regexp: values.includes('regex'),
+                                                })
+                                            }
                                             size='sm'
                                             className='h-auto p-0'
                                         >
@@ -293,7 +212,7 @@ export default function FindReplace({
                                         <Button
                                             variant='ghost'
                                             size='icon'
-                                            onClick={findPrevious}
+                                            onClick={() => findPrevious(view)}
                                             className='text-foreground hover:bg-secondary hover:text-foreground'
                                             aria-label='Previous match'
                                         >
@@ -304,7 +223,7 @@ export default function FindReplace({
                                         <Button
                                             variant='ghost'
                                             size='icon'
-                                            onClick={findNext}
+                                            onClick={() => findNext(view)}
                                             className='text-foreground hover:bg-secondary hover:text-foreground'
                                             aria-label='Next match'
                                         >
@@ -315,7 +234,7 @@ export default function FindReplace({
                                         <Button
                                             variant='ghost'
                                             size='icon'
-                                            onClick={selectAllMatches}
+                                            onClick={() => selectMatches(view)}
                                             className='text-foreground hover:bg-secondary hover:text-foreground'
                                             aria-label='Select all matches'
                                         >
@@ -326,7 +245,7 @@ export default function FindReplace({
                                         <Button
                                             variant='ghost'
                                             size='icon'
-                                            onClick={onClose}
+                                            onClick={close}
                                             className='text-muted-foreground hover:bg-secondary hover:text-foreground'
                                             aria-label='Close'
                                         >
@@ -338,20 +257,16 @@ export default function FindReplace({
                         </div>
 
                         {/* Replace Input */}
-                        {canReplace && isReplaceOpen && (
+                        {canReplace && replaceOpen && (
                             <div className='flex flex-col gap-1'>
                                 <div className='flex items-center gap-1 min-w-0'>
                                     <Input
+                                        ref={replaceInputRef}
                                         type='text'
-                                        value={replacement}
-                                        onChange={(e) => setReplacement(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                replaceOne();
-                                            } else if (e.key === 'Escape') {
-                                                onClose();
-                                            }
-                                        }}
+                                        value={query.replace}
+                                        onChange={(e) =>
+                                            setQuery({ replace: e.target.value })
+                                        }
                                         placeholder='Replace'
                                         className='flex-1 bg-muted px-2 py-1.5'
                                     />
@@ -360,8 +275,8 @@ export default function FindReplace({
                                             <Button
                                                 variant='ghost'
                                                 size='icon'
-                                                onClick={replaceOne}
-                                                disabled={!searchTerm.trim()}
+                                                onClick={() => replaceNext(view)}
+                                                disabled={!query.valid}
                                                 className='text-primary hover:bg-secondary hover:text-primary'
                                                 aria-label='Replace'
                                             >
@@ -372,8 +287,8 @@ export default function FindReplace({
                                             <Button
                                                 variant='ghost'
                                                 size='icon'
-                                                onClick={replaceAllMatches}
-                                                disabled={!searchTerm.trim()}
+                                                onClick={() => replaceAll(view)}
+                                                disabled={!query.valid}
                                                 className='text-primary hover:bg-secondary hover:text-primary'
                                                 aria-label='Replace all'
                                             >

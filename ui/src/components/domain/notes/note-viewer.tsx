@@ -49,7 +49,7 @@ import { formatFileSize } from '@/lib/files';
 import { parseMarkdownInline } from '@/lib/parser/parse';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { Prec } from '@codemirror/state';
-import { keymap, type EditorView } from '@codemirror/view';
+import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 import { PaperclipIcon, XIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -74,12 +74,11 @@ import {
     type SidebarSection,
 } from './constants';
 import FilesOutline from './files-outline';
-import FindReplace from './find-replace';
 import NoteBar from './note-bar';
 import NoteHistory from './note-history';
 import NoteOutline from './note-outline';
 import ReferencesOutline from './references-outline';
-import RichEditor from './rich-editor';
+import RichEditor, { type FindCarry } from './rich-editor';
 import { useNoteFileUploads } from './use-note-file-uploads';
 
 type FileReferenceWithNote = components['schemas']['FileReferenceWithNote'];
@@ -179,8 +178,6 @@ export default function NoteViewer() {
     const [liveUsers, setLiveUsers] = useState<LivePeer[]>([]);
     const liveSessionRef = useRef<LiveNoteSession | null>(null);
     const liveUnsentRef = useRef(false);
-    const [isFindOpen, setIsFindOpen] = useState(false);
-    const [isReplaceMode, setIsReplaceMode] = useState(false);
     const [sidebarSections, setSidebarSections] =
         useState<SidebarSection[]>(readSidebarSections);
     const isSidebarOpen = sidebarSections.length > 0;
@@ -188,9 +185,7 @@ export default function NoteViewer() {
     const [noteOutline, setNoteOutline] = useState<HeaderNode[]>([]);
     const [isLspLoaded, setIsLspLoaded] = useState(false);
     const editorRef = useRef<any>(null);
-    const [findPanelEditorView, setFindPanelEditorView] = useState<EditorView | null>(
-        null,
-    );
+    const findCarry = useRef<FindCarry | null>(null);
 
     const publishNote = useMutation({
         mutationFn: async (noteId: string) => {
@@ -319,17 +314,13 @@ export default function NoteViewer() {
                 return;
             }
 
-            const doc = view.state;
-            let to = doc.selection.main.to;
-            let from = doc.selection.main.from;
-            const content = doc.doc.toString();
-
+            let { from, to } = view.state.selection.main;
             if (to === from) {
                 from = 0;
-                to = content.length;
+                to = view.state.doc.length;
             }
 
-            const [changes, linked] = await editorUtils.autoFormatLinks(
+            const [count, changes] = await editorUtils.autoFormatLinks(
                 view,
                 from,
                 to,
@@ -337,14 +328,10 @@ export default function NoteViewer() {
                 new Date(note?.updated_at || note?.created_at || new Date()),
             );
 
-            view.dispatch({
-                changes: { from: 0, to: content.length, insert: linked },
-            });
-
-            setMarkdownContent(linked);
-            if (changes > 0) {
+            view.dispatch({ changes });
+            if (count > 0) {
                 toast.success(
-                    `${pluralize(changes, 'link')} ${onlyTimestamps ? 'timestamped.' : 'found in text.'}`,
+                    `${pluralize(count, 'link')} ${onlyTimestamps ? 'timestamped.' : 'found in text.'}`,
                 );
             } else {
                 toast.info(
@@ -747,20 +734,9 @@ export default function NoteViewer() {
         view.focus();
     }, []);
 
-    const find = useCallback(() => {
-        setIsFindOpen(true);
-        setIsReplaceMode(false);
-    }, []);
+    const find = useCallback(() => editorRef.current?.openFind(false), []);
 
-    const replace = useCallback(() => {
-        setIsFindOpen(true);
-        setIsReplaceMode(true);
-    }, []);
-
-    const handleEditorViewChange = useCallback(
-        (view: EditorView | null) => setFindPanelEditorView(view),
-        [],
-    );
+    const replace = useCallback(() => editorRef.current?.openFind(true), []);
 
     const customKeymap = useMemo(() => {
         const bindings = [
@@ -790,7 +766,14 @@ export default function NoteViewer() {
                 },
             );
         }
-        return [Prec.highest(keymap.of(bindings))];
+        return [
+            keymap.of(bindings.map((binding) => ({ ...binding, scope: 'note' }))),
+            Prec.highest(
+                EditorView.domEventHandlers({
+                    keydown: (event, view) => runScopeHandlers(view, event, 'note'),
+                }),
+            ),
+        ];
     }, [find, replace, saveNow, isEditing]);
 
     useEffect(() => {
@@ -965,20 +948,13 @@ export default function NoteViewer() {
                                                 isSidebarOpen && 'border-r',
                                             )}
                                         >
-                                            {isFindOpen && (
-                                                <FindReplace
-                                                    view={findPanelEditorView}
-                                                    onClose={() => setIsFindOpen(false)}
-                                                    initialReplace={isReplaceMode}
-                                                    canReplace={isEditing}
-                                                />
-                                            )}
                                             <div className='flex-1 min-h-0'>
                                                 <RichEditor
                                                     editorUtils={editorUtils}
                                                     additionalExtensions={customKeymap}
                                                     key={`${noteId}-${richEditor ? 'rich' : 'source'}`}
                                                     ref={editorRef}
+                                                    findCarry={findCarry}
                                                     noteid={noteId || ''}
                                                     markdownContent={markdownContent}
                                                     setMarkdownContent={
@@ -1002,9 +978,6 @@ export default function NoteViewer() {
                                                     }
                                                     noteStatusIssues={
                                                         note?.status_issues
-                                                    }
-                                                    onEditorViewChange={
-                                                        handleEditorViewChange
                                                     }
                                                 />
                                             </div>
