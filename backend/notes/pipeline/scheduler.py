@@ -49,10 +49,16 @@ class TaskScheduler:
         with persisted IDs.
 
         With ``allow_invalid``, a note that fails validation is still saved, as INVALID with
-        the problems in its status: it keeps its last processed entries and links (nothing is
-        processed until it is valid again), and its access vector only ever narrows, so an
-        invalid edit can't expose the note to anyone who couldn't read it before or after.
-        Access checks on the links that did resolve still apply.
+        the problems in its status: nothing is processed until it is valid again, and its access
+        vector only ever narrows, so an invalid edit can't expose the note to anyone who couldn't
+        read it before or after. Access checks on the links that did resolve still apply.
+
+        Access to a published note goes by the entities it links. Processing refills the links from
+        the content only later (an invalid note's not at all), so each save adds the entities it
+        resolved to them at once, and processing drops those the content no longer links. A note
+        that links no entity yet stays with its author until it is processed. Without validation
+        (remapping renamed or deleted entries) nothing is resolved, so the access vector follows
+        the links.
 
         With ``queue_tasks=False``, the processing tasks are left in ``tasks_to_run`` for the caller to run
         instead of being queued on commit.
@@ -110,8 +116,9 @@ class TaskScheduler:
                 task_chain = chain(*tasks).on_error(note_processing_failed_task.si(note.id))
                 transaction.on_commit(lambda c=task_chain: c.apply_async())
 
+            entities = [x for x in entries if x.entry_class.type == EntryType.ENTITY]
             if update_acvec:
-                acvec = calculate_acvec([x for x in entries if x.entry_class.type == EntryType.ENTITY])
+                acvec = calculate_acvec(entities if validate else note.entries.is_entity())
                 note.access_vector = acvec | (note.access_vector or 0) if invalid else acvec
 
             if len(note.description) > Note.description.field.max_length:
@@ -126,6 +133,8 @@ class TaskScheduler:
                 note.set_status(NoteStatus.PROCESSING)
                 note.metadata = None
             note.save()
+            if entities and note.entries.is_entity().exists():
+                note.entries.add(*entities)
             revision, joined = record_revision(note, self.user, merge=merge_revision)
 
         # One event per user per revision; later saves merged into it are not logged again.

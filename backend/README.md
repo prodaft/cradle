@@ -50,6 +50,8 @@ Django-based backend providing core functionality for CRADLE including:
    cp .env.example .env
    ```
    The defaults in `.env.example` match the credentials used by `docker-compose.dev.yml`.
+   Keycloak (http://localhost:8081, realm `cradle`, user `demo`/`demo`) is only for trying OAuth sign-in: uncomment
+   `OAUTH_PROVIDERS` in `.env`, then link it under Settings → OAuth before signing in with it.
 
 4. **Install Dependencies**
    ```bash

@@ -1,10 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { lazy } from 'react';
 import * as z from 'zod';
-
-const ManageEnrichmentList = lazy(
-    () => import('@/components/domain/manage/enrichment/manage-enrichment-list'),
-);
 
 export const Route = createFileRoute('/_authenticated/manage/_manage-auth/enrichment/')(
     {
@@ -13,6 +8,5 @@ export const Route = createFileRoute('/_authenticated/manage/_manage-auth/enrich
             enrichers_pagesize: z.coerce.number().optional(),
             enrichers_search: z.string().optional(),
         }),
-        component: ManageEnrichmentList,
     },
 );

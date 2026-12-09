@@ -53,7 +53,7 @@ const refreshEnrichers = {
 };
 
 export default function ManageEnrichmentList() {
-    useDockPanelTab({ title: 'Manage: Enrichment', icon: 'manage-enrichment' });
+    useDockPanelTab({ title: 'Enrichment', icon: 'manage-enrichment' });
     const router = useRouter();
     const pathname = useRouterState({ select: (state) => state.location.pathname });
     const search = useSearch({ strict: false }) as any;

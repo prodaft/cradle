@@ -22,7 +22,13 @@ from entries.models import Entry
 from notes.exceptions import NoteNotFoundException, NotesErrorCodes
 from notes.lookup import get_readable_note
 from notes.models import Note, NoteRevision
-from notes.revisions import readable_revisions, revision_details_of, revision_id_from_details, visible_revisions
+from notes.revisions import (
+    FLEETING_OPEN_DETAILS,
+    readable_revisions,
+    revision_details_of,
+    revision_id_from_details,
+    visible_revisions,
+)
 from user.models import CradleUser
 
 from .enums import EventType
@@ -38,8 +44,9 @@ from .serializers import HISTORY_PAGE_RESPONSE, HistoryEventSerializer
             "Returns a paginated and filtered list of history events. Admins see everything. Other users see one "
             "entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read "
             "it, or their own actions (``user`` set to their username), and only events about notes and entries "
-            "they can read: a note's creation or edit only when they may see the version it made, and a copy "
-            "only when its source passes too. "
+            "they can read: a note's creation or edit only when they may see the version it made, an open of a "
+            "note while it was a draft and a change to whom a draft is shared with only while the note is still a "
+            "draft or to whoever did it, and a copy only when its source passes too. "
             "Omits rows that are the ``src_event`` of another row (propagation source only); "
             "the propagated copy is listed instead. With ``object_id``, every event of that object is listed; "
             "with ``user`` (and no object), the user's original events are listed instead of their copies."
@@ -191,12 +198,15 @@ def readable_events(
 
     Each must be about a note or entry they can read, or about themselves. A note's creation or edit must point
     at a version they may see, since an old version can link entities the note no longer does; older events
-    that hold a patch instead are left out for the same reason. A copy on a linked object needs its source
-    event to pass too. ``note``, already checked as readable, counts as readable even while its access vector
-    lags behind (see ``get_readable_note``).
+    that hold a patch instead are left out for the same reason. Like a draft's versions, an open of a note
+    while it was a draft, and a change to whom a draft is shared with, show only while the note is still a
+    draft, or to whoever did it. A copy on a linked object needs its source event to pass too. ``note``,
+    already checked as readable, counts as readable even while its access vector lags behind (see
+    ``get_readable_note``).
     """
     note_type, entry_type, user_type = (ContentType.objects.get_for_model(model) for model in (Note, Entry, CradleUser))
     notes = Note.objects.accessible(user).annotate(key=Cast("pk", output_field=CharField())).values("key")
+    fleeting_notes = notes.filter(fleeting=True)
     entries = Entry.objects.readable(user).annotate(key=Cast("pk", output_field=CharField())).values("key")
     revisions = [revision_details_of(readable_revisions(user))]
     if note is not None:
@@ -219,4 +229,10 @@ def readable_events(
         unseen_version = where(content_type=note_type, type__in=[EventType.CREATE, EventType.EDIT]) & ~seen_version
         return about & ~unseen_version
 
-    return events.filter(readable("") & (Q(src_event__isnull=True) | readable("src_event__")))
+    fleeting_activity = Q(type=EventType.FETCH, details=FLEETING_OPEN_DETAILS) | Q(type=EventType.SHARE)
+    unseen_fleeting_activity = (
+        Q(content_type=note_type) & fleeting_activity & ~Q(user=user) & ~Q(object_id__in=fleeting_notes)
+    )
+    return events.filter(
+        readable("") & ~unseen_fleeting_activity & (Q(src_event__isnull=True) | readable("src_event__"))
+    )

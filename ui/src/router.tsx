@@ -1,4 +1,5 @@
 import NotFound from '@/components/feedback/not-found';
+import RouteError from '@/components/feedback/route-error';
 import * as Sentry from '@sentry/tanstackstart-react';
 import { createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
@@ -8,6 +9,7 @@ export function getRouter() {
         routeTree,
         defaultPreload: false,
         scrollRestoration: true,
+        defaultErrorComponent: RouteError,
         defaultNotFoundComponent: () => <NotFound />,
     });
 

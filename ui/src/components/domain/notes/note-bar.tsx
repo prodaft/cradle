@@ -18,7 +18,6 @@ import {
     LinkSimpleIcon,
     PaperclipIcon,
     PencilSimpleIcon,
-    ShareNetworkIcon,
     TreeViewIcon,
     type Icon,
 } from '@phosphor-icons/react';
@@ -51,7 +50,6 @@ interface NoteBarProps {
     /** Takes the sections with one added at the end or one taken out. */
     setSidebarSections: (sections: SidebarSection[]) => void;
     onAbout?: () => void;
-    onShare?: () => void;
     /** The overflow menu, last in the bar. */
     actions?: ReactNode;
 }
@@ -69,7 +67,6 @@ export default function NoteBar({
     sidebarSections,
     setSidebarSections,
     onAbout,
-    onShare,
     actions,
 }: NoteBarProps) {
     const editorModeLabel = enableEditing ? 'Editing view' : 'Reading view';
@@ -156,15 +153,6 @@ export default function NoteBar({
                     data-testid='about-note-btn'
                 >
                     <InfoIcon weight='bold' />
-                </PageBarButton>
-            )}
-            {onShare && (
-                <PageBarButton
-                    label='Share'
-                    onClick={onShare}
-                    data-testid='share-note-btn'
-                >
-                    <ShareNetworkIcon weight='bold' />
                 </PageBarButton>
             )}
             {actions}

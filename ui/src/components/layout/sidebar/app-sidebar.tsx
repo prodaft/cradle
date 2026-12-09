@@ -89,8 +89,6 @@ export function AppSidebar({
     const leadsTeam =
         !isManager && !!myTeams?.results?.some((team) => team.my_role === 'lead');
 
-    const isProd = import.meta.env.VITE_ENV === 'production';
-
     const navMain = [
         {
             title: 'Home',
@@ -122,22 +120,18 @@ export function AppSidebar({
             icon: FileBarChart,
             isActive: isActive('/reports'),
         },
-        ...(isProd
-            ? []
-            : [
-                  {
-                      title: 'Enrichment',
-                      url: '/enrichment',
-                      icon: Sparkles,
-                      isActive: isActive('/enrichment'),
-                  },
-                  {
-                      title: 'Knowledge Graph',
-                      url: '/knowledge-graph',
-                      icon: Network,
-                      isActive: isActive('/knowledge-graph'),
-                  },
-              ]),
+        {
+            title: 'Enrichment',
+            url: '/enrichment',
+            icon: Sparkles,
+            isActive: isActive('/enrichment'),
+        },
+        {
+            title: 'Knowledge Graph',
+            url: '/knowledge-graph',
+            icon: Network,
+            isActive: isActive('/knowledge-graph'),
+        },
     ];
 
     return (

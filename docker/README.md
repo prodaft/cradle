@@ -59,6 +59,8 @@ more.
 | `STATIC_URL`                 | String  | `"static/"`   | URL path for serving static files.                                    |
 | `FRONTEND_URL`               | String  | `"http://localhost:5173"` | URL for the frontend application.                             |
 | `DIGEST_TRUSTED_FILE_HOSTS`  | List    | `[]`          | Hosts a CRADLE report import may download files from even when they resolve to private addresses (e.g. a peer instance on an internal network). Files on any other private address are refused. |
+| `OAUTH_PROVIDERS`            | JSON    | `{}`          | OpenID Connect providers users can link and sign in with, such as Keycloak. See `.env.prod.example` for the format. |
+| `OAUTH_REDIRECT_URI_WHITELIST` | List  | `CORS_ALLOWED_ORIGINS` | Origins the OAuth redirect URI may point to. `docker-compose.prod.yml` sets `https://${CRADLE_HOST}`. |
 
 ### Task Queue & Caching
 

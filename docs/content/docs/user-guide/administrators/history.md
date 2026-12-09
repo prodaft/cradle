@@ -8,12 +8,14 @@ weight = 7
 
 CRADLE keeps a history of actions in the system. Each history event captures
 the **user** who performed the action, the **object** affected, and the
-**action** itself (create, edit, delete, publish, unpublish, or open). It is
-shown in the **History** tab of an entity, entry class, team, or user; only
+**action** itself (create, edit, delete, publish, unpublish, open, or share).
+It is shown in the **History** tab of an entity, entry class, team, or user; only
 admins see the tab on entry classes, teams, and users. Anyone who can read an
 entity sees its **History** tab, and anyone who can read a note can open that
 note's **History** view; both leave out what they cannot read, such as notes
-they have no access to and versions that linked entities they cannot see.
+they have no access to, versions that linked entities they cannot see, and,
+once a draft is published, other users' opens and sharing changes from while
+it was a draft.
 
 ## Propagation
 

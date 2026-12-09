@@ -1,10 +1,12 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
+import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import PageBarButton from '@/components/layout/page-bar-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
+import { isLoadFailure } from '@/lib/api';
 import {
     CopyIcon,
     EyeIcon,
@@ -55,22 +57,24 @@ export default function ReportTemplatePage() {
     const {
         data: template,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/reports/templates/{template_id}/',
         { params: { path: { template_id: templateId } } },
         {
             enabled: !!templateId,
-            retry: false,
             refetchOnWindowFocus: false,
             meta: { showErrorToast: false, suppressNotification: true },
         },
     );
-    useDockPanelTab({
-        title: isError ? 'Not found' : `Manage: ${template?.name ?? 'Report template'}`,
-        icon: isError ? 'not-found' : 'manage-report-templates',
-    });
+    const failed = isLoadFailure(error, template);
+    useDockPanelTab(
+        { title: template?.name ?? '', icon: 'manage-report-templates' },
+        !failed,
+    );
 
     const makeDefault = useMakeDefaultReportTemplate();
 
@@ -89,7 +93,17 @@ export default function ReportTemplatePage() {
             </div>
         );
     }
-    if (isError || !template) {
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The report template you are looking for does not exist.'
+            />
+        );
+    }
+    if (!template) {
         return (
             <NotFound message='The report template you are looking for does not exist.' />
         );

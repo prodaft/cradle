@@ -1,37 +1,41 @@
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
+import { TwoFactorCodeInput } from '@/components/domain/auth/two-factor-code-input';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FieldGroup } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import {
+    clearPendingOAuth,
+    oauthRedirectUri,
+    readPendingOAuth,
+    type PendingOAuth,
+} from '@/lib/oauth';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
+import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type OAuthAction = 'oauth_login' | 'oauth_connect';
-
-interface OAuthState {
-    action: OAuthAction;
-    provider: string;
-}
-
-interface OAuthParams {
+interface OAuthCallbackParams {
     code: string;
-    provider: string;
-    action: OAuthAction;
+    state: string;
+    pending: PendingOAuth;
 }
 
-const parseOAuthState = (stateValue: string | null): OAuthState | null => {
-    if (!stateValue) {
-        return null;
-    }
+type TokenPair = components['schemas']['TokenPairRetrieve'];
 
-    const [action, provider] = stateValue.split(':');
-    if ((action === 'oauth_login' || action === 'oauth_connect') && provider) {
-        return { action, provider };
+const describeError = async (error: unknown) => {
+    try {
+        const parsed = await parseAPIError(error);
+        return parsed.title && parsed.title !== parsed.detail
+            ? `${parsed.title}: ${parsed.detail}`
+            : getDisplayMessage(parsed);
+    } catch {
+        return 'OAuth flow failed. Please try again.';
     }
-
-    return null;
 };
 
 export default function OAuthCallback() {
@@ -40,111 +44,164 @@ export default function OAuthCallback() {
     const router = useRouter();
     const exchangedRef = useRef(false);
     const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
+    const [isTwoFactorRequired, setIsTwoFactorRequired] = useState(false);
+    const [otp, setOtp] = useState('');
+    const [otpError, setOtpError] = useState<string | null>(null);
 
-    const urlParams = useMemo(() => {
+    const params = useMemo(() => {
         const url = new URL(window.location.href);
         let queryString = url.search;
         if (!queryString && url.hash.includes('?')) {
             queryString = url.hash.slice(url.hash.indexOf('?'));
         }
-        const params = new URLSearchParams(queryString);
+        const query = new URLSearchParams(queryString);
 
-        const error = params.get('error');
-        if (error) return { error: 'OAuth request was denied.' } as const;
+        if (query.get('error')) return { error: 'OAuth request was denied.' } as const;
 
-        const code = params.get('code');
+        const code = query.get('code');
         if (!code) return { error: 'Missing OAuth authorization code.' } as const;
 
-        const state = parseOAuthState(params.get('state'));
-        const provider =
-            state?.provider ||
-            params.get('provider') ||
-            sessionStorage.getItem('oauth_connect_provider');
-        if (!provider) return { error: 'Missing OAuth provider.' } as const;
+        const state = query.get('state');
+        const pending = readPendingOAuth();
+        if (!state || !pending) {
+            return {
+                error: 'This sign-in was not started in this browser. Please try again.',
+            } as const;
+        }
 
-        const action: OAuthAction = state?.action || 'oauth_login';
-        return { code, provider, action } as const;
+        return { code, state, pending } as const;
     }, []);
 
-    const oauth = useMutation({
-        mutationFn: async ({ code, provider, action }: OAuthParams) => {
+    const goTo = (path: string) =>
+        router.navigate({
+            href: path.startsWith('/') ? path : `/${path}`,
+            replace: true,
+        });
+
+    const signIn = (data: TokenPair, returnPath: string) => {
+        setTokensDirectly({
+            accessExpiresAt: new Date(data.access_expires_at),
+            refreshExpiresAt: new Date(data.refresh_expires_at),
+            role: data.role,
+            user_id: data.user_id,
+        });
+        goTo(returnPath === '/oauth/callback' ? '/' : returnPath);
+    };
+
+    const exchange = useMutation({
+        mutationFn: async ({ code, state, pending }: OAuthCallbackParams) => {
             if (!basePath) throw new Error('Backend URL is not configured.');
+            clearPendingOAuth();
 
-            const redirectUri = `${window.location.origin}/oauth/callback`;
-            const normalizeTo = (path: string) =>
-                (path.startsWith('/') ? path : `/${path}`) as any;
+            const body = {
+                provider: pending.provider,
+                code,
+                state,
+                redirect_uri: oauthRedirectUri(),
+            };
 
-            if (action === 'oauth_connect') {
+            if (pending.action === 'connect') {
                 if (!isLoggedIn()) {
                     throw new Error('You must be logged in to connect accounts.');
                 }
-            }
-
-            const body = { provider, code, redirect_uri: redirectUri };
-
-            if (action === 'oauth_connect') {
-                const { error: connectError, response: connectResponse } =
-                    await fetchClient.POST('/users/me/oauth/', { body });
-                if (connectError)
-                    throw { response: connectResponse, error: connectError };
-                const returnPath =
-                    sessionStorage.getItem('oauth_connect_return_path') || '/settings';
-                sessionStorage.removeItem('oauth_connect_return_path');
-                sessionStorage.removeItem('oauth_connect_provider');
-                router.navigate({ to: normalizeTo(returnPath), replace: true });
+                const { error, response } = await fetchClient.POST('/users/me/oauth/', {
+                    body,
+                });
+                if (error) throw { response, error };
+                goTo(pending.returnPath || '/settings');
                 return;
             }
 
-            const {
-                error: loginError,
-                response: loginResponse,
-                data,
-            } = await fetchClient.POST('/auth/oauth/login/', { body });
-            if (loginError) throw { response: loginResponse, error: loginError };
-
-            setTokensDirectly({
-                accessExpiresAt: new Date(data.access_expires_at),
-                refreshExpiresAt: new Date(data.refresh_expires_at),
-                role: data.role,
-                user_id: data.user_id,
-            });
-
-            const redirectPath = sessionStorage.getItem('oauth_login_redirect') || '/';
-            const normalizedRedirect =
-                redirectPath === '/oauth/callback' ? '/' : redirectPath;
-            sessionStorage.removeItem('oauth_login_redirect');
-            router.navigate({
-                to: normalizeTo(normalizedRedirect),
-                replace: true,
-            });
+            const { error, response, data } = await fetchClient.POST(
+                '/auth/oauth/login/',
+                { body },
+            );
+            if (error) {
+                if (error.code === 'TWO_FACTOR_REQUIRED') {
+                    setIsTwoFactorRequired(true);
+                    return;
+                }
+                throw { response, error };
+            }
+            signIn(data, pending.returnPath);
         },
         meta: { suppressNotification: true },
-        onError: async (error) => {
-            try {
-                const parsed = await parseAPIError(error);
-                setApiErrorMessage(
-                    parsed.title && parsed.title !== parsed.detail
-                        ? `${parsed.title}: ${parsed.detail}`
-                        : getDisplayMessage(parsed),
-                );
-            } catch {
-                setApiErrorMessage('OAuth flow failed. Please try again.');
-            }
+        onError: async (error) => setApiErrorMessage(await describeError(error)),
+    });
+
+    const verify = useMutation({
+        mutationFn: async (code: string) => {
+            const { error, response, data } = await fetchClient.POST(
+                '/auth/oauth/login/2fa/',
+                { body: { otp: code } },
+            );
+            if (error) throw { response, error };
+            if (params.pending) signIn(data, params.pending.returnPath);
         },
+        meta: { suppressNotification: true },
+        onError: async (error) => setOtpError(await describeError(error)),
     });
 
     useEffect(() => {
         if (exchangedRef.current) return;
-        if ('error' in urlParams) return;
+        if ('error' in params) return;
         exchangedRef.current = true;
-        oauth.mutate(urlParams);
+        exchange.mutate(params);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const backToSignIn = () => router.navigate({ to: '/login', replace: true });
+
+    if (isTwoFactorRequired) {
+        return (
+            <AuthLayout>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        setOtpError(null);
+                        verify.mutate(otp);
+                    }}
+                >
+                    <FieldGroup className='sm:gap-4.5'>
+                        <AuthHeader
+                            title='Enter your code'
+                            description='Open your authenticator app and type the 6-digit code.'
+                        />
+                        <TwoFactorCodeInput value={otp} onChange={setOtp} />
+                        {otpError && (
+                            <Alert variant='destructive'>
+                                <WarningCircleIcon weight='bold' />
+                                <AlertTitle>Error</AlertTitle>
+                                <AlertDescription>{otpError}</AlertDescription>
+                            </Alert>
+                        )}
+                        <Button
+                            type='submit'
+                            className='w-full'
+                            disabled={verify.isPending || otp.length < 6}
+                        >
+                            {verify.isPending && <Spinner />}
+                            Verify
+                        </Button>
+                        <div className='flex items-center border-t pt-3.5 text-sm sm:text-[0.8125rem]'>
+                            <button
+                                type='button'
+                                className='ml-auto py-2.5 text-primary hover:underline underline-offset-4'
+                                onClick={backToSignIn}
+                            >
+                                Back to sign in
+                            </button>
+                        </div>
+                    </FieldGroup>
+                </form>
+            </AuthLayout>
+        );
+    }
+
     const errorMessage =
-        'error' in urlParams
-            ? urlParams.error
-            : oauth.isError
+        'error' in params
+            ? params.error
+            : exchange.isError
               ? (apiErrorMessage ?? 'OAuth flow failed. Please try again.')
               : null;
     const statusMessage = errorMessage
@@ -157,12 +214,7 @@ export default function OAuthCallback() {
                 {errorMessage ? (
                     <>
                         <AuthHeader title={statusMessage} description={errorMessage} />
-                        <Button
-                            className='w-full'
-                            onClick={() =>
-                                router.navigate({ to: '/login', replace: true })
-                            }
-                        >
+                        <Button className='w-full' onClick={backToSignIn}>
                             Back to sign in
                         </Button>
                     </>

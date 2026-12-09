@@ -22,6 +22,7 @@ from .exceptions import (
 )
 from .models import CradleUser, UserSession
 from .utils.link_tokens import LinkTokenStatus, email_confirmation_tokens
+from .utils.oauth import oauth_methods
 from .utils.validators import password_validator
 
 
@@ -194,7 +195,7 @@ class UserRetrieveSerializer(serializers.ModelSerializer):
 
     def get_oauth_connections(self, obj) -> dict:
         """Return dict of provider -> connected for each configured OAuth provider."""
-        available = [method["id"] for method in settings.OAUTH_METHODS]
+        available = [method["id"] for method in oauth_methods()]
 
         connected = {identity.provider for identity in obj.external_identities.all()}
 
@@ -223,11 +224,10 @@ class OAuthConnectResponseSerializer(serializers.Serializer):
     connected_at = serializers.DateTimeField(help_text="When the link was made")
 
 
-class OAuthConnectSerializer(serializers.Serializer):
-    """Serializer for OAuth connect/login. Validates redirect_uri against whitelist."""
+class OAuthStartSerializer(serializers.Serializer):
+    """Provider and redirect_uri of an OAuth flow; the redirect_uri is checked against the whitelist."""
 
     provider = serializers.CharField(help_text="OAuth provider ID (e.g. google, github)")
-    code = serializers.CharField(help_text="Authorization code from OAuth callback")
     redirect_uri = serializers.URLField(help_text="Redirect URI used in the OAuth flow")
 
     def validate_redirect_uri(self, value: str) -> str:
@@ -241,13 +241,30 @@ class OAuthConnectSerializer(serializers.Serializer):
         return value
 
 
+class OAuthStartResponseSerializer(serializers.Serializer):
+    """Where to send the browser to sign in with the provider."""
+
+    authorization_url = serializers.CharField(help_text="Provider sign-in URL, with state and PKCE challenge")
+
+
+class OAuthConnectSerializer(OAuthStartSerializer):
+    """Serializer for the OAuth connect/login callback."""
+
+    code = serializers.CharField(help_text="Authorization code from OAuth callback")
+    state = serializers.CharField(help_text="State from OAuth callback; must match the flow this browser started")
+
+
+class OAuthMethodSerializer(serializers.Serializer):
+    """An OAuth provider users can sign in with or connect."""
+
+    id = serializers.CharField(help_text="OAuth provider ID (e.g. google, github)")
+    label = serializers.CharField(help_text="Provider name to show")
+
+
 class UserConfigSerializer(serializers.Serializer):
     """Public config: OAuth methods and signup availability."""
 
-    oauth_methods = serializers.ListField(
-        child=serializers.DictField(),
-        help_text="List of configured OAuth providers",
-    )
+    oauth_methods = OAuthMethodSerializer(many=True, help_text="List of configured OAuth providers")
     signup = serializers.BooleanField(help_text="Whether user registration is enabled")
 
 
@@ -320,6 +337,11 @@ class OTPSerializer(serializers.Serializer):
 @extend_schema_serializer(component_name="Verify2FA")
 class Verify2FASerializer(OTPSerializer):
     """Serializer for 2FA OTP verification during setup."""
+
+
+@extend_schema_serializer(component_name="OAuthLogin2FA")
+class OAuthLogin2FASerializer(OTPSerializer):
+    """Serializer for the 2FA step of an OAuth sign-in."""
 
 
 @extend_schema_serializer(component_name="StepUp")

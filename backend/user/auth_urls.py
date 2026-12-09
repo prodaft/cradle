@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views.oauth import OAuthLoginView
+from .views.oauth import OAuthLogin2FAView, OAuthLoginStartView, OAuthLoginView
 from .views.tokens import LogoutView, TokenObtainPairLogView, TokenRefreshLogView
 from .views.users import EmailConfirm, PasswordResetConfirm, PasswordResetRequest, SignupView, UserConfigView
 
@@ -14,6 +14,8 @@ urlpatterns = [
     path("password/reset/", PasswordResetRequest.as_view(), name="auth_password_reset"),
     path("password/reset/confirm/", PasswordResetConfirm.as_view(), name="auth_password_reset_confirm"),
     path("email/confirm/", EmailConfirm.as_view(), name="auth_email_confirm"),
+    path("oauth/login/start/", OAuthLoginStartView.as_view(), name="auth_oauth_login_start"),
     path("oauth/login/", OAuthLoginView.as_view(), name="auth_oauth_login"),
+    path("oauth/login/2fa/", OAuthLogin2FAView.as_view(), name="auth_oauth_login_2fa"),
     path("config/", UserConfigView.as_view(), name="auth_config"),
 ]

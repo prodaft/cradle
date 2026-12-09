@@ -1,10 +1,11 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import HistoryTable from '@/components/domain/history/history-table';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { isLoadFailure } from '@/lib/api';
 import { ClockCounterClockwiseIcon, GearIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -15,7 +16,6 @@ import {
     useRouterState,
     useSearch,
 } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import EntryClassForm from './entry-class-form';
 
 type EntryClass = components['schemas']['EntryClass'];
@@ -57,14 +57,15 @@ export default function EntryClassSettingsPage() {
     const {
         data: entryClass,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/entry-classes/{class_subtype}/',
         { params: { path: { class_subtype: subtype } } },
         {
             enabled: !!subtype,
-            retry: false,
             meta: {
                 showErrorToast: false,
                 suppressNotification: true,
@@ -72,19 +73,11 @@ export default function EntryClassSettingsPage() {
         },
     );
 
-    const dockPanelTitle = useMemo(
-        () =>
-            isError
-                ? 'Not found'
-                : entryClass?.subtype
-                  ? `Manage: ${entryClass.subtype}`
-                  : `Manage: ${subtype}`,
-        [entryClass?.subtype, isError, subtype],
+    const failed = isLoadFailure(error, entryClass);
+    useDockPanelTab(
+        { title: entryClass?.subtype || subtype, icon: 'manage-entry-classes' },
+        !failed,
     );
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'manage-entry-classes',
-    });
 
     const changeTab = (tabId: string) => {
         router.navigate({
@@ -109,9 +102,14 @@ export default function EntryClassSettingsPage() {
         );
     }
 
-    if (isError) {
+    if (failed) {
         return (
-            <NotFound message='The entry class you are looking for does not exist.' />
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The entry class you are looking for does not exist.'
+            />
         );
     }
 

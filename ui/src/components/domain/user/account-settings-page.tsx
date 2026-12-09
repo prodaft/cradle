@@ -61,7 +61,7 @@ interface AccountSettingsProps {
 
 export default function AccountSettingsPage({ target = 'me' }: AccountSettingsProps) {
     useDockPanelTab({
-        title: target === 'me' ? 'Account: Settings' : 'Manage: Account',
+        title: target === 'me' ? 'Settings' : 'Account',
         icon: target === 'me' ? 'account-settings' : 'manage-users',
     });
     const router = useRouter();

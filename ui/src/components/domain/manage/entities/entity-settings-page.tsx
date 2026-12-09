@@ -1,9 +1,10 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import HistoryTable from '@/components/domain/history/history-table';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
+import { isLoadFailure } from '@/lib/api';
 import {
     ClockCounterClockwiseIcon,
     GearIcon,
@@ -17,7 +18,6 @@ import {
     useRouterState,
     useSearch,
 } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import EntityForm from './entity-form';
 import EntityPermissionsForm from './entity-permissions-form';
 import EntityTeamsForm from './entity-teams-form';
@@ -71,13 +71,12 @@ export default function EntitySettingsPage() {
         ? requestedTab
         : defaultTabId;
 
-    const { data, isLoading, isError } = $api.useQuery(
+    const { data, isLoading, error, refetch, isFetching } = $api.useQuery(
         'get',
         '/entities/{entity_id}/',
         { params: { path: { entity_id: Number(entityId) } } },
         {
             enabled: !!entityId,
-            retry: false,
             meta: {
                 showErrorToast: false,
                 suppressNotification: true,
@@ -85,14 +84,8 @@ export default function EntitySettingsPage() {
         },
     );
 
-    const dockPanelTitle = useMemo(
-        () => (isError ? 'Not found' : data?.name ? `Manage: ${data.name}` : 'Manage'),
-        [data?.name, isError],
-    );
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'manage-entities',
-    });
+    const failed = isLoadFailure(error, data);
+    useDockPanelTab({ title: data?.name || '', icon: 'manage-entities' }, !failed);
 
     const changeTab = (tabId: string) => {
         router.navigate({
@@ -115,8 +108,15 @@ export default function EntitySettingsPage() {
         );
     }
 
-    if (isError) {
-        return <NotFound message='The entity you are looking for does not exist.' />;
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The entity you are looking for does not exist.'
+            />
+        );
     }
 
     return (

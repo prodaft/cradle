@@ -1148,17 +1148,21 @@ export class CradleEditor {
     /**
      * Checks the frontmatter's YAML and its `entries`: each key must be an entry
      * class and each value valid for it. Diagnostics mark the key or value.
+     * Aliases are refused, as on the backend.
      */
     private lintFrontmatter(frontmatter: SyntaxNode, text: string): Diagnostic[] {
         const yaml = frontmatter.getChild('Stream');
         if (!yaml) return [];
         let parsed: unknown;
         try {
-            parsed = loadYaml(text.slice(yaml.from, yaml.to));
+            parsed = loadYaml(text.slice(yaml.from, yaml.to), { maxAliases: 0 });
         } catch (e) {
             const error = e as YAMLException;
             const pos = yaml.from + (error.mark?.position ?? 0);
-            return [{ from: pos, to: pos, severity: 'error', message: error.reason }];
+            const message = error.reason.startsWith('aliases exceeded')
+                ? 'Aliases (*name) are not supported in frontmatter'
+                : error.reason;
+            return [{ from: pos, to: pos, severity: 'error', message }];
         }
         const entries = (parsed as { entries?: unknown } | null)?.entries;
         if (entries == null) return [];

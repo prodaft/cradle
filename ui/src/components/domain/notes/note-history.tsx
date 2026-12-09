@@ -22,8 +22,8 @@ interface NoteHistoryProps {
 const OMITTED_COLUMNS: OmittableColumn[] = ['object', 'subject'];
 
 /**
- * A note's history: everything recorded on it, newest first (edits, opens, publishing). An edit expands to
- * the diff of the version it made, and can restore that version.
+ * A note's history: everything recorded on it, newest first (edits, opens, sharing, publishing). An edit
+ * expands to the diff of the version it made, and can restore that version.
  */
 export default function NoteHistory({
     noteId,

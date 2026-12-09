@@ -103,8 +103,10 @@ class NoteShareLinkList(APIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             # The lock keeps a concurrent publish from leaving a link on a published note.
-            note = get_shareable_note(cast(CradleUser, request.user), note_id, lock=True)
+            user = cast(CradleUser, request.user)
+            note = get_shareable_note(user, note_id, lock=True)
             link = serializer.save(note=note)
+            note.log_share(user, f"created a {link.access_type} share link")
         return Response(NoteShareLinkSerializer(link).data, status=status.HTTP_201_CREATED)
 
 
@@ -125,10 +127,14 @@ class NoteShareLinkDetail(APIView):
     """Revoke a share link of a fleeting note."""
 
     def delete(self, request: Request, note_id: UUID, link_id: UUID) -> Response:
-        note = get_shareable_note(cast(CradleUser, request.user), note_id)
-        deleted, _ = note.share_links.filter(id=link_id).delete()
-        if not deleted:
-            raise ShareLinkNotFoundException()
+        user = cast(CradleUser, request.user)
+        with transaction.atomic():
+            note = get_shareable_note(user, note_id, lock=True)
+            link = note.share_links.filter(id=link_id).first()
+            if link is None:
+                raise ShareLinkNotFoundException()
+            link.delete()
+            note.log_share(user, f"revoked a {link.access_type} share link")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -172,6 +178,7 @@ class NoteShareJoin(APIView):
                 return Response({"access_type": share.access_type}, status=status.HTTP_200_OK)
 
             NoteShare.objects.update_or_create(note=note, user=user, defaults={"access_type": link.access_type})
+            note.log_share(user, f"joined through a {link.access_type} share link")
             title = note.title or "Untitled"
             label = str(AccessType(link.access_type).label)
             NoteSharedNotification.objects.create(
@@ -218,9 +225,11 @@ class NoteShareDetail(APIView):
 
             if access_type == AccessType.NONE:
                 share.delete()
+                note.log_share(user, f"stopped sharing with {share.user.username}")
             elif share.access_type != access_type:
                 share.access_type = access_type
                 share.save(update_fields=["access_type"])
+                note.log_share(user, f"changed {share.user.username}'s access to {access_type}")
                 title = note.title or "Untitled"
                 label = str(AccessType(access_type).label)
                 NoteSharedNotification.objects.create(

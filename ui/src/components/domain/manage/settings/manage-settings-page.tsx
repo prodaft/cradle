@@ -63,7 +63,7 @@ const VALID_TAB_IDS = new Set(
 ) as Set<string>;
 
 export default function ManageSettingsPage() {
-    useDockPanelTab({ title: 'Manage: Settings', icon: 'manage-settings' });
+    useDockPanelTab({ title: 'Settings', icon: 'manage-settings' });
     const router = useRouter();
     const location = useRouterState({
         select: (state) => state.location,

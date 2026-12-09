@@ -58,7 +58,7 @@ function countLabel(count?: number): string {
 }
 
 export default function EntryClassesList() {
-    useDockPanelTab({ title: 'Manage: Entry classes', icon: 'manage-entry-classes' });
+    useDockPanelTab({ title: 'Entry classes', icon: 'manage-entry-classes' });
     const router = useRouter();
     const location = useRouterState({
         select: (state) => state.location,
@@ -183,14 +183,12 @@ export default function EntryClassesList() {
                     const item = row.original;
                     return (
                         <div className='flex max-w-80 flex-col'>
-                            <div className='flex h-4 items-center gap-2'>
-                                <span className='truncate font-medium'>
-                                    {item.subtype}
+                            <span className='truncate font-medium'>{item.subtype}</span>
+                            {item.description && (
+                                <span className='truncate text-muted-foreground'>
+                                    {item.description}
                                 </span>
-                            </div>
-                            <span className='truncate text-muted-foreground'>
-                                {item.description || 'No description'}
-                            </span>
+                            )}
                         </div>
                     );
                 },

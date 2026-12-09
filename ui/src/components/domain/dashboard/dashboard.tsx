@@ -32,7 +32,7 @@ function EntryDashboard() {
         from: '/_authenticated/dashboards/$subtype/$name',
     }) as { entry: EntryResponse };
     useDockPanelTab({
-        title: entry?.name ? `Dashboard: ${entry.name}` : 'Dashboard',
+        title: entry?.name ?? '',
         icon: 'dashboard',
     });
     const search = useSearch({

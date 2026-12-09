@@ -69,10 +69,32 @@ def split_frontmatter(md: str) -> SplitNote:
     return SplitNote(opening.group(), md[opening.end() : closing.start()], closing.group(), md[closing.end() :])
 
 
+class _FrontmatterLoader(yaml.SafeLoader):
+    """SafeLoader that refuses aliases (``*name``) and nesting deeper than 100 levels, js-yaml's default limit.
+
+    Each alias stands for a copy of its anchor's value, so a few hundred bytes of nested aliases expand to gigabytes
+    once the metadata is turned into text or JSON; deep nesting would exhaust the recursion limit.
+    """
+
+    MAX_DEPTH = 100
+    depth = 0
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise yaml.composer.ComposerError(None, None, "aliases are not allowed", self.peek_event().start_mark)
+        if self.depth >= self.MAX_DEPTH:
+            raise yaml.composer.ComposerError(None, None, "nesting is too deep", self.peek_event().start_mark)
+        self.depth += 1
+        try:
+            return super().compose_node(parent, index)
+        finally:
+            self.depth -= 1
+
+
 def load_frontmatter(text: str) -> dict[str, Any]:
-    """Load frontmatter YAML; YAML that is invalid or not a mapping gives no metadata."""
+    """Load frontmatter YAML; YAML that is invalid, has aliases, nests too deep or is not a mapping gives no metadata."""
     try:
-        metadata = yaml.safe_load(text)
+        metadata = yaml.load(text, Loader=_FrontmatterLoader)
     except yaml.YAMLError:
         return {}
     return metadata if isinstance(metadata, dict) else {}

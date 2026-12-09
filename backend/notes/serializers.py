@@ -3,6 +3,7 @@
 from typing import Any, Dict, cast
 
 from django.db.models import Prefetch, prefetch_related_objects
+from django.utils import timezone
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -81,7 +82,9 @@ class NoteEditSerializer(serializers.ModelSerializer):
         if content is not None:
             instance.content = content
             instance.apply_metadata()
+        if content_changed:
             instance.editor = user
+            instance.updated_at = timezone.now()
 
         instance = super().update(instance, validated_data)
         revision, joined = record_revision(instance, user, merge=merge_revision)

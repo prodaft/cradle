@@ -1,9 +1,7 @@
+import Signup from '@/components/domain/auth/signup';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { lazy } from 'react';
-
-const Signup = lazy(() => import('@/components/domain/auth/signup'));
 
 export const Route = createFileRoute('/_auth/signup')({
     beforeLoad: async () => {

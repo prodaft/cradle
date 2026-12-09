@@ -19,6 +19,7 @@ const EVENT_TYPE_LABELS = {
     login: 'Logged in',
     publish: 'Published',
     unpublish: 'Unpublished',
+    share: 'Shared',
 } satisfies Record<EventType, string>;
 
 const EVENT_TYPE_VALUES = (Object.keys(EVENT_TYPE_LABELS) as EventType[]).map(

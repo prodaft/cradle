@@ -122,7 +122,8 @@ const FRONT_MATTER_CLOSE = /^---\r?$\n?/m;
 /**
  * Split YAML front matter (between two `---` lines) from a note's body. Nothing is ever evaluated:
  * `---js` and other language-tagged openers are not front matter, which matches the editor.
- * Invalid YAML gives empty metadata; an unclosed block is treated as all front matter.
+ * Invalid YAML, or YAML with aliases (refused as on the backend), gives empty metadata; an unclosed
+ * block is treated as all front matter.
  */
 function splitFrontMatter(text: string): { data: FrontMatter; content: string } {
     const open = FRONT_MATTER_OPEN.exec(text);
@@ -131,8 +132,9 @@ function splitFrontMatter(text: string): { data: FrontMatter; content: string } 
     const close = FRONT_MATTER_CLOSE.exec(rest);
     let data: FrontMatter;
     try {
-        data = (loadYaml(close ? rest.slice(0, close.index) : rest) ??
-            {}) as FrontMatter;
+        data = (loadYaml(close ? rest.slice(0, close.index) : rest, {
+            maxAliases: 0,
+        }) ?? {}) as FrontMatter;
     } catch {
         data = {};
     }

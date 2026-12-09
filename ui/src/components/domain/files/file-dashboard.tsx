@@ -2,11 +2,13 @@ import PageLoader from '@/components/base/page-loader/page-loader';
 import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { TooltipHint } from '@/components/custom/tooltip';
+import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { isLoadFailure } from '@/lib/api';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { formatFileSize } from '@/lib/files';
@@ -74,20 +76,23 @@ export default function FileDashboard() {
     const {
         data: file,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/files/{file_id}/',
         { params: { path: { file_id: id ?? '' } } },
-        { enabled: !!id, retry: false },
+        { enabled: !!id },
     );
 
+    const failed = isLoadFailure(error, file);
     useDockPanelTab(
         {
-            title: file?.name ? `Dashboard: ${file.name}` : 'Dashboard',
+            title: file?.name ?? '',
             icon: 'dashboard',
         },
-        isLoading || !!file,
+        !failed && (isLoading || !!file),
     );
 
     const download = useFileDownload();
@@ -134,7 +139,18 @@ export default function FileDashboard() {
         return <PageLoader fill='container' />;
     }
 
-    if (isError || !file?.id) {
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The file you are looking for does not exist.'
+            />
+        );
+    }
+
+    if (!file?.id) {
         return <NotFound message='The file you are looking for does not exist.' />;
     }
 

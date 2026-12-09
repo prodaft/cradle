@@ -51,7 +51,7 @@ type Entity = components['schemas']['Entity'];
 type EntityRow = Entity & { id: number };
 
 export default function EntitiesList() {
-    useDockPanelTab({ title: 'Manage: Entities', icon: 'manage-entities' });
+    useDockPanelTab({ title: 'Entities', icon: 'manage-entities' });
     const router = useRouter();
     const location = useRouterState({
         select: (state) => state.location,
@@ -170,14 +170,12 @@ export default function EntitiesList() {
                     const item = row.original;
                     return (
                         <div className='flex max-w-80 flex-col'>
-                            <div className='flex h-4 items-center gap-2'>
-                                <span className='truncate font-medium'>
-                                    {item.name}
+                            <span className='truncate font-medium'>{item.name}</span>
+                            {item.description && (
+                                <span className='truncate text-muted-foreground'>
+                                    {item.description}
                                 </span>
-                            </div>
-                            <span className='truncate text-muted-foreground'>
-                                {item.description || 'No description'}
-                            </span>
+                            )}
                         </div>
                     );
                 },

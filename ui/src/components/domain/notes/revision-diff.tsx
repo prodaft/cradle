@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
+import { isLoadFailure } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { $api } from '@services/openapi/client';
 import { useMemo } from 'react';
@@ -118,7 +119,7 @@ export function RevisionDiff({
     baseId?: string;
     className?: string;
 }) {
-    const { data, isLoading, isError } = $api.useQuery(
+    const { data, isLoading, error } = $api.useQuery(
         'get',
         '/notes/{note_id}/revisions/{revision_id}/diff/',
         {
@@ -128,11 +129,11 @@ export function RevisionDiff({
             },
         },
         // Merged revisions keep their id while their content grows, so never trust a cached diff.
-        { retry: false, staleTime: 0, meta: { showErrorToast: false } },
+        { staleTime: 0, meta: { showErrorToast: false } },
     );
 
     if (isLoading) return <Skeleton className='h-16 w-full' />;
-    if (isError || !data) {
+    if (isLoadFailure(error, data) || !data) {
         return (
             <span className='text-xs text-muted-foreground'>
                 These changes can't be shown: the note was deleted or you can't read it.

@@ -31,7 +31,7 @@ class HistoryEventFilter(filters.FilterSet):
         choices=EventType.choices,
         method="filter_type",
         help_text=(
-            "Event type (create, edit, delete, fetch, login, publish, unpublish). A copy on a linked object "
+            "Event type (create, edit, delete, fetch, login, publish, unpublish, share). A copy on a linked object "
             "matches by its source event's type."
         ),
     )

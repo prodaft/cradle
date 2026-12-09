@@ -74,6 +74,25 @@ class FrontmatterReadersTest(SimpleTestCase):
                 self.assertEqual(linked(md), {"ip:1.1.1.1"})
                 self.assertEqual(metadata, {"title": "Heading", "description": "Body [[ip:1.1.1.1]]."})
 
+    def test_frontmatter_with_aliases_or_deep_nesting_gives_no_metadata(self):
+        nested = ["l0: &l0 [aaaaaaaaaa]"] + [f"l{i}: &l{i} [{', '.join([f'*l{i - 1}'] * 10)}]" for i in range(1, 8)]
+        cases = {
+            "alias": "base: &b From alias\ntitle: *b",
+            "nested aliases": "\n".join([*nested, "title: *l7"]),
+            "deep nesting": "title: T\ndeep: " + "[" * 5000 + "]" * 5000,
+        }
+        for name, frontmatter in cases.items():
+            md = f"---\n{frontmatter}\n---\n# Heading\n\nBody [[ip:1.1.1.1]]."
+            with self.subTest(name):
+                _, metadata = infer_metadata(md)
+
+                self.assertEqual(linked(md), {"ip:1.1.1.1"})
+                self.assertEqual(metadata, {"title": "Heading", "description": "Body [[ip:1.1.1.1]]."})
+
+    def test_frontmatter_nested_99_levels_deep_loads(self):
+        md = "---\ntitle: T\ndeep: " + "[" * 98 + "]" * 98 + "\n---\nBody [[ip:1.1.1.1]]."
+        self.assertEqual(infer_metadata(md)[1]["title"], "T")
+
     def test_content_offset_is_not_moved_by_trailing_whitespace(self):
         for md in ("Body text\n", "---\ntitle: T\n---\nBody text\n\n\n"):
             with self.subTest(md):

@@ -27,7 +27,7 @@ class HistoryEvent(models.Model):
     type: models.CharField = models.CharField(
         choices=EventType.choices,
         null=False,
-        help_text="Kind of event (create, edit, delete, fetch, login, publish, unpublish).",
+        help_text="Kind of event (create, edit, delete, fetch, login, publish, unpublish, share).",
     )
     details: Optional[str] = models.CharField(
         blank=True,

@@ -95,9 +95,49 @@ export interface paths {
         put?: never;
         /**
          * Login with OAuth provider
-         * @description Exchange an OAuth authorization code for a session; sets the auth cookies.
+         * @description Exchange an OAuth authorization code for a session; sets the auth cookies. If the user has 2FA, it answers TWO_FACTOR_REQUIRED instead, and the sign-in is finished at /auth/oauth/login/2fa/.
          */
         post: operations["auth_oauth_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/login/2fa/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish OAuth sign-in with 2FA
+         * @description Finish an OAuth sign-in that answered TWO_FACTOR_REQUIRED by giving the user's one-time code; sets the auth cookies.
+         */
+        post: operations["auth_oauth_login_2fa_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/login/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start OAuth sign-in
+         * @description Start signing in with an OAuth provider. Returns the provider's sign-in URL with a state and a PKCE challenge, and keeps both in a short-lived cookie that POST /auth/oauth/login/ must match.
+         */
+        post: operations["auth_oauth_login_start_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -961,7 +1001,7 @@ export interface paths {
         };
         /**
          * List history
-         * @description Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.
+         * @description Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, an open of a note while it was a draft and a change to whom a draft is shared with only while the note is still a draft or to whoever did it, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.
          */
         get: operations["history_list"];
         put?: never;
@@ -1331,7 +1371,7 @@ export interface paths {
         put?: never;
         /**
          * Record that a note was opened
-         * @description Called when the user opens a published note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded one, and opening a draft, record nothing.
+         * @description Called when the user opens a note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded open of the note in the same state (draft or published) records nothing. Opening a draft is recorded with details ``fleeting``: like the draft's versions, it is shown while the note is a draft and, once it is published, only to the user who opened it.
          */
         post: operations["notes_open_create"];
         delete?: never;
@@ -2611,6 +2651,26 @@ export interface paths {
          * @description Remove the link between the current user and an external OAuth account.
          */
         delete: operations["users_me_oauth_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/oauth/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking an OAuth provider
+         * @description Start linking an OAuth provider to the current user. Returns the provider's sign-in URL with a state and a PKCE challenge, and keeps both in a short-lived cookie that POST /users/me/oauth/ must match.
+         */
+        post: operations["users_me_oauth_start_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4114,7 +4174,7 @@ export interface components {
              */
             readonly id?: string;
             /**
-             * @description Event type (create, edit, delete, fetch, login, publish, unpublish)
+             * @description Event type (create, edit, delete, fetch, login, publish, unpublish, share)
              *
              *     * `create` - Create
              *     * `delete` - Delete
@@ -4123,6 +4183,7 @@ export interface components {
              *     * `login` - Login
              *     * `publish` - Publish
              *     * `unpublish` - Unpublish
+             *     * `share` - Share
              */
             type: components["schemas"]["EventTypeEnum"];
             /** @description Optional extra context. Note create/edit events store {"revision": "<id>"} (older ones a diff-match-patch patch); other events store free text or a JSON string */
@@ -4613,17 +4674,19 @@ export interface components {
             min_entries?: number | null;
         };
         Notification: components["schemas"]["MessageNotification"] | components["schemas"]["AccessGrantedNotification"] | components["schemas"]["NewUserNotification"] | components["schemas"]["AccessRequestNotification"] | components["schemas"]["TeamMembershipNotification"] | components["schemas"]["NoteSharedNotification"] | components["schemas"]["ReportRenderNotification"] | components["schemas"]["ReportProcessingErrorNotification"] | components["schemas"]["EnrichmentCompleteNotification"] | components["schemas"]["EnrichmentErrorNotification"] | components["schemas"]["DigestCompleteNotification"] | components["schemas"]["DigestErrorNotification"];
-        /** @description Serializer for OAuth connect/login. Validates redirect_uri against whitelist. */
+        /** @description Serializer for the OAuth connect/login callback. */
         OAuthConnectRequest: {
             /** @description OAuth provider ID (e.g. google, github) */
             provider: string;
-            /** @description Authorization code from OAuth callback */
-            code: string;
             /**
              * Format: uri
              * @description Redirect URI used in the OAuth flow
              */
             redirect_uri: string;
+            /** @description Authorization code from OAuth callback */
+            code: string;
+            /** @description State from OAuth callback; must match the flow this browser started */
+            state: string;
         };
         /** @description Result of linking an OAuth provider to the current user. */
         OAuthConnectResponse: {
@@ -4636,6 +4699,33 @@ export interface components {
              * @description When the link was made
              */
             connected_at: string;
+        };
+        /** @description Serializer for the 2FA step of an OAuth sign-in. */
+        OAuthLogin2FARequest: {
+            /** @description 6-digit TOTP code from authenticator app */
+            otp: string;
+        };
+        /** @description An OAuth provider users can sign in with or connect. */
+        OAuthMethod: {
+            /** @description OAuth provider ID (e.g. google, github) */
+            id: string;
+            /** @description Provider name to show */
+            label: string;
+        };
+        /** @description Provider and redirect_uri of an OAuth flow; the redirect_uri is checked against the whitelist. */
+        OAuthStartRequest: {
+            /** @description OAuth provider ID (e.g. google, github) */
+            provider: string;
+            /**
+             * Format: uri
+             * @description Redirect URI used in the OAuth flow
+             */
+            redirect_uri: string;
+        };
+        /** @description Where to send the browser to sign in with the provider. */
+        OAuthStartResponse: {
+            /** @description Provider sign-in URL, with state and PKCE challenge */
+            authorization_url: string;
         };
         /** @description Minimal entry representation: id, name, type, subtype, color. */
         OptimizedEntryResponse: {
@@ -5931,9 +6021,7 @@ export interface components {
         /** @description Public config: OAuth methods and signup availability. */
         UserConfig: {
             /** @description List of configured OAuth providers */
-            oauth_methods: {
-                [key: string]: unknown;
-            }[];
+            oauth_methods: components["schemas"]["OAuthMethod"][];
             /** @description Whether user registration is enabled */
             signup: boolean;
         };
@@ -6138,7 +6226,7 @@ export interface components {
         /** @enum {string} */
         EntryClassFormatEnum: "regex" | "options";
         /** @enum {string} */
-        EventTypeEnum: "create" | "delete" | "edit" | "fetch" | "login" | "publish" | "unpublish";
+        EventTypeEnum: "create" | "delete" | "edit" | "fetch" | "login" | "publish" | "unpublish" | "share";
         /** @enum {string} */
         MappingFieldTypeEnum: "string" | "options" | "number" | "boolean" | "url";
         /** @enum {string} */
@@ -6455,7 +6543,125 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; UNAUTHENTICATED */
+            /** @description EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; TWO_FACTOR_REQUIRED; UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_oauth_login_2fa_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthLogin2FARequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPairRetrieve"];
+                };
+            };
+            /** @description OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; INVALID_TWO_FACTOR_CODE; UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_oauth_login_start_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            /** @description OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9879,7 +10085,7 @@ export interface operations {
                  */
                 source?: "linked" | "own";
                 /**
-                 * @description Event type (create, edit, delete, fetch, login, publish, unpublish). A copy on a linked object matches by its source event's type.
+                 * @description Event type (create, edit, delete, fetch, login, publish, unpublish, share). A copy on a linked object matches by its source event's type.
                  *
                  *     * `create` - Create
                  *     * `delete` - Delete
@@ -9888,6 +10094,7 @@ export interface operations {
                  *     * `login` - Login
                  *     * `publish` - Publish
                  *     * `unpublish` - Unpublish
+                 *     * `share` - Share
                  */
                 type?: components["schemas"]["EventTypeEnum"];
                 /** @description Filter by username. */
@@ -11676,12 +11883,12 @@ export interface operations {
                 /** @description Search the versions' content. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /**
-                 * @description Draft or published versions.
+                 * @description Fleeting (draft) or published versions.
                  *
-                 *     * `draft` - Draft
+                 *     * `fleeting` - Fleeting
                  *     * `published` - Published
                  */
-                status?: "draft" | "published";
+                status?: "fleeting" | "published";
                 /** @description Versions last saved on or after this datetime. */
                 updated_at_gte?: string;
                 /** @description Versions last saved on or before this datetime. */
@@ -16946,6 +17153,65 @@ export interface operations {
             };
         };
     };
+    users_me_oauth_start_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            /** @description OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     users_me_password_create: {
         parameters: {
             query?: never;
@@ -17317,7 +17583,7 @@ type ReadonlyArray<T> = [
 export const pathsFilesGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/files/"]["get"]["parameters"]["query"]["status"]> = ["healthy", "warning"];
 export const pathsHistoryGetParametersQuerySourceValues: ReadonlyArray<FlattenedDeepRequired<paths>["/history/"]["get"]["parameters"]["query"]["source"]> = ["linked", "own"];
 export const pathsManagementActionsAction_namePostParametersPathAction_nameValues: ReadonlyArray<FlattenedDeepRequired<paths>["/management/actions/{action_name}/"]["post"]["parameters"]["path"]["action_name"]> = ["delete-hanging-artifacts", "propagate-access-vectors", "refresh-materialized-graph", "reprocess-all-files"];
-export const pathsNotesNote_idRevisionsGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/notes/{note_id}/revisions/"]["get"]["parameters"]["query"]["status"]> = ["draft", "published"];
+export const pathsNotesNote_idRevisionsGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/notes/{note_id}/revisions/"]["get"]["parameters"]["query"]["status"]> = ["fleeting", "published"];
 export const accessGrantedNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessGrantedNotification"]["type"]> = ["access_granted_notification"];
 export const accessRequestNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessRequestNotification"]["type"]> = ["access_request_notification"];
 export const digestCompleteNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DigestCompleteNotification"]["type"]> = ["digest_complete_notification"];
@@ -17346,7 +17612,7 @@ export const downloadStrategyEnumValues: ReadonlyArray<FlattenedDeepRequired<com
 export const enrichmentStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentStatusEnum"]> = ["waiting", "working", "warning", "done", "error"];
 export const entryTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryTypeEnum"]> = ["entity", "artifact"];
 export const entryClassFormatEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntryClassFormatEnum"]> = ["regex", "options"];
-export const eventTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventTypeEnum"]> = ["create", "delete", "edit", "fetch", "login", "publish", "unpublish"];
+export const eventTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventTypeEnum"]> = ["create", "delete", "edit", "fetch", "login", "publish", "unpublish", "share"];
 export const mappingFieldTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MappingFieldTypeEnum"]> = ["string", "options", "number", "boolean", "url"];
 export const noteListStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteListStatusEnum"]> = ["fleeting", "published", "healthy", "processing", "warning", "invalid"];
 export const noteStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteStatusEnum"]> = ["healthy", "processing", "warning", "invalid"];

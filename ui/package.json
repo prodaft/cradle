@@ -134,6 +134,7 @@
         "@codemirror/state": "6.7.6"
     },
     "patchedDependencies": {
-        "@prosemark/core@0.0.11": "patches/@prosemark%2Fcore@0.0.11.patch"
+        "@prosemark/core@0.0.11": "patches/@prosemark%2Fcore@0.0.11.patch",
+        "sigma@4.0.4": "patches/sigma@4.0.4.patch"
     }
 }

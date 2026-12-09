@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from entries.models import Entry
+from access.enums import AccessType
+from access.models import Access
+from entries.models import Entry, calculate_acvec
 from history.enums import EventType
 from history.models import HistoryEvent
 from user.models import CradleUser, UserRoles
@@ -16,9 +18,9 @@ from user.tests.utils import session_access_token
 
 from ..admin import NoteAdmin
 from ..enums import NoteStatus
-from ..models import Note, NoteRevision
+from ..models import Note, NoteRevision, NoteShare
 from ..pipeline.scheduler import TaskScheduler
-from ..revisions import record_revision
+from ..revisions import FLEETING_OPEN_DETAILS, record_revision
 from ..views.history import OPEN_LOG_INTERVAL
 from .utils import NotesTestCase
 
@@ -66,14 +68,64 @@ class NoteOpenTest(HistoryEventsTestCase):
         self.open(self.note)
         self.assertFalse(HistoryEvent.objects.filter(object_id=str(entity.id)).exists())
 
-    def test_drafts_are_not_logged(self):
+    def test_draft_and_published_opens_are_logged_apart(self):
         draft = Note.objects.create(author=self.user, content="draft", fleeting=True)
         self.assertEqual(self.open(draft).status_code, 204)
-        self.assertEqual(self.events(draft), [])
+        self.open(draft)
+        Note.objects.filter(id=draft.id).update(fleeting=False)
+        self.open(draft)  # within the interval, but the last open was of the draft
+        opens = [(e.user, e.details) for e in self.events(draft, type=EventType.FETCH)]
+        self.assertEqual(opens, [(self.user, FLEETING_OPEN_DETAILS), (self.user, None)])
+
+        self.open(self.note)
+        Note.objects.filter(id=self.note.id).update(fleeting=True)
+        self.open(self.note)
+        self.assertEqual(
+            [e.details for e in self.events(self.note, type=EventType.FETCH)], [None, FLEETING_OPEN_DETAILS]
+        )
 
     def test_unreadable_note_is_not_found(self):
         self.assertEqual(self.open(self.note, self.other_headers).status_code, 404)
         self.assertEqual(self.events(self.note), [])
+
+
+class DraftActivityVisibilityTest(HistoryEventsTestCase):
+    """A draft's opens and sharing show while it is a draft and, once published, only to whoever did them."""
+
+    def setUp(self):
+        super().setUp()
+        self.entity = Entry.objects.create(name="case", entry_class=self.entryclass1)
+        for user in (self.user, self.other):
+            Access.objects.create(user_id=user.id, entity_id=self.entity.id, access_type=AccessType.READ)
+        self.note = Note.objects.create(author=self.user, content="draft", fleeting=True)
+        NoteShare.objects.create(note=self.note, user=self.other, access_type=AccessType.READ)
+
+    def listed(self, headers):
+        query = {"content_type": "note", "object_id": str(self.note.id)}
+        response = self.client.get(reverse("history_list"), query, **headers)
+        self.assertEqual(response.status_code, 200, response.content)
+        return {(e["user"]["username"], e["type"], e["details"]) for e in response.json()["results"]}
+
+    def test_draft_activity_shows_while_draft_then_only_to_who_did_it(self):
+        self.open(self.note)
+        self.open(self.note, self.other_headers)
+        self.note.log_share(self.user, "created a read share link")
+        self.note.log_share(self.other, "joined through a read share link")
+        by_user = {("user", "fetch", FLEETING_OPEN_DETAILS), ("user", "share", "created a read share link")}
+        by_other = {("other", "fetch", FLEETING_OPEN_DETAILS), ("other", "share", "joined through a read share link")}
+        self.assertEqual(self.listed(self.headers), by_user | by_other)
+        self.assertEqual(self.listed(self.other_headers), by_user | by_other)
+
+        self.note.shares.all().delete()
+        self.note.fleeting = False
+        self.note.access_vector = calculate_acvec([self.entity])
+        self.note.save()
+        self.note.entries.add(self.entity)
+        self.open(self.note, self.other_headers)
+
+        published_open = {("other", "fetch", None)}
+        self.assertEqual(self.listed(self.headers), by_user | published_open)
+        self.assertEqual(self.listed(self.other_headers), by_other | published_open)
 
 
 class DraftEventsTest(HistoryEventsTestCase):

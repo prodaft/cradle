@@ -58,6 +58,8 @@ interface Row {
     copied: boolean;
     /** Set when the row is a restricted-note search. */
     search: { notes: number } | null;
+    /** The event's details when they are text rather than a diff. */
+    text: string | null;
     /** Whether events come before and after it (on this page or another), for the chain. */
     above: boolean;
     below: boolean;
@@ -197,6 +199,7 @@ export default function HistoryTable({
                 shown,
                 copied: !!src,
                 search: restrictedSearch(shown),
+                text: isDiff(shown.details) ? null : (shown.details ?? null),
                 above: page > 1 || index > 0,
                 below: !lastPage || index < results.length - 1,
             };
@@ -216,10 +219,11 @@ export default function HistoryTable({
                 // The chain's nodes are the actions: hiding them would leave a bare line.
                 enableHiding: false,
                 cell: ({ row }) => {
-                    const { shown, search, above, below } = row.original;
+                    const { shown, search, text, above, below } = row.original;
                     return (
                         <EventAction
                             type={shown.type}
+                            detail={subjectless ? text : null}
                             chain={{
                                 above,
                                 below,
@@ -259,7 +263,7 @@ export default function HistoryTable({
                 header: 'Subject',
                 meta: { label: 'Subject', grow: true },
                 cell: ({ row }) => {
-                    const { shown, copied, search } = row.original;
+                    const { shown, copied, search, text } = row.original;
                     // The page's own object needs no naming; anything else does.
                     const named = copied || !ownNoun;
                     const gone = shown.object_repr === 'DELETED';
@@ -272,7 +276,6 @@ export default function HistoryTable({
                             </span>
                         );
                     }
-                    const text = isDiff(shown.details) ? null : shown.details;
                     return (
                         <span className='text-muted-foreground'>
                             {!named ? (

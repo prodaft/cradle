@@ -51,7 +51,7 @@ class HistoryEventSerializer(serializers.ModelSerializer):
             "changes",
         ]
         extra_kwargs = {
-            "type": {"help_text": "Event type (create, edit, delete, fetch, login, publish, unpublish)"},
+            "type": {"help_text": "Event type (create, edit, delete, fetch, login, publish, unpublish, share)"},
             "details": {
                 "help_text": 'Optional extra context. Note create/edit events store {"revision": "<id>"} (older ones '
                 "a diff-match-patch patch); other events store free text or a JSON string"

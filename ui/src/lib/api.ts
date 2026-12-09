@@ -84,6 +84,43 @@ function clientError(
 }
 
 /**
+ * Parse an error without reading a response body, so it can be used while rendering. For
+ * a thrown `{ response }` without a parsed body only the status is known: use
+ * parseAPIError for the backend's message.
+ *
+ * @param error - Whatever a query or mutation threw: `{ response, error }` from an openapi-fetch
+ *   call, the parsed body from openapi-react-query, or a client-side error
+ */
+export function parseQueryError(error: unknown): ParsedAPIError {
+    if (isErrorBody(error)) {
+        return fromBody(error, 500);
+    }
+    if (isThrownApiError(error)) {
+        return fromBody(
+            isRecord(error.error) ? (error.error as Partial<ApiErrorBody>) : {},
+            error.response.status,
+        );
+    }
+    if (error instanceof SessionExpiredException) {
+        return clientError('SESSION_EXPIRED', 'Session Expired', error.message, error);
+    }
+    if (error instanceof TypeError) {
+        return clientError(
+            'NETWORK_ERROR',
+            'Network Error',
+            'Unable to connect to the server. Please check your connection.',
+            error,
+        );
+    }
+    return clientError(
+        'UNKNOWN_ERROR',
+        'Unknown Error',
+        'An unknown error occurred',
+        error,
+    );
+}
+
+/**
  * Parse RFC 9457 error response into structured format
  *
  * @param error - Whatever a query or mutation threw: `{ response, error }` from an openapi-fetch
@@ -91,49 +128,37 @@ function clientError(
  * @returns Parsed error object
  */
 export async function parseAPIError(error: unknown): Promise<ParsedAPIError> {
-    if (isErrorBody(error)) {
-        return fromBody(error, 500);
-    }
-
-    if (!isThrownApiError(error)) {
-        if (error instanceof SessionExpiredException) {
-            return clientError(
-                'SESSION_EXPIRED',
-                'Session Expired',
-                error.message,
-                error,
-            );
-        }
-        if (error instanceof TypeError) {
-            return clientError(
-                'NETWORK_ERROR',
-                'Network Error',
-                'Unable to connect to the server. Please check your connection.',
-                error,
-            );
-        }
-        return clientError(
-            'UNKNOWN_ERROR',
-            'Unknown Error',
-            'An unknown error occurred',
-            error,
-        );
-    }
-
-    const { response } = error;
-    if (isRecord(error.error)) {
-        return fromBody(error.error as Partial<ApiErrorBody>, response.status);
+    if (!isThrownApiError(error) || isRecord(error.error)) {
+        return parseQueryError(error);
     }
     let body: unknown;
     try {
-        body = await response.json();
+        body = await error.response.json();
     } catch {
         // Response body empty, not JSON, or already consumed by openapi-fetch
     }
     return fromBody(
         isRecord(body) ? (body as Partial<ApiErrorBody>) : {},
-        response.status,
+        error.response.status,
     );
+}
+
+/** Whether trying again can help: not after a 4xx answer, except 408 and 429. */
+export function isRetryableError(error: unknown): boolean {
+    const { status } = parseQueryError(error);
+    return status < 400 || status >= 500 || status === 408 || status === 429;
+}
+
+/**
+ * Whether a query's error should take the place of its page: when nothing has loaded,
+ * or when the item is gone or no longer readable (404, 403). A failed background
+ * refresh of data already on screen keeps the page.
+ */
+export function isLoadFailure(error: unknown, data: unknown): boolean {
+    if (!error) return false;
+    if (data === undefined) return true;
+    const { status } = parseQueryError(error);
+    return status === 403 || status === 404;
 }
 
 /** Flatten DRF nested validation errors to Record<string, string[]> */

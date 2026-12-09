@@ -2,6 +2,8 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from entries.models import Entry
+from history.enums import EventType
+from history.models import HistoryEvent
 from notifications.models import NoteSharedNotification
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
@@ -51,6 +53,10 @@ class NoteShareTest(NotesTestCase):
             format="json",
             **_headers(as_user or self.user),
         )
+
+    def share_events(self):
+        events = HistoryEvent.objects.filter(object_id=str(self.note.id), type=EventType.SHARE).order_by("created_at")
+        return [(event.user.username, event.details) for event in events]
 
     def test_joining_a_read_link_grants_read_but_not_write(self):
         self.assertFalse(Note.objects.accessible(self.other).filter(id=self.note.id).exists())
@@ -223,3 +229,42 @@ class NoteShareTest(NotesTestCase):
 
         self.assertEqual([(s["user"]["username"], s["access_type"]) for s in shares.json()], [("other", "read")])
         self.assertEqual([link["access_type"] for link in links.json()], ["read"])
+
+    def test_sharing_changes_are_logged(self):
+        link = self.create_link("read-write").json()
+        self.join(link["token"])
+        self.update_share(self.other, "read")
+        self.update_share(self.other, "none")
+        self.client.delete(
+            reverse("note_share_link_detail", kwargs={"note_id": self.note.id, "link_id": link["id"]}),
+            **_headers(self.user),
+        )
+
+        self.assertEqual(
+            self.share_events(),
+            [
+                ("user", "created a read-write share link"),
+                ("other", "joined through a read-write share link"),
+                ("user", "changed other's access to read"),
+                ("user", "stopped sharing with other"),
+                ("user", "revoked a read-write share link"),
+            ],
+        )
+
+    def test_unchanged_sharing_logs_nothing(self):
+        write_token = self.create_link("read-write").json()["token"]
+        read_token = self.create_link("read").json()["token"]
+        self.join(write_token)
+        self.join(write_token)
+        self.join(read_token)
+        self.join(read_token, as_user=self.user)
+        self.update_share(self.other, "read-write")
+
+        self.assertEqual(
+            self.share_events(),
+            [
+                ("user", "created a read-write share link"),
+                ("user", "created a read share link"),
+                ("other", "joined through a read-write share link"),
+            ],
+        )

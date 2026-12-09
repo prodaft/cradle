@@ -21,7 +21,7 @@ const mappingTypePath = (className: string) => `/manage/type-mappings/${classNam
 
 export default function TypeMappingsList() {
     useDockPanelTab({
-        title: 'Manage: Type mappings',
+        title: 'Type mappings',
         icon: 'manage-type-mappings',
     });
     const router = useRouter();

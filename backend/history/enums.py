@@ -14,3 +14,4 @@ class EventType(models.TextChoices):
     LOGIN = "login", _("Login")
     PUBLISH = "publish", _("Publish")
     UNPUBLISH = "unpublish", _("Unpublish")
+    SHARE = "share", _("Share")

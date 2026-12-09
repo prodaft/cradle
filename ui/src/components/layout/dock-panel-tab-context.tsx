@@ -14,6 +14,7 @@ export type DockPanelTabIcon =
     | 'dashboard'
     | 'digest-data'
     | 'enrichment'
+    | 'error'
     | 'fleeting-note'
     | 'files'
     | 'home'

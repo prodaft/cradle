@@ -28,7 +28,7 @@ from ..exceptions import CannotEditNoteException, NotesErrorCodes, RevisionNotFo
 from ..filters import NoteRevisionFilter
 from ..lookup import get_readable_note
 from ..models import Note, NoteRevision
-from ..revisions import unified_diff, visible_revisions
+from ..revisions import FLEETING_OPEN_DETAILS, unified_diff, visible_revisions
 from ..serializers import (
     NoteEditSerializer,
     NoteRetrieveSerializer,
@@ -191,8 +191,10 @@ class NoteRevisionRestore(APIView):
     post=extend_schema(
         summary="Record that a note was opened",
         description=(
-            "Called when the user opens a published note; shown in the note's history to everyone who can read it. "
-            "An open within 30 minutes of the user's last recorded one, and opening a draft, record nothing."
+            "Called when the user opens a note; shown in the note's history to everyone who can read it. An open "
+            "within 30 minutes of the user's last recorded open of the note in the same state (draft or published) "
+            "records nothing. Opening a draft is recorded with details ``fleeting``: like the draft's versions, it is "
+            "shown while the note is a draft and, once it is published, only to the user who opened it."
         ),
         request=None,
         responses={
@@ -207,13 +209,15 @@ class NoteOpen(APIView):
     def post(self, request: Request, note_id: UUID) -> Response:
         user = cast(CradleUser, request.user)
         note = get_readable_note(user, note_id)
+        details = FLEETING_OPEN_DETAILS if note.fleeting else None
         recent = HistoryEvent.objects.filter(
             content_type=ContentType.objects.get_for_model(Note),
             object_id=str(note.id),
             user=user,
             type=EventType.FETCH,
+            details=details,
             created_at__gte=timezone.now() - OPEN_LOG_INTERVAL,
         )
-        if not note.fleeting and not recent.exists():
-            note.log_fetch(user)
+        if not recent.exists():
+            note.log_fetch(user, details)
         return Response(status=status.HTTP_204_NO_CONTENT)

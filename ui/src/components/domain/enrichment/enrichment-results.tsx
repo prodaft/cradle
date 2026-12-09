@@ -5,7 +5,7 @@ import { Badge } from '@/components/custom/badge';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import PageActionsMenu from '@/components/layout/page-actions-menu';
 import PageBar from '@/components/layout/page-bar';
@@ -17,6 +17,7 @@ import { cradleJsonTheme } from '@/config/json-view';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { isLoadFailure } from '@/lib/api';
 import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { type SearchSchema } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
@@ -160,14 +161,15 @@ export default function EnrichmentResults() {
     const {
         data: request,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/enrichments/{enrichment_id}/',
         { params: { path: { enrichment_id: id } } },
         {
             enabled: !!id,
-            retry: false,
             refetchInterval: (query) =>
                 isRunning(query.state.data?.status) ? RUNNING_REFETCH_MS : false,
             meta: {
@@ -176,6 +178,7 @@ export default function EnrichmentResults() {
         },
     );
     const running = isRunning(request?.status);
+    const failed = isLoadFailure(error, request);
 
     const rerun = useMutation({
         mutationFn: async () => {
@@ -284,17 +287,13 @@ export default function EnrichmentResults() {
     const isIgnored = Array.isArray(request?.ignored) && request.ignored.length > 0;
     const relationsCount = relationsPage?.count;
 
-    const dockPanelTitle = useMemo(() => {
-        if (isError) return 'Not found';
-        if (!request) return 'Enrichment';
-        const t = request.title?.trim() || `Request #${id}`;
-        return `Enrichment: ${t.length > 48 ? `${t.slice(0, 45)}…` : t}`;
-    }, [id, isError, request]);
-
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'enrichment',
-    });
+    useDockPanelTab(
+        {
+            title: request ? request.title?.trim() || `Request #${id}` : '',
+            icon: 'enrichment',
+        },
+        !failed,
+    );
 
     const columns = useMemo<DataTableColumnDef<EnrichmentRelation>[]>(
         () => [
@@ -443,9 +442,14 @@ export default function EnrichmentResults() {
         }
     };
 
-    if (isError) {
+    if (failed) {
         return (
-            <NotFound message='The enrichment request you are looking for does not exist.' />
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The enrichment request you are looking for does not exist.'
+            />
         );
     }
 

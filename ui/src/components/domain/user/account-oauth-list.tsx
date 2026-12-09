@@ -6,22 +6,12 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
+import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { startOAuth, type OAuthMethod } from '@/lib/oauth';
 import { $api } from '@services/openapi/client';
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-
-interface OAuthMethod {
-    id?: string;
-    provider?: string;
-    name?: string;
-    label?: string;
-    display_name?: string;
-    auth_url?: string;
-    authorization_url?: string;
-    login_url?: string;
-    url?: string;
-}
 
 interface AccountOAuthListProps {
     target?: string;
@@ -57,7 +47,7 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
         enabled: !!basePath,
         meta: { suppressNotification: true },
         select: (config) => ({
-            oauthMethods: config.oauth_methods as OAuthMethod[],
+            oauthMethods: config.oauth_methods,
         }),
     });
 
@@ -72,62 +62,14 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
     }, [userData]);
 
     useEffect(() => {
-        if (authConfig?.oauthMethods) {
-            setOauthMethods(
-                Array.isArray(authConfig.oauthMethods) ? authConfig.oauthMethods : [],
-            );
-        } else {
-            setOauthMethods([]);
-        }
+        setOauthMethods(authConfig?.oauthMethods ?? []);
     }, [authConfig]);
-
-    const getOAuthKey = (method: OAuthMethod) =>
-        method.id ||
-        method.provider ||
-        method.name ||
-        method.label ||
-        method.display_name ||
-        '';
-
-    const getOAuthLabel = (method: OAuthMethod) =>
-        method.display_name ||
-        method.label ||
-        method.name ||
-        method.provider ||
-        method.id ||
-        'Single Sign-On';
-
-    const getOAuthUrl = (method: OAuthMethod) => {
-        const url =
-            method.authorization_url ||
-            method.auth_url ||
-            method.login_url ||
-            method.url;
-        if (!url) return '';
-        if (url.startsWith('http://') || url.startsWith('https://')) return url;
-        const apiRoot = basePath.replace(/\/api\/?$/, '');
-        if (!apiRoot) return url;
-        return url.startsWith('/') ? `${apiRoot}${url}` : `${apiRoot}/${url}`;
-    };
-
-    const buildConnectUrl = (method: OAuthMethod, provider: string) => {
-        const url = getOAuthUrl(method);
-        if (!url) return '';
-        const connectUrl = new URL(url);
-        connectUrl.searchParams.set(
-            'redirect_uri',
-            `${window.location.origin}/oauth/callback`,
-        );
-        connectUrl.searchParams.set('state', `oauth_connect:${provider}`);
-        return connectUrl.toString();
-    };
 
     const connections = useMemo(() => {
         const next = { ...oauthConnections };
         oauthMethods.forEach((method) => {
-            const key = getOAuthKey(method);
-            if (key && next[key] === undefined) {
-                next[key] = false;
+            if (next[method.id] === undefined) {
+                next[method.id] = false;
             }
         });
         return next;
@@ -136,30 +78,24 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
     const providerRows = useMemo(
         () =>
             Object.entries(connections).map(([provider, connected]) => {
-                const method = oauthMethods.find((m) => getOAuthKey(m) === provider);
+                const method = oauthMethods.find((m) => m.id === provider);
                 return {
                     provider,
-                    label: method ? getOAuthLabel(method) : provider,
+                    label: method?.label ?? provider,
                     connected,
                 };
             }),
         [connections, oauthMethods],
     );
 
-    const connect = (provider: string) => {
-        const method = oauthMethods.find((m) => getOAuthKey(m) === provider);
-        if (!method) {
-            toast.error('OAuth provider configuration not found.');
-            return;
+    const connect = async (provider: string) => {
+        setBusyProvider(provider);
+        try {
+            await startOAuth('connect', provider, location.href);
+        } catch (error) {
+            toast.error(getDisplayMessage(await parseAPIError(error)));
+            setBusyProvider(null);
         }
-        const url = buildConnectUrl(method, provider);
-        if (!url) {
-            toast.error('OAuth provider URL is missing.');
-            return;
-        }
-        sessionStorage.setItem('oauth_connect_provider', provider);
-        sessionStorage.setItem('oauth_connect_return_path', location.pathname);
-        window.location.href = url;
     };
 
     const disconnectProvider = $api.useMutation(

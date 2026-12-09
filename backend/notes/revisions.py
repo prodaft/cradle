@@ -23,6 +23,9 @@ REVISION_IDLE_GAP = timedelta(minutes=10)
 REVISION_CO_EDIT_GAP = timedelta(minutes=2)
 REVISION_MAX_SPAN = timedelta(hours=1)
 
+FLEETING_OPEN_DETAILS = "fleeting"
+"""History event details of opening a note while it is fleeting; also the text the history shows for it."""
+
 
 def _blob(text: str) -> bytes:
     """``text`` as diff input, newline-terminated so a missing final newline doesn't count as a change."""

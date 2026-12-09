@@ -1,17 +1,23 @@
 import uuid
+from importlib import import_module
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.urls import reverse
 from drf_spectacular.generators import SchemaGenerator
 
 from access.enums import AccessType
 from access.models import Access
-from entries.models import Entry
+from entries.models import Entry, calculate_acvec
+from entries.tasks import remap_notes_task
 from file_transfer.models import FileReference
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
 
+from ..enums import NoteStatus
 from ..models import Note, NoteShare
+from ..pipeline.scheduler import TaskScheduler
+from ..tasks import note_finalize_task, note_metadata_process_task
 from .utils import NotesTestCase
 
 
@@ -342,6 +348,127 @@ class NoteWritePermissionTest(NotesTestCase):
         Access.objects.filter(user_id=self.other.id).update(access_type=AccessType.READ_WRITE)
         self.assertEqual(self.client.delete(url, **self.headers).status_code, 204)
         self.assertFalse(FileReference.objects.filter(id=file.id).exists())
+
+
+class StaleLinksAccessTest(NotesTestCase):
+    """An edit restricts a note at once: access goes by its links, which processing refills only later."""
+
+    def setUp(self):
+        super().setUp()
+        self.case_a = Entry.objects.create(name="A", entry_class=self.entryclass1)
+        self.case_s = Entry.objects.create(name="S", entry_class=self.entryclass1)
+        self.ip = Entry.objects.create(name="1.1.1.1", entry_class=self.entryclass_ip)
+        self.editor = CradleUser.objects.create_user(
+            username="editor", password="pass", email="e@c.d", is_active=True, email_confirmed=True
+        )
+        for entity in (self.case_a, self.case_s):
+            Access.objects.create(user=self.editor, entity=entity, access_type=AccessType.READ_WRITE)
+        self.note = Note.objects.create(
+            author=self.editor,
+            fleeting=False,
+            content="[[case:A]] [[ip:1.1.1.1]]",
+            access_vector=calculate_acvec([self.case_a]),
+        )
+        self.note.entries.add(self.case_a, self.ip)
+        self.url = reverse("note_detail", kwargs={"note_id": self.note.id})
+        self.headers = {"HTTP_COOKIE": f"access_token={session_access_token(self.user)}"}
+
+    def edit(self, content, note=None):
+        response = self.client.patch(
+            reverse("note_detail", kwargs={"note_id": (note or self.note).id}),
+            {"content": content},
+            content_type="application/json",
+            HTTP_COOKIE=f"access_token={session_access_token(self.editor)}",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_invalid_edit_linking_a_restricted_entity_locks_the_note(self):
+        Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 200)
+
+        self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret [[case:typo]]")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.status, NoteStatus.INVALID)
+        self.assertIn(self.case_s, self.note.entries.all())
+
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 404)
+        self.assertEqual(self.client.delete(self.url, **self.headers).status_code, 404)
+        self.assertTrue(self.note.has_read_access(self.editor))
+
+    def test_read_only_access_to_an_entity_an_edit_added_does_not_grant_writing(self):
+        Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
+        Access.objects.create(user=self.user, entity=self.case_s, access_type=AccessType.READ)
+        self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] [[case:typo]]")
+        self.note.refresh_from_db()
+
+        self.assertTrue(self.note.has_read_access(self.user))
+        self.assertFalse(self.note.has_write_access(self.user))
+
+    def test_an_edit_does_not_open_a_note_that_links_no_entity(self):
+        Access.objects.create(user=self.user, entity=self.case_s, access_type=AccessType.READ)
+        note = Note.objects.create(author=self.editor, fleeting=False, content="[[ip:1.1.1.1]] draft")
+        note.entries.add(self.ip)
+        self.edit("[[ip:1.1.1.1]] [[case:S]] draft [[case:typo]]", note)
+
+        self.assertEqual(list(note.entries.is_entity()), [])
+        self.assertFalse(note.has_read_access(self.user))
+
+    def test_entity_made_public_is_readable_before_the_vector_catches_up(self):
+        Entry.objects.filter(id=self.case_a.id).update(is_public=True, acvec_offset=0)
+
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 200)
+
+    def test_an_earlier_processing_run_does_not_unlock_a_later_invalid_edit(self):
+        Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
+        first = TaskScheduler(self.editor, content="[[case:A]] [[ip:1.1.1.1]] first")
+        first.run_pipeline(self.note, allow_invalid=True, queue_tasks=False)
+        with patch("core.decorators.close_old_connections"):
+            next(t for t in first.tasks_to_run if t.task.endswith("entry_population_task")).apply(throw=True)
+
+            self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret [[case:typo]]")
+            note_metadata_process_task(self.note.id)
+
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.status, NoteStatus.WARNING)
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 404)
+
+    def test_a_valid_edit_is_restricted_before_it_is_processed(self):
+        Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
+        self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret")
+        with patch("core.decorators.close_old_connections"):
+            note_finalize_task(self.note.id)
+
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.status, NoteStatus.HEALTHY)
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 404)
+
+    def test_deleting_one_of_its_entities_keeps_the_note_restricted(self):
+        Access.objects.create(user=self.user, entity=self.case_s, access_type=AccessType.READ)
+        Note.objects.filter(id=self.note.id).update(
+            content="[[case:A]] [[case:S]] [[ip:1.1.1.1]]", access_vector=calculate_acvec([self.case_a, self.case_s])
+        )
+        self.note.entries.add(self.case_s)
+        self.case_s.delete()
+        with self.captureOnCommitCallbacks(execute=False):
+            remap_notes_task([str(self.note.id)], {}, {"case:S": None}, str(self.editor.id))
+
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 404)
+        self.assertFalse(Note.objects.get_accessible_notes(self.user).filter(id=self.note.id).exists())
+        self.assertTrue(Note.objects.get_accessible_notes(self.editor).filter(id=self.note.id).exists())
+
+    def test_migration_links_what_an_earlier_invalid_edit_resolved(self):
+        Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
+        Note.objects.filter(id=self.note.id).update(
+            content="[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret [[case:typo]]",
+            status=NoteStatus.INVALID,
+            access_vector=calculate_acvec([self.case_a, self.case_s]),
+        )
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 200)
+        migration = import_module("notes.migrations.0038_link_resolved_entities_of_unprocessed_notes")
+        migration.link_resolved_entities(django_apps, None)
+
+        self.assertIn(self.case_s, self.note.entries.all())
+        self.assertEqual(self.client.get(self.url, **self.headers).status_code, 404)
 
 
 class AdminFleetingNoteTest(NotesTestCase):

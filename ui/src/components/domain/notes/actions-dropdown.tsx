@@ -22,6 +22,7 @@ import {
     LightbulbIcon,
     MagnifyingGlassIcon,
     PaperPlaneTiltIcon,
+    ShareNetworkIcon,
     SparkleIcon,
     TrashIcon,
 } from '@phosphor-icons/react';
@@ -42,6 +43,7 @@ interface ActionsDropdownProps {
     relink: () => void;
     isFleeting: boolean;
     isAuthor: boolean;
+    share: () => void;
     publish: () => void;
     isSaving: boolean;
     exportReport: () => void;
@@ -55,7 +57,7 @@ interface ActionsDropdownProps {
 }
 
 /**
- * Overflow menu of the note bar: views, editor tools, publishing, export and delete.
+ * Overflow menu of the note bar: views, editor tools, sharing, publishing, export and delete.
  */
 export default function ActionsDropdown({
     activeView,
@@ -69,6 +71,7 @@ export default function ActionsDropdown({
     relink,
     isFleeting,
     isAuthor,
+    share,
     publish,
     isSaving,
     exportReport,
@@ -81,7 +84,7 @@ export default function ActionsDropdown({
     enrich,
 }: ActionsDropdownProps) {
     const isContentView = activeView === ViewMode.CONTENT;
-    const canPublish = isFleeting && isAuthor;
+    const isOwnFleetingNote = isFleeting && isAuthor;
     const view = isContentView
         ? richEditor
             ? RICH_EDITOR
@@ -210,20 +213,29 @@ export default function ActionsDropdown({
                     </DropdownMenuGroup>
                 </>
             )}
-            {(canPublish || canUnpublish || activeView !== ViewMode.GRAPH) && (
+            {(isOwnFleetingNote || canUnpublish || activeView !== ViewMode.GRAPH) && (
                 <>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>Note</DropdownMenuLabel>
-                        {canPublish && (
-                            <DropdownMenuItem
-                                onClick={publish}
-                                data-testid='publish-menu-item'
-                            >
-                                <PaperPlaneTiltIcon weight='bold' />
-                                <span className='flex-1'>Publish</span>
-                                {isSaving && <Spinner />}
-                            </DropdownMenuItem>
+                        {isOwnFleetingNote && (
+                            <>
+                                <DropdownMenuItem
+                                    onClick={share}
+                                    data-testid='share-note-menu-item'
+                                >
+                                    <ShareNetworkIcon weight='bold' />
+                                    <span className='flex-1'>Share</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={publish}
+                                    data-testid='publish-menu-item'
+                                >
+                                    <PaperPlaneTiltIcon weight='bold' />
+                                    <span className='flex-1'>Publish</span>
+                                    {isSaving && <Spinner />}
+                                </DropdownMenuItem>
+                            </>
                         )}
                         {canUnpublish && (
                             <DropdownMenuItem

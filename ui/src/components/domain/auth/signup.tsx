@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import { startOAuth } from '@/lib/oauth';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -25,18 +26,6 @@ import { Controller, useForm } from 'react-hook-form';
 import * as z from 'zod';
 
 type FormData = z.infer<typeof signupSchema>;
-
-interface OAuthMethod {
-    id?: string;
-    provider?: string;
-    name?: string;
-    label?: string;
-    display_name?: string;
-    auth_url?: string;
-    authorization_url?: string;
-    login_url?: string;
-    url?: string;
-}
 
 const signupSchema = z
     .object({
@@ -152,7 +141,7 @@ export default function Signup() {
             suppressNotification: true,
         },
         select: (config) => ({
-            oauthMethods: config.oauth_methods as OAuthMethod[],
+            oauthMethods: config.oauth_methods,
             signup: config.signup,
         }),
     });
@@ -166,84 +155,19 @@ export default function Signup() {
         }
     }, [isAlreadyLoggedIn, router]);
 
-    const apiRoot = (basePath ?? '').replace(/\/api\/?$/, '');
-
-    const getOAuthKey = (method: OAuthMethod) => {
-        return (
-            method.id ||
-            method.provider ||
-            method.name ||
-            method.label ||
-            method.display_name ||
-            ''
-        );
-    };
-
-    const getOAuthLabel = (method: OAuthMethod) => {
-        return (
-            method.display_name ||
-            method.label ||
-            method.name ||
-            method.provider ||
-            method.id ||
-            'Single Sign-On'
-        );
-    };
-
-    const getOAuthUrl = (method: OAuthMethod) => {
-        const url =
-            method.authorization_url ||
-            method.auth_url ||
-            method.login_url ||
-            method.url;
-
-        if (!url) {
-            return '';
-        }
-
-        if (url.startsWith('http://') || url.startsWith('https://')) {
-            return url;
-        }
-
-        if (!apiRoot) {
-            return url;
-        }
-
-        if (url.startsWith('/')) {
-            return `${apiRoot}${url}`;
-        }
-
-        return `${apiRoot}/${url}`;
-    };
-
-    const buildOAuthRedirectUrl = (method: OAuthMethod) => {
-        const url = getOAuthUrl(method);
-        if (!url) {
-            return '';
-        }
-
-        const provider = getOAuthKey(method);
-        if (!provider) {
-            return '';
-        }
-
+    const continueWith = async (provider: string, returnPath: string) => {
         try {
-            const redirectUri = `${window.location.origin}/oauth/callback`;
-            const redirectUrl = new URL(url);
-            redirectUrl.searchParams.set('redirect_uri', redirectUri);
-            redirectUrl.searchParams.set('state', `oauth_login:${provider}`);
-            return redirectUrl.toString();
-        } catch {
-            return '';
+            await startOAuth('login', provider, returnPath);
+        } catch (error) {
+            const parsed = await parseAPIError(error);
+            setAlert({
+                show: true,
+                message: getDisplayMessage(parsed),
+                color: 'red',
+                title: parsed.title,
+            });
         }
     };
-
-    const oauthOptions = oauthMethods
-        .map((method) => {
-            const redirectUrl = buildOAuthRedirectUrl(method);
-            return redirectUrl ? { method, redirectUrl } : null;
-        })
-        .filter(Boolean) as Array<{ method: OAuthMethod; redirectUrl: string }>;
 
     const onSubmit = async (values: FormData) => {
         if (isRegistrationClosed) {
@@ -414,11 +338,11 @@ export default function Signup() {
                                 : 'Create account'}
                         </Button>
                     </Field>
-                    {oauthOptions.length > 0 && (
+                    {oauthMethods.length > 0 && (
                         <>
                             <FieldSeparator>or</FieldSeparator>
-                            {oauthOptions.map(({ method, redirectUrl }) => (
-                                <Field key={`${getOAuthKey(method)}-${redirectUrl}`}>
+                            {oauthMethods.map(({ id, label }) => (
+                                <Field key={id}>
                                     <Button
                                         type='button'
                                         variant='outline'
@@ -451,14 +375,10 @@ export default function Signup() {
                                                         ).pathname || '/';
                                                 }
                                             }
-                                            sessionStorage.setItem(
-                                                'oauth_login_redirect',
-                                                redirectPath,
-                                            );
-                                            window.location.href = redirectUrl;
+                                            continueWith(id, redirectPath);
                                         }}
                                     >
-                                        Continue with {getOAuthLabel(method)}
+                                        Continue with {label}
                                     </Button>
                                 </Field>
                             ))}

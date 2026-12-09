@@ -283,7 +283,7 @@ class RevisionEndpointsTest(RevisionTestCase):
         self.assertEqual(self.listed(search="a AND -b"), [v2])
         self.assertEqual(self.listed(author="user"), [v2, v1])
         self.assertEqual(self.listed(author="other"), [])
-        self.assertEqual(self.listed(status="draft"), [v2, v1])
+        self.assertEqual(self.listed(status="fleeting"), [v2, v1])
         self.assertEqual(self.listed(status="published"), [])
         self.assertEqual(self.listed(updated_at_gte=(self.v2.updated_at - timedelta(minutes=1)).isoformat()), [v2])
         self.assertEqual(self.listed(updated_at_lte=(self.v1.updated_at + timedelta(minutes=1)).isoformat()), [v1])

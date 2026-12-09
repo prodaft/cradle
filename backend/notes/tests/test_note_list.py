@@ -225,6 +225,21 @@ class NoteListTimestampTest(NotesTestCase):
         for key in ("timestamp", "edit_timestamp", "status_timestamp", "last_linked"):
             self.assertNotIn(key, row)
 
+    def test_draft_edits_set_updated_at_and_editor(self):
+        draft = Note.objects.create(author=self.user, fleeting=True, content="draft")
+        url = reverse("note_detail", kwargs={"note_id": draft.id})
+        self.client.patch(url, {"content": "draft"}, content_type="application/json", **self.headers)
+        draft.refresh_from_db()
+        self.assertEqual((draft.editor, draft.updated_at), (None, None))
+
+        self.client.patch(url, {"content": "draft v2"}, content_type="application/json", **self.headers)
+        draft.refresh_from_db()
+        self.assertEqual(draft.editor, self.user)
+        response = self.client.get(
+            reverse("note_list"), {"updated_at_gte": draft.updated_at.isoformat()}, **self.headers
+        )
+        self.assertEqual([row["id"] for row in response.json()["results"]], [str(draft.id)])
+
     def test_filter_by_created_at(self):
         response = self.client.get(reverse("note_list"), {"created_at_gte": "2026-03-01T00:00:00Z"}, **self.headers)
 

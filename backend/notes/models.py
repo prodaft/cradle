@@ -202,6 +202,10 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
         """Record that ``user`` unpublished this note, and propagate it to linked objects."""
         return self._save_log(HistoryEvent(user=user, content_object=self, type=EventType.UNPUBLISH))
 
+    def log_share(self, user: CradleUser, details: str) -> HistoryEvent:
+        """Record a change ``user`` made to whom this draft is shared with. Not propagated: drafts link nothing."""
+        return HistoryEvent.objects.create(user=user, content_object=self, type=EventType.SHARE, details=details)
+
     def propagate_from(self, _log):
         """No-op: Note does not propagate history events to related objects."""
         return

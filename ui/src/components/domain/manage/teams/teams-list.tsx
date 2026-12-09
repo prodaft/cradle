@@ -32,7 +32,7 @@ import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
-import { pluralize } from '@/lib/utils';
+import { formatDateTime, pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -51,7 +51,7 @@ type Team = components['schemas']['Team'];
 type TeamRow = Team & { id: string };
 
 export default function TeamsList() {
-    useDockPanelTab({ title: 'Manage: Teams', icon: 'manage-teams' });
+    useDockPanelTab({ title: 'Teams', icon: 'manage-teams' });
     const router = useRouter();
     const location = useRouterState({ select: (state) => state.location });
     const search = useSearch({ strict: false }) as any;
@@ -142,23 +142,23 @@ export default function TeamsList() {
                 accessorKey: 'name',
                 id: 'name',
                 meta: { label: 'Name' },
+                size: 300,
                 header: ({ column }) => (
                     <DataTableColumnHeader column={column} label='Name' />
                 ),
-                cell: ({ row }) => (
-                    <div className='font-medium'>{row.original.name}</div>
-                ),
-            },
-            {
-                accessorKey: 'description',
-                id: 'description',
-                meta: { label: 'Description' },
-                header: 'Description',
-                cell: ({ row }) => (
-                    <div className='text-muted-foreground max-w-md truncate'>
-                        {row.original.description || '-'}
-                    </div>
-                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='flex max-w-80 flex-col'>
+                            <span className='truncate font-medium'>{item.name}</span>
+                            {item.description && (
+                                <span className='truncate text-muted-foreground'>
+                                    {item.description}
+                                </span>
+                            )}
+                        </div>
+                    );
+                },
             },
             {
                 accessorKey: 'member_count',
@@ -167,6 +167,18 @@ export default function TeamsList() {
                 header: 'Members',
                 cell: ({ row }) => row.original.member_count ?? 0,
                 size: 80,
+            },
+            {
+                accessorKey: 'created_at',
+                id: 'created_at',
+                meta: { label: 'Created At' },
+                header: 'Created At',
+                cell: ({ row }) => (
+                    <div className='w-36'>
+                        {formatDateTime(row.original.created_at, '-')}
+                    </div>
+                ),
+                enableSorting: false,
             },
             {
                 id: 'actions',

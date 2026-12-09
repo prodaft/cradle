@@ -225,18 +225,21 @@ def entry_class_creation_task(note_id, user_id=None):
 def entry_population_task(note_id, user_id=None):
     """Create missing entries for a note from its reference tree.
 
+    The note is read under a row lock in the same transaction that relinks it, so a save that commits meanwhile
+    either waits or is the content linked; it never loses the links it added (see ``TaskScheduler.run_pipeline``).
+
     Args:
         note_id: ID of the Note object to process.
         user_id: ID of the user performing the action (optional, for logging).
     """
     from entries.tasks import scan_for_children
 
-    note = Note.objects.get(id=note_id)
     if user_id:
         user = CradleUser.objects.get(id=user_id)
 
     try:
         with transaction.atomic():
+            note = Note.objects.select_for_update().get(id=note_id)
             note.entries.clear()
 
             links = list(note.reference_tree.all_links())

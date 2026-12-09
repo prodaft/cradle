@@ -1,10 +1,12 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
 import HistoryTable from '@/components/domain/history/history-table';
+import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
+import { isLoadFailure } from '@/lib/api';
 import {
     ClockCounterClockwiseIcon,
     GearIcon,
@@ -19,7 +21,6 @@ import {
     useRouterState,
     useSearch,
 } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import TeamAccessForm from './team-access-form';
 import TeamForm from './team-form';
 import TeamMembersForm from './team-members-form';
@@ -70,7 +71,9 @@ export default function TeamSettingsPage() {
     const {
         data: team,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/teams/{team_id}/',
@@ -79,19 +82,12 @@ export default function TeamSettingsPage() {
         },
         {
             enabled: !!teamId,
-            retry: false,
             meta: { showErrorToast: false, suppressNotification: true },
         },
     );
 
-    const dockPanelTitle = useMemo(
-        () => (isError ? 'Not found' : team?.name ? `Manage: ${team.name}` : 'Manage'),
-        [team?.name, isError],
-    );
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'manage-teams',
-    });
+    const failed = isLoadFailure(error, team);
+    useDockPanelTab({ title: team?.name || '', icon: 'manage-teams' }, !failed);
 
     const changeTab = (tabId: string) => {
         router.navigate({
@@ -109,7 +105,18 @@ export default function TeamSettingsPage() {
         );
     }
 
-    if (isError || !team?.id) {
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The team you are looking for does not exist.'
+            />
+        );
+    }
+
+    if (!team?.id) {
         return <NotFound message='The team you are looking for does not exist.' />;
     }
 

@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute(
     '/_authenticated/manage/_manage-auth/report-templates',
@@ -6,5 +6,4 @@ export const Route = createFileRoute(
     staticData: {
         breadcrumb: 'Report Templates',
     },
-    component: () => <Outlet />,
 });

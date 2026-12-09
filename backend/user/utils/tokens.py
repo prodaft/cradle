@@ -15,7 +15,7 @@ def token_expires_at(token) -> datetime:
     return datetime.fromtimestamp(token["exp"], tz=dt_timezone.utc)
 
 
-def _cookie_kwargs():
+def cookie_kwargs():
     """Return cookie options (httponly, secure, samesite, domain, path) from settings."""
     return dict(
         httponly=True,
@@ -28,7 +28,7 @@ def _cookie_kwargs():
 
 def set_token_cookies(response, access, refresh):
     """Set HttpOnly JWT cookies on the response, each living as long as its token."""
-    kwargs = _cookie_kwargs()
+    kwargs = cookie_kwargs()
     lifetimes = settings.SIMPLE_JWT
     access_max_age = int(lifetimes["ACCESS_TOKEN_LIFETIME"].total_seconds())
     refresh_max_age = int(lifetimes["REFRESH_TOKEN_LIFETIME"].total_seconds())
@@ -37,11 +37,16 @@ def set_token_cookies(response, access, refresh):
     return response
 
 
+def delete_cookie(response, name):
+    """Delete a cookie set with ``cookie_kwargs()`` from the browser."""
+    kwargs = cookie_kwargs()
+    response.delete_cookie(name, path=kwargs["path"], domain=kwargs["domain"], samesite=kwargs["samesite"])
+
+
 def clear_token_cookies(response):
     """Delete both JWT cookies from the browser."""
-    kwargs = _cookie_kwargs()
     for name in (settings.JWT_ACCESS_COOKIE_NAME, settings.JWT_REFRESH_COOKIE_NAME):
-        response.delete_cookie(name, path=kwargs["path"], domain=kwargs["domain"], samesite=kwargs["samesite"])
+        delete_cookie(response, name)
     return response
 
 

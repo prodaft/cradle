@@ -70,12 +70,15 @@ interface ImportMetaEnv {
     readonly PROD: boolean;
     readonly SSR: boolean;
     readonly VITE_API_BASE_URL: string;
-    readonly VITE_ENV?: string;
     readonly VITE_SENTRY_DSN: string;
 }
 
 interface ImportMeta {
     readonly env: ImportMetaEnv;
+}
+
+interface WindowEventMap {
+    'vite:preloadError': Event & { payload: Error };
 }
 
 // Build info injected via `define` in vite.config.ts

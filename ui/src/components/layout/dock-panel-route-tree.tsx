@@ -1,7 +1,8 @@
-import PageLoader from '@/components/base/page-loader/page-loader';
 import Dashboard from '@/components/domain/dashboard/dashboard';
 import KnowledgeGraphSearch from '@/components/domain/graph/knowledge-graph-search';
+import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
+import RouteError from '@/components/feedback/route-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { canOpenManagePath } from '@/lib/auth';
 import { FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
@@ -9,11 +10,14 @@ import { fetchClient } from '@services/openapi/client';
 import {
     createRootRoute,
     createRoute,
+    lazyRouteComponent,
     notFound,
     Outlet,
     redirect,
+    useMatch,
+    useRouter,
+    type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { lazy } from 'react';
 import * as z from 'zod';
 
 import { validateSearchSchema as digestsValidateSearchSchema } from '@/components/domain/digests/digests-list-search-schema';
@@ -26,63 +30,81 @@ import {
 } from '@/components/domain/notes/notes-list-search-schema';
 import { validateSearchSchema as reportsValidateSearchSchema } from '@/components/domain/reports/reports-list-search-schema';
 
-const AccountSettings = lazy(
+const AccountSettings = lazyRouteComponent(
     () => import('@/components/domain/user/account-settings-page'),
 );
-const DigestsList = lazy(() => import('@/components/domain/digests/digests-list'));
-const DigestDetail = lazy(() => import('@/components/domain/digests/digest-detail'));
-const EnrichmentList = lazy(
+const DigestsList = lazyRouteComponent(
+    () => import('@/components/domain/digests/digests-list'),
+);
+const DigestDetail = lazyRouteComponent(
+    () => import('@/components/domain/digests/digest-detail'),
+);
+const EnrichmentList = lazyRouteComponent(
     () => import('@/components/domain/enrichment/enrichment-list'),
 );
-const EnrichmentResults = lazy(
+const EnrichmentResults = lazyRouteComponent(
     () => import('@/components/domain/enrichment/enrichment-results'),
 );
-const FilesList = lazy(() => import('@/components/domain/files/files-list'));
-const GraphExplorer = lazy(() => import('@/components/domain/graph/graph-explorer'));
-const HomePage = lazy(() => import('@/components/domain/home/home-page'));
-const NotesList = lazy(() => import('@/components/domain/notes/notes-list'));
-const NoteViewer = lazy(() => import('@/components/domain/notes/note-viewer'));
-const ReportsList = lazy(() => import('@/components/domain/reports/reports-list'));
+const FilesList = lazyRouteComponent(
+    () => import('@/components/domain/files/files-list'),
+);
+const GraphExplorer = lazyRouteComponent(
+    () => import('@/components/domain/graph/graph-explorer'),
+);
+const HomePage = lazyRouteComponent(() => import('@/components/domain/home/home-page'));
+const NotesList = lazyRouteComponent(
+    () => import('@/components/domain/notes/notes-list'),
+);
+const NoteViewer = lazyRouteComponent(
+    () => import('@/components/domain/notes/note-viewer'),
+);
+const ReportsList = lazyRouteComponent(
+    () => import('@/components/domain/reports/reports-list'),
+);
 
-const ManageEnrichmentList = lazy(
+const ManageEnrichmentList = lazyRouteComponent(
     () => import('@/components/domain/manage/enrichment/manage-enrichment-list'),
 );
-const EnrichmentSettingsPage = lazy(
+const EnrichmentSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/enrichment/enrichment-settings-page'),
 );
-const EntitiesList = lazy(
+const EntitiesList = lazyRouteComponent(
     () => import('@/components/domain/manage/entities/entities-list'),
 );
-const EntitySettingsPage = lazy(
+const EntitySettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/entities/entity-settings-page'),
 );
-const EntryClassesList = lazy(
+const EntryClassesList = lazyRouteComponent(
     () => import('@/components/domain/manage/entry-classes/entry-classes-list'),
 );
-const EntryClassSettingsPage = lazy(
+const EntryClassSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/entry-classes/entry-class-settings-page'),
 );
-const ManageSettingsPage = lazy(
+const ManageSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/settings/manage-settings-page'),
 );
-const ReportTemplatesList = lazy(
+const ReportTemplatesList = lazyRouteComponent(
     () => import('@/components/domain/manage/report-templates/report-templates-list'),
 );
-const ReportTemplatePage = lazy(
+const ReportTemplatePage = lazyRouteComponent(
     () => import('@/components/domain/manage/report-templates/report-template-page'),
 );
-const TypeMappingsList = lazy(
+const TypeMappingsList = lazyRouteComponent(
     () => import('@/components/domain/manage/type-mappings/type-mappings-list'),
 );
-const TypeMappingPage = lazy(
+const TypeMappingPage = lazyRouteComponent(
     () => import('@/components/domain/manage/type-mappings/type-mapping-page'),
 );
-const TeamsList = lazy(() => import('@/components/domain/manage/teams/teams-list'));
-const TeamSettingsPage = lazy(
+const TeamsList = lazyRouteComponent(
+    () => import('@/components/domain/manage/teams/teams-list'),
+);
+const TeamSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/teams/team-settings-page'),
 );
-const UsersList = lazy(() => import('@/components/domain/manage/users/users-list'));
-const UserSettingsPage = lazy(
+const UsersList = lazyRouteComponent(
+    () => import('@/components/domain/manage/users/users-list'),
+);
+const UserSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/users/user-settings-page'),
 );
 
@@ -221,6 +243,25 @@ const settingsRoute = createRoute({
     component: () => <AccountSettings target='me' />,
 });
 
+/** A failed entry lookup gets a retry; an error while showing the dashboard is a page error. */
+function DashboardError(props: ErrorComponentProps) {
+    const router = useRouter();
+    const loadFailed = useMatch({
+        strict: false,
+        select: (match) => match.status === 'error',
+    });
+    if (!loadFailed) {
+        return <RouteError {...props} />;
+    }
+    return (
+        <LoadError
+            error={props.error}
+            onRetry={() => void router.invalidate()}
+            notFoundMessage='The entry you are looking for does not exist.'
+        />
+    );
+}
+
 function KnowledgeGraphPage() {
     useDockPanelTab({ title: 'Knowledge graph', icon: 'knowledge-graph' });
     return <GraphExplorer GraphSearchComponent={KnowledgeGraphSearch} />;
@@ -256,7 +297,6 @@ const dashboardRoute = createRoute({
     validateSearch: dashboardValidateSearchSchema,
     gcTime: 1000 * 60 * 5,
     staleTime: 1000 * 60,
-    pendingComponent: () => <PageLoader fill='container' />,
     notFoundComponent: () => (
         <NotFound message='The entry you are looking for does not exist.' />
     ),
@@ -270,33 +310,23 @@ const dashboardRoute = createRoute({
             return { entry: null };
         }
 
-        try {
-            const { data, error } = await fetchClient.GET('/query/', {
-                params: {
-                    query: {
-                        subtype: [subtype],
-                        name_exact: [name],
-                    },
+        const { data, error, response } = await fetchClient.GET('/query/', {
+            params: {
+                query: {
+                    subtype: [subtype],
+                    name_exact: [name],
                 },
-            });
-
-            if (error || !data || data.count !== 1) {
-                throw notFound();
-            }
-
-            return { entry: data.results[0]! };
-        } catch (error) {
-            if (
-                error &&
-                typeof error === 'object' &&
-                'statusCode' in error &&
-                error.statusCode === 404
-            ) {
-                throw notFound();
-            }
+            },
+        });
+        if (error) {
+            throw { response, error };
+        }
+        if (data.count !== 1) {
             throw notFound();
         }
+        return { entry: data.results[0]! };
     },
+    errorComponent: DashboardError,
     component: Dashboard,
 });
 

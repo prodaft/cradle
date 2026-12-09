@@ -20,21 +20,10 @@ const PAGE_LABELS: Record<string, string> = {
     '/manage/enrichment': 'Enrichment',
 };
 
-/**
- * Takes the page name from a "Manage: PTI-1" / "Note: Title" style dock tab title.
- * Pages keep a bare title ("Manage", "Note") until the name has loaded, which yields
- * null; a page that could not be shown is named by its title as it is.
- */
-function pageNameFromTitle(title: string): string | null {
-    if (title === 'Not found' || title === 'Restricted note') return title;
-    const separator = title.indexOf(': ');
-    return separator === -1 ? null : title.slice(separator + 2);
-}
-
 interface Breadcrumb {
     /** The pages above the current one that can be opened, top first. */
     parents: { label: string; to: string }[];
-    /** Null while the page name is still loading. */
+    /** Null while the page name is still loading (the dock tab title is empty). */
     current: string | null;
 }
 
@@ -51,7 +40,7 @@ function buildBreadcrumb(pathname: string, title: string, role: string): Breadcr
         const canOpen = !path.startsWith('/manage/') || canOpenManagePath(path, role);
         return label && canOpen ? [{ label, to: path }] : [];
     });
-    return { parents, current: pageNameFromTitle(title) };
+    return { parents, current: title || null };
 }
 
 interface PageBarProps {
@@ -63,9 +52,8 @@ interface PageBarProps {
 
 /**
  * The bar at the top of a dock panel's page: the page's path, with links to the pages
- * above it, then the page's actions. Renders nothing when there is neither a page to go
- * back to (the path would only repeat the page title) nor an action. Takes the page
- * name from the dock tab title, so it must be rendered inside a dock panel's router.
+ * above it, then the page's actions. Takes the page name from the dock tab title, so
+ * it must be rendered inside a dock panel's router.
  */
 export default function PageBar({ sticky = false, children }: PageBarProps) {
     const title = useDockPanelTabTitle();
@@ -76,7 +64,8 @@ export default function PageBar({ sticky = false, children }: PageBarProps) {
         [pathname, title, role],
     );
 
-    if (parents.length === 0 && !children) return null;
+    const showPath = parents.length > 0 || title !== '';
+    if (!showPath && !children) return null;
 
     return (
         <div
@@ -85,7 +74,7 @@ export default function PageBar({ sticky = false, children }: PageBarProps) {
                 sticky && 'sticky top-0 z-20 bg-background',
             )}
         >
-            {parents.length > 0 && (
+            {showPath && (
                 <nav
                     aria-label='Breadcrumb'
                     className='-ml-1 flex min-w-0 items-center gap-1.5 overflow-x-clip pl-1 text-sm text-muted-foreground'

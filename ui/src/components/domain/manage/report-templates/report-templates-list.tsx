@@ -49,7 +49,7 @@ import { useMakeDefaultReportTemplate } from './use-make-default-report-template
 
 export default function ReportTemplatesList() {
     useDockPanelTab({
-        title: 'Manage: Report templates',
+        title: 'Report templates',
         icon: 'manage-report-templates',
     });
     const router = useRouter();

@@ -537,7 +537,7 @@
         "/auth/oauth/login/": {
             "post": {
                 "operationId": "auth_oauth_login_create",
-                "description": "Exchange an OAuth authorization code for a session; sets the auth cookies.",
+                "description": "Exchange an OAuth authorization code for a session; sets the auth cookies. If the user has 2FA, it answers TWO_FACTOR_REQUIRED instead, and the sign-in is finished at /auth/oauth/login/2fa/.",
                 "summary": "Login with OAuth provider",
                 "tags": [
                     "auth"
@@ -594,6 +594,18 @@
                                         },
                                         "summary": "ACCOUNT_NOT_ACTIVATED"
                                     },
+                                    "TWOFACTORREQUIRED": {
+                                        "value": {
+                                            "type": "/errors/two-factor-required",
+                                            "title": "Two Factor Required",
+                                            "status": 401,
+                                            "detail": "Two Factor Required",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TWO_FACTOR_REQUIRED"
+                                        },
+                                        "summary": "TWO_FACTOR_REQUIRED"
+                                    },
                                     "UNAUTHENTICATED": {
                                         "value": {
                                             "type": "/errors/unauthenticated",
@@ -608,7 +620,7 @@
                                 }
                             }
                         },
-                        "description": "EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; UNAUTHENTICATED"
+                        "description": "EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; TWO_FACTOR_REQUIRED; UNAUTHENTICATED"
                     },
                     "400": {
                         "content": {
@@ -665,6 +677,336 @@
                             }
                         },
                         "description": "OAUTH_SIGN_IN_FAILED; ACCOUNT_NOT_LINKED; VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/auth/oauth/login/2fa/": {
+            "post": {
+                "operationId": "auth_oauth_login_2fa_create",
+                "description": "Finish an OAuth sign-in that answered TWO_FACTOR_REQUIRED by giving the user's one-time code; sets the auth cookies.",
+                "summary": "Finish OAuth sign-in with 2FA",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OAuthLogin2FARequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenPairRetrieve"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "EMAILNOTCONFIRMED": {
+                                        "value": {
+                                            "type": "/errors/email-not-confirmed",
+                                            "title": "Email Not Confirmed",
+                                            "status": 401,
+                                            "detail": "Email Not Confirmed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "EMAIL_NOT_CONFIRMED"
+                                        },
+                                        "summary": "EMAIL_NOT_CONFIRMED"
+                                    },
+                                    "ACCOUNTNOTACTIVATED": {
+                                        "value": {
+                                            "type": "/errors/account-not-activated",
+                                            "title": "Account Not Activated",
+                                            "status": 401,
+                                            "detail": "Account Not Activated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCOUNT_NOT_ACTIVATED"
+                                        },
+                                        "summary": "ACCOUNT_NOT_ACTIVATED"
+                                    },
+                                    "INVALIDTWOFACTORCODE": {
+                                        "value": {
+                                            "type": "/errors/invalid-two-factor-code",
+                                            "title": "Invalid Two Factor Code",
+                                            "status": 401,
+                                            "detail": "Invalid Two Factor Code",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_TWO_FACTOR_CODE"
+                                        },
+                                        "summary": "INVALID_TWO_FACTOR_CODE"
+                                    },
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "EMAIL_NOT_CONFIRMED; ACCOUNT_NOT_ACTIVATED; INVALID_TWO_FACTOR_CODE; UNAUTHENTICATED"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "OAUTHSIGNINFAILED": {
+                                        "value": {
+                                            "type": "/errors/oauth-sign-in-failed",
+                                            "title": "OAuth Sign In Failed",
+                                            "status": 400,
+                                            "detail": "OAuth Sign In Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "OAUTH_SIGN_IN_FAILED"
+                                        },
+                                        "summary": "OAUTH_SIGN_IN_FAILED"
+                                    },
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/auth/oauth/login/start/": {
+            "post": {
+                "operationId": "auth_oauth_login_start_create",
+                "description": "Start signing in with an OAuth provider. Returns the provider's sign-in URL with a state and a PKCE challenge, and keeps both in a short-lived cookie that POST /auth/oauth/login/ must match.",
+                "summary": "Start OAuth sign-in",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OAuthStartRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthStartResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "OAUTHSIGNINFAILED": {
+                                        "value": {
+                                            "type": "/errors/oauth-sign-in-failed",
+                                            "title": "OAuth Sign In Failed",
+                                            "status": 400,
+                                            "detail": "OAuth Sign In Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "OAUTH_SIGN_IN_FAILED"
+                                        },
+                                        "summary": "OAUTH_SIGN_IN_FAILED"
+                                    },
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
                     },
                     "403": {
                         "content": {
@@ -9556,7 +9898,7 @@
         "/history/": {
             "get": {
                 "operationId": "history_list",
-                "description": "Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.",
+                "description": "Returns a paginated and filtered list of history events. Admins see everything. Other users see one entry's or note's history (``content_type`` entry or note with its ``object_id``) when they can read it, or their own actions (``user`` set to their username), and only events about notes and entries they can read: a note's creation or edit only when they may see the version it made, an open of a note while it was a draft and a change to whom a draft is shared with only while the note is still a draft or to whoever did it, and a copy only when its source passes too. Omits rows that are the ``src_event`` of another row (propagation source only); the propagated copy is listed instead. With ``object_id``, every event of that object is listed; with ``user`` (and no object), the user's original events are listed instead of their copies.",
                 "summary": "List history",
                 "parameters": [
                     {
@@ -9637,7 +9979,7 @@
                         "schema": {
                             "$ref": "#/components/schemas/EventTypeEnum"
                         },
-                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish). A copy on a linked object matches by its source event's type.\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish"
+                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish, share). A copy on a linked object matches by its source event's type.\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish\n* `share` - Share"
                     },
                     {
                         "in": "query",
@@ -13864,7 +14206,7 @@
         "/notes/{note_id}/open/": {
             "post": {
                 "operationId": "notes_open_create",
-                "description": "Called when the user opens a published note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded one, and opening a draft, record nothing.",
+                "description": "Called when the user opens a note; shown in the note's history to everyone who can read it. An open within 30 minutes of the user's last recorded open of the note in the same state (draft or published) records nothing. Opening a draft is recorded with details ``fleeting``: like the draft's versions, it is shown while the note is a draft and, once it is published, only to the user who opened it.",
                 "summary": "Record that a note was opened",
                 "parameters": [
                     {
@@ -14348,11 +14690,11 @@
                         "schema": {
                             "type": "string",
                             "enum": [
-                                "draft",
+                                "fleeting",
                                 "published"
                             ]
                         },
-                        "description": "Draft or published versions.\n\n* `draft` - Draft\n* `published` - Published"
+                        "description": "Fleeting (draft) or published versions.\n\n* `fleeting` - Fleeting\n* `published` - Published"
                     },
                     {
                         "in": "query",
@@ -27855,6 +28197,158 @@
                 }
             }
         },
+        "/users/me/oauth/start/": {
+            "post": {
+                "operationId": "users_me_oauth_start_create",
+                "description": "Start linking an OAuth provider to the current user. Returns the provider's sign-in URL with a state and a PKCE challenge, and keeps both in a short-lived cookie that POST /users/me/oauth/ must match.",
+                "summary": "Start linking an OAuth provider",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OAuthStartRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthStartResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "OAUTHSIGNINFAILED": {
+                                        "value": {
+                                            "type": "/errors/oauth-sign-in-failed",
+                                            "title": "OAuth Sign In Failed",
+                                            "status": 400,
+                                            "detail": "OAuth Sign In Failed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "OAUTH_SIGN_IN_FAILED"
+                                        },
+                                        "summary": "OAUTH_SIGN_IN_FAILED"
+                                    },
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Some values could not be accepted.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "Page number": [
+                                                    "This may not be less than 1."
+                                                ],
+                                                "Email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "PERMISSION_DENIED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
         "/users/me/password/": {
             "post": {
                 "operationId": "users_me_password_create",
@@ -31742,7 +32236,7 @@
                                 "$ref": "#/components/schemas/EventTypeEnum"
                             }
                         ],
-                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish)\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish"
+                        "description": "Event type (create, edit, delete, fetch, login, publish, unpublish, share)\n\n* `create` - Create\n* `delete` - Delete\n* `edit` - Edit\n* `fetch` - Fetch\n* `login` - Login\n* `publish` - Publish\n* `unpublish` - Unpublish\n* `share` - Share"
                     },
                     "details": {
                         "type": "string",
@@ -32822,29 +33316,35 @@
             },
             "OAuthConnectRequest": {
                 "type": "object",
-                "description": "Serializer for OAuth connect/login. Validates redirect_uri against whitelist.",
+                "description": "Serializer for the OAuth connect/login callback.",
                 "properties": {
                     "provider": {
                         "type": "string",
                         "minLength": 1,
                         "description": "OAuth provider ID (e.g. google, github)"
                     },
-                    "code": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "Authorization code from OAuth callback"
-                    },
                     "redirect_uri": {
                         "type": "string",
                         "format": "uri",
                         "minLength": 1,
                         "description": "Redirect URI used in the OAuth flow"
+                    },
+                    "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Authorization code from OAuth callback"
+                    },
+                    "state": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "State from OAuth callback; must match the flow this browser started"
                     }
                 },
                 "required": [
                     "code",
                     "provider",
-                    "redirect_uri"
+                    "redirect_uri",
+                    "state"
                 ]
             },
             "OAuthConnectResponse": {
@@ -32869,6 +33369,72 @@
                     "connected",
                     "connected_at",
                     "provider"
+                ]
+            },
+            "OAuthLogin2FARequest": {
+                "type": "object",
+                "description": "Serializer for the 2FA step of an OAuth sign-in.",
+                "properties": {
+                    "otp": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "6-digit TOTP code from authenticator app"
+                    }
+                },
+                "required": [
+                    "otp"
+                ]
+            },
+            "OAuthMethod": {
+                "type": "object",
+                "description": "An OAuth provider users can sign in with or connect.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "OAuth provider ID (e.g. google, github)"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Provider name to show"
+                    }
+                },
+                "required": [
+                    "id",
+                    "label"
+                ]
+            },
+            "OAuthStartRequest": {
+                "type": "object",
+                "description": "Provider and redirect_uri of an OAuth flow; the redirect_uri is checked against the whitelist.",
+                "properties": {
+                    "provider": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "OAuth provider ID (e.g. google, github)"
+                    },
+                    "redirect_uri": {
+                        "type": "string",
+                        "format": "uri",
+                        "minLength": 1,
+                        "description": "Redirect URI used in the OAuth flow"
+                    }
+                },
+                "required": [
+                    "provider",
+                    "redirect_uri"
+                ]
+            },
+            "OAuthStartResponse": {
+                "type": "object",
+                "description": "Where to send the browser to sign in with the provider.",
+                "properties": {
+                    "authorization_url": {
+                        "type": "string",
+                        "description": "Provider sign-in URL, with state and PKCE challenge"
+                    }
+                },
+                "required": [
+                    "authorization_url"
                 ]
             },
             "OptimizedEntryResponse": {
@@ -35711,8 +36277,7 @@
                     "oauth_methods": {
                         "type": "array",
                         "items": {
-                            "type": "object",
-                            "additionalProperties": {}
+                            "$ref": "#/components/schemas/OAuthMethod"
                         },
                         "description": "List of configured OAuth providers"
                     },
@@ -36159,7 +36724,8 @@
                     "fetch",
                     "login",
                     "publish",
-                    "unpublish"
+                    "unpublish",
+                    "share"
                 ]
             },
             "MappingFieldTypeEnum": {

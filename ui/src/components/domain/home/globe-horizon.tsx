@@ -701,7 +701,7 @@ export function GlobeHorizon({
 
     /** Whether the pointer is on the Earth itself, not on the captions over it. */
     function isOnEarth(event: ReactPointerEvent<HTMLDivElement>): boolean {
-        if (!(event.target instanceof HTMLCanvasElement)) return false;
+        if (event.target !== event.currentTarget) return false;
         const box = event.currentTarget.getBoundingClientRect();
         return (
             controlsRef.current?.isOnEarth(
@@ -760,7 +760,7 @@ export function GlobeHorizon({
         >
             <canvas
                 ref={globeRef}
-                className='absolute inset-0 block h-full w-full'
+                className='pointer-events-none absolute inset-0 block h-full w-full'
                 aria-hidden='true'
             />
             {ready && children}

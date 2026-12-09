@@ -200,26 +200,6 @@ OAUTH_PROVIDERS = {}
 # Allowed redirect_uri origins for OAuth (scheme + netloc). Override in settings.py.
 OAUTH_REDIRECT_URI_WHITELIST = []
 
-
-def build_oauth_methods(oauth_providers: dict) -> list[dict]:
-    """Build OAuth method metadata for the auth/config endpoint from provider config."""
-    methods = []
-    for provider, config in oauth_providers.items():
-        if not isinstance(config, dict):
-            continue
-        method = {
-            "id": provider,
-            "label": config.get("label") or provider,
-        }
-        if config.get("authorization_url"):
-            method["authorization_url"] = config["authorization_url"]
-        methods.append(method)
-    return methods
-
-
-# OAuth provider metadata exposed by the auth/config endpoint.
-OAUTH_METHODS = build_oauth_methods(OAUTH_PROVIDERS)
-
 # Cache for rate limiting (throttling). Uses local memory by default.
 # Override with Redis in production for multi-worker deployments.
 CACHES = {

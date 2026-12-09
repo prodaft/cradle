@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { apiKey, invalidate } from '@/hooks/query/query-keys';
 import { formatDateTime } from '@/lib/utils';
 import { CopyIcon, LinkIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -87,6 +88,7 @@ export default function ShareNoteDialog({
             if (error) throw { response, error };
             return data;
         },
+        meta: { invalidateQueries: invalidate(apiKey('/history/')) },
         onSuccess: (link) => {
             void queryClient.invalidateQueries({ queryKey: linksQuery.queryKey });
             void copyLink(link.token as string);
@@ -101,7 +103,10 @@ export default function ShareNoteDialog({
             );
             if (error) throw { response, error };
         },
-        meta: { successMessage: 'Link revoked' },
+        meta: {
+            invalidateQueries: invalidate(apiKey('/history/')),
+            successMessage: 'Link revoked',
+        },
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: linksQuery.queryKey });
         },
@@ -124,7 +129,10 @@ export default function ShareNoteDialog({
             );
             if (error) throw { response, error };
         },
-        meta: { successMessage: 'Sharing updated' },
+        meta: {
+            invalidateQueries: invalidate(apiKey('/history/')),
+            successMessage: 'Sharing updated',
+        },
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey });
         },

@@ -1,6 +1,7 @@
 import PageLoader from '@/components/base/page-loader/page-loader';
 import { TooltipHint } from '@/components/custom/tooltip';
 import NotFound from '@/components/feedback/not-found';
+import RouteError from '@/components/feedback/route-error';
 import { panelRouteTree } from '@/components/layout/dock-panel-route-tree';
 import {
     alsoEditingLabel,
@@ -34,6 +35,7 @@ import {
     themeDark,
     themeLight,
     type DockviewApi,
+    type DockviewIDisposable,
     type DockviewPanelApi,
     type DockviewReadyEvent,
     type DockviewTheme,
@@ -47,6 +49,7 @@ import debounce from 'lodash/debounce';
 import {
     Archive,
     Building2,
+    CircleAlert,
     CircleHelp,
     Columns2,
     Crown,
@@ -72,7 +75,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import '@styles/dockview.css';
 import 'dockview-react/dist/styles/dockview.css';
@@ -91,6 +94,7 @@ const TAB_ICONS: Record<DockPanelTabIcon, LucideIcon> = {
     dashboard: LayoutDashboard,
     'digest-data': Database,
     enrichment: Sparkles,
+    error: CircleAlert,
     'fleeting-note': Feather,
     files: Archive,
     home: House,
@@ -452,6 +456,8 @@ function createPanelRouter(href: string) {
         history,
         defaultPreload: false,
         scrollRestoration: false,
+        defaultPendingComponent: () => <PageLoader fill='container' />,
+        defaultErrorComponent: RouteError,
         defaultNotFoundComponent: () => <NotFound />,
     });
 }
@@ -521,11 +527,7 @@ const RoutePanel: React.FunctionComponent<IDockviewPanelProps<AppRouteTabParams>
                     {/* Background tabs (e.g. restored from the saved layout in a new
                         browser tab) mount on first show, so they don't fetch data or open
                         live-note sessions. Matches loads the panel router on mount. */}
-                    {hasBeenVisible && (
-                        <Suspense fallback={<PageLoader fill='container' />}>
-                            <Matches />
-                        </Suspense>
-                    )}
+                    {hasBeenVisible && <Matches />}
                 </RouterContextProvider>
             </DockPanelTabProvider>
         </div>
@@ -541,7 +543,7 @@ function AppDockviewTab(
 ): React.JSX.Element {
     const { api } = props;
     const title = props.params.tabTitle ?? '';
-    const Icon = title ? tabIconForParams(props.params) : undefined;
+    const Icon = tabIconForParams(props.params);
     const presence = useDockPanelPresence(api.id);
     const presenceLabel = presence ? alsoEditingLabel(presence.names) : '';
 
@@ -850,6 +852,32 @@ export function AppDockviewShell(): React.JSX.Element {
         });
         return () => sub.dispose();
     }, [dockApi, navigateOuterToPanelHref, router]);
+
+    useEffect(() => {
+        const api = dockApi;
+        if (!api) {
+            return;
+        }
+        const appTitle = document.title;
+        let panelSub: DockviewIDisposable | undefined;
+        const followPanel = (panel: IDockviewPanel | undefined) => {
+            panelSub?.dispose();
+            const show = () => {
+                const tabTitle = (panel?.params as AppRouteTabParams | undefined)
+                    ?.tabTitle;
+                document.title = tabTitle ? `${tabTitle} · ${appTitle}` : appTitle;
+            };
+            show();
+            panelSub = panel?.api.onDidParametersChange(show);
+        };
+        followPanel(api.activePanel);
+        const sub = api.onDidActivePanelChange(({ panel }) => followPanel(panel));
+        return () => {
+            sub.dispose();
+            panelSub?.dispose();
+            document.title = appTitle;
+        };
+    }, [dockApi]);
 
     useEffect(() => {
         const api = dockApi;

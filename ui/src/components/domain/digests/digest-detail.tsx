@@ -4,7 +4,7 @@ import { StatusIcon } from '@/components/base/status-icon/status-icon';
 import { Badge } from '@/components/custom/badge';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { DataTable } from '@/components/custom/data-table/data-table';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import PageActionsMenu from '@/components/layout/page-actions-menu';
 import PageBar from '@/components/layout/page-bar';
@@ -16,6 +16,7 @@ import { cradleJsonTheme } from '@/config/json-view';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { isLoadFailure } from '@/lib/api';
 import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
@@ -113,14 +114,15 @@ export default function DigestDetail() {
     const {
         data: digest,
         isLoading,
-        isError,
+        error,
+        refetch,
+        isFetching,
     } = $api.useQuery(
         'get',
         '/digests/{digest_id}/',
         { params: { path: { digest_id: id } } },
         {
             enabled: !!id,
-            retry: false,
             refetchInterval: (query) =>
                 query.state.data?.status === 'working' ? WORKING_REFETCH_MS : false,
             meta: {
@@ -129,6 +131,7 @@ export default function DigestDetail() {
         },
     );
     const isWorking = digest?.status === 'working';
+    const failed = isLoadFailure(error, digest);
 
     const deleteDigest = useMutation({
         mutationFn: async () => {
@@ -236,17 +239,7 @@ export default function DigestDetail() {
     }, [tab, relationsCount, notesCount, errors.length, warnings.length]);
     const activeTab = tab ?? 'relations';
 
-    const dockPanelTitle = useMemo(() => {
-        if (isError) return 'Not found';
-        if (!digest) return 'Digest';
-        const t = digest.title;
-        return `Digest: ${t.length > 48 ? `${t.slice(0, 45)}…` : t}`;
-    }, [digest, isError]);
-
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'digest-data',
-    });
+    useDockPanelTab({ title: digest?.title ?? '', icon: 'digest-data' }, !failed);
 
     const relationColumns = useMemo<DataTableColumnDef<DigestRelation>[]>(
         () => [
@@ -377,8 +370,15 @@ export default function DigestDetail() {
         rowCount: notesCount,
     });
 
-    if (isError) {
-        return <NotFound message='The digest you are looking for does not exist.' />;
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The digest you are looking for does not exist.'
+            />
+        );
     }
 
     if (isLoading || !digest) {

@@ -4,6 +4,7 @@ import django_filters
 
 from core.filters import QuerySearchFilter
 
+from .enums import NoteListStatus
 from .models import Note, NoteRevision
 
 
@@ -64,9 +65,9 @@ class NoteRevisionFilter(django_filters.FilterSet):
         field_name="authors__username", help_text="Username of one of the version's authors (exact)."
     )
     status = django_filters.ChoiceFilter(
-        choices=[("draft", "Draft"), ("published", "Published")],
+        choices=[(s.value, s.label) for s in (NoteListStatus.FLEETING, NoteListStatus.PUBLISHED)],
         method="filter_status",
-        help_text="Draft or published versions.",
+        help_text="Fleeting (draft) or published versions.",
     )
     updated_at_gte = django_filters.IsoDateTimeFilter(
         field_name="updated_at", lookup_expr="gte", help_text="Versions last saved on or after this datetime."
@@ -77,7 +78,7 @@ class NoteRevisionFilter(django_filters.FilterSet):
     search = QuerySearchFilter(("content",), scope="Search the versions' content.")
 
     def filter_status(self, queryset, name, value):
-        return queryset.filter(fleeting=value == "draft")
+        return queryset.filter(fleeting=value == NoteListStatus.FLEETING)
 
     class Meta:
         model = NoteRevision

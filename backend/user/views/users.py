@@ -3,7 +3,6 @@
 from typing import cast
 from uuid import UUID
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Prefetch
 from django.db.utils import IntegrityError
@@ -67,6 +66,7 @@ from ..serializers import (
     UserUpdateSerializer,
 )
 from ..utils.link_tokens import LinkTokenStatus, password_reset_tokens
+from ..utils.oauth import oauth_methods
 from ..utils.step_up import require_step_up, validate_step_up
 from ..utils.tokens import current_refresh_jti, record_session, set_token_cookies, token_expires_at
 
@@ -230,7 +230,7 @@ class UserConfigView(APIView):
 
     def get(self, request: Request) -> Response:
         payload = {
-            "oauth_methods": settings.OAUTH_METHODS,
+            "oauth_methods": oauth_methods(),
             "signup": system_settings.users.allow_registration,
         }
         serializer = UserConfigSerializer(data=payload)

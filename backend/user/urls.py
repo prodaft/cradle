@@ -6,7 +6,7 @@ from notes.views.snippets import UserMeSnippetsView, UserSnippetsView
 from teams.views import UserMeTeamList, UserTeamList
 
 from .views import users
-from .views.oauth import OAuthConnectView, OAuthDisconnectView
+from .views.oauth import OAuthConnectStartView, OAuthConnectView, OAuthDisconnectView
 from .views.two_factor import Disable2FAView, Enable2FAView, Verify2FASetupView
 
 urlpatterns = [
@@ -69,5 +69,6 @@ urlpatterns = [
     path("me/2fa/verify/", Verify2FASetupView.as_view(), name="user_2fa_verify"),
     path("me/2fa/disable/", Disable2FAView.as_view(), name="user_2fa_disable"),
     path("me/oauth/", OAuthConnectView.as_view(), name="user_oauth_connect"),
+    path("me/oauth/start/", OAuthConnectStartView.as_view(), name="user_oauth_connect_start"),
     path("me/oauth/<str:provider>/", OAuthDisconnectView.as_view(), name="user_oauth_disconnect"),
 ]

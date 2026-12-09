@@ -1,8 +1,5 @@
 import { noteSearchSchema } from '@/components/domain/notes/note-search-schema';
 import { createFileRoute } from '@tanstack/react-router';
-import { lazy } from 'react';
-
-const NoteViewer = lazy(() => import('@/components/domain/notes/note-viewer'));
 
 export const Route = createFileRoute('/_authenticated/notes/$id')({
     staticData: {
@@ -12,5 +9,4 @@ export const Route = createFileRoute('/_authenticated/notes/$id')({
         },
     },
     validateSearch: noteSearchSchema,
-    component: NoteViewer,
 });

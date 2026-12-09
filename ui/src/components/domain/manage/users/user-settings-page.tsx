@@ -1,11 +1,12 @@
 import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
 import HistoryTable from '@/components/domain/history/history-table';
 import ActiveSessions from '@/components/domain/user/active-sessions';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
+import { isLoadFailure } from '@/lib/api';
 import {
     ClockCounterClockwiseIcon,
     LockKeyIcon,
@@ -20,7 +21,6 @@ import {
     useRouterState,
     useSearch,
 } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import UserAccountForm from './user-account-form';
 import UserManagementActions from './user-management-actions';
 import UserPermissionsForm from './user-permissions-form';
@@ -72,13 +72,12 @@ export default function UserSettingsPage() {
     const tab = (search as any)?.tab ?? defaultUserSettingsTabId;
     const { userId: currentUserId } = useAuthState();
 
-    const { data, isLoading, isError } = $api.useQuery(
+    const { data, isLoading, error, refetch, isFetching } = $api.useQuery(
         'get',
         '/users/{user_id}/',
         { params: { path: { user_id: userId } } },
         {
             enabled: !!userId,
-            retry: false,
             meta: {
                 showErrorToast: false,
                 suppressNotification: true,
@@ -88,19 +87,8 @@ export default function UserSettingsPage() {
 
     const isOtherAdmin = data?.role === 'admin' && data?.id !== currentUserId;
 
-    const dockPanelTitle = useMemo(
-        () =>
-            isError
-                ? 'Not found'
-                : data?.username
-                  ? `Manage: ${data.username}`
-                  : 'Manage',
-        [isError, data?.username],
-    );
-    useDockPanelTab({
-        title: dockPanelTitle,
-        icon: isError ? 'not-found' : 'manage-users',
-    });
+    const failed = isLoadFailure(error, data);
+    useDockPanelTab({ title: data?.username || '', icon: 'manage-users' }, !failed);
 
     const handleTabChange = (tabId: string) => {
         router.navigate({
@@ -125,8 +113,15 @@ export default function UserSettingsPage() {
         );
     }
 
-    if (isError) {
-        return <NotFound message='The user you are looking for does not exist.' />;
+    if (failed) {
+        return (
+            <LoadError
+                error={error}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The user you are looking for does not exist.'
+            />
+        );
     }
 
     return (

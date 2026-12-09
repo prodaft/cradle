@@ -15,7 +15,7 @@ events to related objects.
 ### HistoryEvent model
 
 Each event includes the `CradleUser` who performed the action, the event type
-(`create`, `delete`, `edit`, `fetch`, `login`, `publish`, `unpublish`), the content object the event
+(`create`, `delete`, `edit`, `fetch`, `login`, `publish`, `unpublish`, `share`), the content object the event
 relates to, optional details, a timestamp, and an optional reference to the
 event that triggered it (`src_event`).
 
@@ -50,8 +50,8 @@ in Django admin.
 ## Note history
 
 A note's history page lists its events from `/history/` (`content_type=note`,
-`object_id`), newest first: edits, opens, publishing and unpublishing, searched
-like any other history. An edit expands to the diff of the version it made and,
+`object_id`), newest first: edits, opens, sharing changes, publishing and
+unpublishing, searched like any other history. An edit expands to the diff of the version it made and,
 with write access, can restore that version; the rows form a chain, on which
 the edit that made the current version is highlighted. An entity's History tab
 shows the same chain.
@@ -60,21 +60,25 @@ Admins see all history. Other users can list one entry's or note's history when
 they can read it, or their own actions (`user` set to their username); anything
 else is refused. They see only events about notes and entries they can read (or
 about themselves): a note's create or edit only when they may see the version it
-made, older edits that hold a patch not at all, and a copy on a linked object
-only when its source passes too.
+made, older edits that hold a patch not at all, a draft-era open or sharing
+change only while the note is still a draft or to whoever made it, and a copy
+on a linked object only when its source passes too.
 
 ### Events recorded on notes
 
-| Action                                    | Event                                                                                       | Propagated to linked entries                             |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Create (published or draft)               | `create`, details `{"revision": "<id>"}`                                                    | Yes (drafts link none)                                   |
-| Edit: each user's first save in a version | `edit`, details `{"revision": "<id>"}`                                                      | Yes (drafts link none)                                   |
-| Publish / unpublish                       | `publish` / `unpublish`                                                                     | Yes; unpublish is logged before the entries are unlinked |
-| Delete (API and Django admin)             | `delete`                                                                                    | Yes, logged before the note is deleted                   |
-| Open (published notes only)               | `fetch`, via `POST /notes/{note_id}/open/`, at most once per user per note every 30 minutes | No                                                       |
+| Action                                                                | Event                                                                                                                                 | Propagated to linked entries                             |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Create (published or draft)                                           | `create`, details `{"revision": "<id>"}`                                                                                              | Yes (drafts link none)                                   |
+| Edit: each user's first save in a version                             | `edit`, details `{"revision": "<id>"}`                                                                                                | Yes (drafts link none)                                   |
+| Publish / unpublish                                                   | `publish` / `unpublish`                                                                                                               | Yes; unpublish is logged before the entries are unlinked |
+| Delete (API and Django admin)                                         | `delete`                                                                                                                              | Yes, logged before the note is deleted                   |
+| Open (published or draft)                                             | `fetch`, via `POST /notes/{note_id}/open/`, at most once per user per note and state every 30 minutes; details `fleeting` for a draft | No                                                       |
+| Share a draft: create or revoke a link, join, change or remove access | `share`, details such as `created a read share link` or `stopped sharing with bob` (never a token)                                    | No                                                       |
 
-The note page calls the open endpoint once when it shows a published note.
-Everyone who can read the note sees its opens in the history.
+The note page calls the open endpoint once when it shows a note. Everyone who
+can read the note sees its opens and sharing changes in the history. Like a
+draft's versions, though, opens made while the note was a draft and all sharing
+changes show only while the note is still a draft, or to the user who made them.
 
 ### Note revisions
 
@@ -109,7 +113,7 @@ when read, in unified diff format.
 The API is under `/notes/{note_id}/revisions/`: list, detail (with content),
 `diff/` (optionally against `?base=<revision id>`) and `restore/`, which needs
 write access and saves the old content as a regular edit. The list filters by
-`author` (username), `status` (`draft` or `published`),
+`author` (username), `status` (`fleeting` or `published`),
 `updated_at_gte`/`updated_at_lte` and `search` (the content, in the query
 language of the other searches).
 

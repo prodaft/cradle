@@ -66,7 +66,7 @@ const SEARCH_SCHEMA: SearchSchema = {
 };
 
 export default function UsersList() {
-    useDockPanelTab({ title: 'Manage: Users', icon: 'manage-users' });
+    useDockPanelTab({ title: 'Users', icon: 'manage-users' });
     const router = useRouter();
     const location = useRouterState({
         select: (state) => state.location,

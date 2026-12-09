@@ -3,7 +3,12 @@
  * All cross-cutting behavior lives here: toasts, session-expired, invalidation
  */
 
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import {
+    getDisplayMessage,
+    getSuccessMessage,
+    isRetryableError,
+    parseAPIError,
+} from '@/lib/api';
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import {
     MutationCache,
@@ -88,7 +93,8 @@ export const queryClient = new QueryClient({
         queries: {
             staleTime: 30 * 1000,
             gcTime: 5 * 60 * 1000,
-            retry: (failureCount, error) => !isAuthError(error) && failureCount < 3,
+            retry: (failureCount, error) =>
+                !isAuthError(error) && isRetryableError(error) && failureCount < 3,
             retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
             refetchOnWindowFocus: true,
             refetchOnReconnect: true,

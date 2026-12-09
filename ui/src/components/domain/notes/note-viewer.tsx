@@ -5,7 +5,7 @@ import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enri
 import ShareNoteDialog from '@/components/domain/notes/dialogs/share-note-dialog';
 import RestrictedNote from '@/components/domain/notes/restricted-note';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
-import NotFound from '@/components/feedback/not-found';
+import LoadError from '@/components/feedback/load-error';
 import {
     useDockPanelTab,
     useDockPanelTabPresence,
@@ -40,7 +40,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { apiKey, queryKeys } from '@/hooks/query';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { getDisplayMessage, isLoadFailure, parseAPIError } from '@/lib/api';
 import { CradleEditor } from '@/lib/editor/enhancements';
 import extractHeaderHierarchy, { HeaderNode } from '@/lib/editor/outline';
 import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connection';
@@ -391,8 +391,9 @@ export default function NoteViewer() {
     const {
         data: noteData,
         isLoading,
-        isError,
         error: noteError,
+        refetch: refetchNote,
+        isFetching: isFetchingNote,
     } = $api.useQuery(
         'get',
         '/notes/{note_id}/',
@@ -403,17 +404,17 @@ export default function NoteViewer() {
         },
         {
             enabled: !!noteId && !shareToken,
-            retry: false,
             meta: {
                 showErrorToast: false,
             },
         },
     );
 
-    const isRestricted = noteError?.status === 403;
+    const failed = isLoadFailure(noteError, noteData);
+    const isRestricted = failed && noteError?.status === 403;
 
     const loggedOpenRef = useRef<string | null>(null);
-    const openedNoteId = noteData && !noteData.fleeting ? noteData.id : undefined;
+    const openedNoteId = noteData?.id;
     useEffect(() => {
         if (!openedNoteId || loggedOpenRef.current === openedNoteId) return;
         loggedOpenRef.current = openedNoteId;
@@ -429,11 +430,8 @@ export default function NoteViewer() {
     }, [openedNoteId, queryClient]);
 
     const dockPanelTab = useMemo((): DockPanelTabMetadata => {
-        if (isError) {
-            return {
-                title: isRestricted ? 'Restricted note' : 'Not found',
-                icon: 'not-found',
-            };
+        if (isRestricted) {
+            return { title: 'Restricted note', icon: 'not-found' };
         }
         const src = noteData ?? note;
         const isSourceFleeting = Boolean(src?.fleeting);
@@ -449,20 +447,12 @@ export default function NoteViewer() {
             parsedTitle = raw;
         }
         const icon = isSourceFleeting ? 'fleeting-note' : 'notes';
-        const prefix = isSourceFleeting ? 'Fleeting note' : 'Note';
         if (!src) {
-            return { title: prefix, icon };
+            return { title: '', icon };
         }
-        if (!parsedTitle) {
-            return { title: `${prefix}: Untitled`, icon };
-        }
-        const title =
-            parsedTitle.length > 56
-                ? `${prefix}: ${parsedTitle.slice(0, 53)}...`
-                : `${prefix}: ${parsedTitle}`;
-        return { title, icon };
-    }, [isError, isRestricted, note, noteData]);
-    useDockPanelTab(dockPanelTab);
+        return { title: parsedTitle || 'Untitled', icon };
+    }, [isRestricted, note, noteData]);
+    useDockPanelTab(dockPanelTab, !failed || isRestricted);
 
     const permissionSource = noteData ?? note;
     const isReadable =
@@ -884,9 +874,16 @@ export default function NoteViewer() {
         );
     }
 
-    if (isError) {
+    if (failed) {
         if (isRestricted) return <RestrictedNote noteId={noteId} />;
-        return <NotFound message='The note you are looking for does not exist.' />;
+        return (
+            <LoadError
+                error={noteError}
+                onRetry={refetchNote}
+                retrying={isFetchingNote}
+                notFoundMessage='The note you are looking for does not exist.'
+            />
+        );
     }
 
     return (
@@ -901,9 +898,6 @@ export default function NoteViewer() {
                     sidebarSections={sidebarSections}
                     setSidebarSections={setSidebarSections}
                     onAbout={note ? () => setIsAboutOpen(true) : undefined}
-                    onShare={
-                        isFleeting && isAuthor ? () => setIsShareOpen(true) : undefined
-                    }
                     actions={
                         isReadable && (
                             <ActionsDropdown
@@ -918,6 +912,7 @@ export default function NoteViewer() {
                                 relink={relink}
                                 isFleeting={isFleeting}
                                 isAuthor={isAuthor}
+                                share={() => setIsShareOpen(true)}
                                 publish={publish}
                                 isSaving={isSaving}
                                 exportReport={exportReport}

@@ -1,6 +1,9 @@
 """Production/Docker settings for Cradle. Reads from env; Sentry, RabbitMQ/Redis, JWT tuning."""
 
+import json
+
 import sentry_sdk
+from django.core.exceptions import ImproperlyConfigured
 from environs import Env
 
 from .settings_common import *  # noqa:F401,F403
@@ -106,6 +109,19 @@ OAUTH_REDIRECT_URI_WHITELIST = env.list(
     "OAUTH_REDIRECT_URI_WHITELIST",
     CORS_ALLOWED_ORIGINS,
 )
+
+# OAuth sign-in providers (format: .env.prod.example)
+try:
+    OAUTH_PROVIDERS = json.loads(env.str("OAUTH_PROVIDERS", "") or "{}")
+except json.JSONDecodeError as exc:
+    raise ImproperlyConfigured(f"OAUTH_PROVIDERS is not valid JSON: {exc}") from exc
+if not isinstance(OAUTH_PROVIDERS, dict) or not all(
+    provider and isinstance(config, dict) and all(isinstance(value, str) for value in config.values())
+    for provider, config in OAUTH_PROVIDERS.items()
+):
+    raise ImproperlyConfigured(
+        'OAUTH_PROVIDERS must map provider ids to objects of strings: {"keycloak": {"label": "Keycloak", ...}}'
+    )
 
 # Celery (broker prefers RabbitMQ; result backend uses Redis)
 RABBITMQ_URL = env.str("RABBITMQ_URL", None)
