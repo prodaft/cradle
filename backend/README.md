@@ -112,6 +112,7 @@ uv run ruff check .
 **Database Connection Issues**
 - Verify the containers are running: `docker compose -f docker-compose.dev.yml ps`
 - Check the `DB_*` values in `backend/.env` match `docker-compose.dev.yml`
+- If the `postgres` container exits with `Error: in 18+, these Docker images are configured to store database data in a format...`, its volume still holds PostgreSQL 16 data. Move it as described in [Moving the database from PostgreSQL 16 to 19](../docker/README.md#moving-the-database-from-postgresql-16-to-19).
 
 **Celery Task Issues**
 - Ensure the RabbitMQ and Redis containers are running

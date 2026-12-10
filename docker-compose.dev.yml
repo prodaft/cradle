@@ -2,7 +2,7 @@ name: cradle-dev
 
 services:
   postgres:
-    image: pgrouting/pgrouting:16-3.5-4.0
+    image: pgrouting/pgrouting:19-3.7-4.0
     command: postgres -c log_statement=all
     restart: unless-stopped
     ports:
@@ -12,7 +12,7 @@ services:
       POSTGRES_USER: cradle
       POSTGRES_PASSWORD: cradle
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cradle -d cradle"]
       interval: 10s
@@ -70,7 +70,7 @@ services:
       retries: 5
 
   pgadmin:
-    image: dpage/pgadmin4:9.18
+    image: dpage/pgadmin4:9.20
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@cradle.sh
