@@ -5,7 +5,7 @@ from html import escape, unescape
 from pathlib import Path
 from typing import List
 
-import bleach
+import nh3
 from django.template.loader import get_template
 from django.utils import timezone
 
@@ -92,6 +92,13 @@ def download_title(title: str, anonymized: bool) -> str:
     return " ".join(re.sub(r'["\\]', "", text).split()) or "report"
 
 
+def _no_data_links(tag: str, attribute: str, value: str) -> str | None:
+    """Keep data: URLs for embedded images only; a data: link opens a page made by the note's author."""
+    if attribute == "href" and re.sub(r"[\x00-\x20]", "", value).lower().startswith("data:"):
+        return None
+    return value
+
+
 class HTMLPublish(BasePublishStrategy):
     """Publish notes as a self-contained HTML report.
 
@@ -104,7 +111,7 @@ class HTMLPublish(BasePublishStrategy):
 
     def _sanitize_html(self, html: str) -> str:
         """Sanitize HTML to prevent XSS; allow only safe tags and attributes."""
-        allowed_tags = [
+        allowed_tags = {
             "a",
             "abbr",
             "acronym",
@@ -136,19 +143,19 @@ class HTMLPublish(BasePublishStrategy):
             "tr",
             "th",
             "td",
-        ]
-        allowed_attrs = {
-            "a": ["href", "title"],
-            "img": ["src", "alt", "title"],
-            "span": ["class", "data-id", "entry-type", "data-key", "data-value"],
         }
-        allowed_protocols = {"data", "http", "https"}
-        return bleach.clean(
+        allowed_attrs = {
+            "a": {"href", "title"},
+            "img": {"src", "alt", "title"},
+            "span": {"class", "data-id", "entry-type", "data-key", "data-value"},
+            "*": set(),
+        }
+        return nh3.clean(
             html,
             tags=allowed_tags,
             attributes=allowed_attrs,
-            protocols=allowed_protocols,
-            strip=True,
+            url_schemes={"data", "http", "https"},
+            attribute_filter=_no_data_links,
         )
 
     def _render_notes(self, notes: List[Note]) -> list[str]:

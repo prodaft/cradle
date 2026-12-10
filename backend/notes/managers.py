@@ -8,6 +8,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from entries.enums import EntryType
 from entries.models import Entry
+from management.settings import system_settings
 from user.models import CradleUser
 
 
@@ -32,20 +33,21 @@ class NoteQuerySet(models.QuerySet):
         return self.filter(fleeting=False)
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
-        """Return notes accessible by the user."""
+        """Return notes accessible by the user. Fleeting notes shared with them count only while sharing is on."""
         from .models import NoteShare
 
-        shared = Exists(NoteShare.objects.filter(note=OuterRef("pk"), user=user))
+        readable_fleeting = Q(fleeting=True, author=user)
+        if system_settings.notes.allow_sharing:
+            readable_fleeting |= Q(Exists(NoteShare.objects.filter(note=OuterRef("pk"), user=user)), fleeting=True)
         if user.is_admin:
-            return self.filter(Q(fleeting=False) | Q(fleeting=True, author=user) | Q(shared, fleeting=True))
+            return self.filter(Q(fleeting=False) | readable_fleeting)
 
         linked_entity = Entry.objects.filter(
             notes__id=OuterRef("pk"),
             entry_class__type=EntryType.ENTITY,
         )
         queryset = self.annotate(_has_linked_entity=Exists(linked_entity)).filter(
-            Q(fleeting=True, author=user)
-            | Q(shared, fleeting=True)
+            readable_fleeting
             | Q(user.covers_access_vector(), fleeting=False, _has_linked_entity=True)
             | Q(fleeting=False, _has_linked_entity=False, author=user)
         )

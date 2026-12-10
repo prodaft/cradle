@@ -1,8 +1,8 @@
 name: cradle-demo
 
 x-backend-env: &backend-env
-  SECRET_KEY: super-secret-key
-  DEBUG: "true"
+  SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env, see README.md}
+  DEBUG: "false"
 
   FRONTEND_URL: http://localhost:8000
 
@@ -14,10 +14,11 @@ x-backend-env: &backend-env
   AWS_S3_PUBLIC_ENDPOINT_URL: http://localhost:8000
 
   REDIS_URL: redis://redis:6379/0
+  REDIS_CACHE_URL: redis://redis:6379/1
   RABBITMQ_URL: amqp://cradle:cradle@rabbitmq:5672//
 
   CRADLE_ADMIN_EMAIL: admin@cradle.sh
-  CRADLE_ADMIN_PASSWORD: admin
+  CRADLE_ADMIN_PASSWORD: ${CRADLE_ADMIN_PASSWORD:?set CRADLE_ADMIN_PASSWORD in .env, see README.md}
 
   NUM_WORKERS: "4"
 
@@ -46,24 +47,44 @@ services:
       - media:/media
       - static:/app/static
     healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          curl -fsS -o /dev/null -H "Host: localhost" http://localhost:8000/api/auth/config/ &&
-          curl -fsS -o /dev/null -H "Host: localhost" http://localhost:8001/api/auth/config/
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -H 'Host: localhost' http://localhost:8000/api/auth/config/"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 300s
 
+  live:
+    <<: *backend
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8001", "cradle.asgi:application"]
+    depends_on:
+      cradle:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -H 'Host: localhost' http://localhost:8001/api/auth/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
   celery:
     <<: *backend
     command: /app/entrypoint_celery.sh
+    environment:
+      <<: *backend-env
+      CELERY_QUEUES: email,notes,graph,publish,access,digest,files,cleanup
     depends_on:
       cradle:
         condition: service_healthy
     volumes:
       - media:/media
+
+  enricher:
+    <<: *backend
+    command: ["celery", "-A", "cradle", "worker", "-Q", "enrich", "--loglevel=info", "--concurrency=${CELERY_CONCURRENCY:-4}"]
+    depends_on:
+      cradle:
+        condition: service_healthy
+    volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
   ui:
@@ -76,7 +97,7 @@ services:
       - static:/www/static
       - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     networks: [web, egress]
     depends_on:
       cradle:

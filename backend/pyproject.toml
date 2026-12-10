@@ -20,9 +20,10 @@ dependencies = [
     # kombu[redis] (via celery[redis]) caps redis: <9 since kombu 5.7, <6.5 before it.
     "redis==8.1.0",
     "pygit2==1.21.0",
-    "xeger==0.4.0",
-    "bleach==6.4.0",
-    "psycopg2-binary==2.9.13",
+    "exrex==0.12.0",
+    "nh3==0.3.7",
+    # libpq bindings: prebuilt wheels in development, built against the image's libpq in production (groups below)
+    "psycopg==3.3.8",
     "django-celery-beat==2.9.0",
     "requests==2.34.2",
     "urllib3==2.8.0",
@@ -65,8 +66,12 @@ dev = [
     "django-stubs==6.1.2",
     "djangorestframework-stubs==3.18.2",
     "ipython==9.18.1",
+    "psycopg[binary]==3.3.8",
     "pytest==9.2.0",
     "pytest-django==4.14.0",
     "ruff==0.17.3",
     "vulture==2.16",
+]
+prod = [
+    "psycopg[c]==3.3.8",
 ]

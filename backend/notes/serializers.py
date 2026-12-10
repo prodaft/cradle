@@ -316,6 +316,9 @@ class NoteRetrieveSerializer(serializers.ModelSerializer):
         many=True, read_only=True, help_text="Problem links behind an invalid status."
     )
     permission = serializers.SerializerMethodField()
+    can_share = serializers.SerializerMethodField(
+        help_text="Whether the user may share this note: they wrote it, it is fleeting, and note sharing is on."
+    )
     content_hash = serializers.CharField(
         read_only=True, help_text="SHA-256 of the full content; send as base_content_hash when editing."
     )
@@ -343,6 +346,12 @@ class NoteRetrieveSerializer(serializers.ModelSerializer):
             return AccessType.NONE
         return obj.get_user_permission(cast(CradleUser, request.user))
 
+    def get_can_share(self, obj: Note) -> bool:
+        request = self.context.get("request")
+        if not request or not obj.fleeting or obj.author_id != request.user.id:
+            return False
+        return system_settings.notes.allow_sharing
+
     @extend_schema_field(OptimizedEntryResponseSerializer(many=True))
     def get_entities(self, obj: Note) -> list:
         return _serialize_entities(obj.entries.all())
@@ -365,6 +374,7 @@ class NoteRetrieveSerializer(serializers.ModelSerializer):
             "entry_classes",
             "files",
             "permission",
+            "can_share",
             "created_by",
             "created_at",
             "updated_by",

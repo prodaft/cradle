@@ -77,6 +77,7 @@ export default function FileDashboard() {
         data: file,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -86,7 +87,8 @@ export default function FileDashboard() {
         { enabled: !!id },
     );
 
-    const failed = isLoadFailure(error, file);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, file);
     useDockPanelTab(
         {
             title: file?.name ?? '',
@@ -135,19 +137,19 @@ export default function FileDashboard() {
         }
     };
 
-    if (isLoading) {
-        return <PageLoader fill='container' />;
-    }
-
     if (failed) {
         return (
             <LoadError
-                error={error}
+                error={loadError}
                 onRetry={refetch}
                 retrying={isFetching}
                 notFoundMessage='The file you are looking for does not exist.'
             />
         );
+    }
+
+    if (isLoading) {
+        return <PageLoader fill='container' />;
     }
 
     if (!file?.id) {

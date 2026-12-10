@@ -15,6 +15,7 @@ After building the app, a `dist` folder is generated with bundled files.
 - `public`: static assets and the service worker.
 - `scripts`: build helpers such as OpenAPI import fixes.
 - `src`: application source code.
+- `index.html`: the page shell. It loads `src/main.tsx` and sets the theme before the first paint.
 - `.env`: environment variables (see Vite docs).
 - Config files: `vite.config.ts`, `tsconfig.json`, and `eslint.config.mjs`.
 - Tailwind v4 is configured in CSS (`styles/globals.css`) and loaded through `@tailwindcss/vite`.

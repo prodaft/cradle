@@ -58,6 +58,7 @@ export default function EntryClassSettingsPage() {
         data: entryClass,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -73,7 +74,8 @@ export default function EntryClassSettingsPage() {
         },
     );
 
-    const failed = isLoadFailure(error, entryClass);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, entryClass);
     useDockPanelTab(
         { title: entryClass?.subtype || subtype, icon: 'manage-entry-classes' },
         !failed,
@@ -92,6 +94,17 @@ export default function EntryClassSettingsPage() {
         items.find((item) => item.id === defaultEntryClassSettingsTabId);
     const currentDescription = currentTab?.description ?? '';
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The entry class you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading) {
         return (
             <div className='w-full h-full'>
@@ -99,17 +112,6 @@ export default function EntryClassSettingsPage() {
                     <Spinner className='size-8' />
                 </div>
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The entry class you are looking for does not exist.'
-            />
         );
     }
 

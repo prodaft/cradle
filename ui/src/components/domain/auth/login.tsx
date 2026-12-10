@@ -195,7 +195,6 @@ export default function Login() {
                                 )
                             }
                         />
-                        {errorAlert}
                         <Field>
                             <FieldLabel htmlFor='username'>Username</FieldLabel>
                             <Input
@@ -229,6 +228,7 @@ export default function Login() {
                                 required
                             />
                         </Field>
+                        {errorAlert}
                         <Button
                             type='submit'
                             className='w-full'

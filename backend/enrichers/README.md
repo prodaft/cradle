@@ -1,17 +1,16 @@
 # Enricher Containers
 
 Each subdirectory is a self-contained Docker image for one enricher. The Celery
-worker bind-mounts the job JSON read-only at **`/job.json`**; for local testing
-you can pipe JSON on **stdin** instead. The process writes the result JSON to
-**stdout**. There is **no** database connection and no Django inside the image
-(the worker supplies only the job file mount).
+worker writes the job JSON to the container's **stdin** (pipe it in the same way
+when testing locally), and the process writes the result JSON to **stdout**.
+The container gets **no** database connection, no Django and no mounts.
 
 ## Directory Structure
 
 ```
 enrichers/
   _base/
-    enricher_base.py   # Shared job load (/job.json or stdin) + stdout harness
+    enricher_base.py   # Shared job load (stdin) + stdout harness
   dns/
     enricher.py        # Pure Python enrichment logic
     pyproject.toml     # Dependencies for the container image
@@ -66,7 +65,7 @@ ENRICHER_EXTERNAL_NETWORK=enricher_external
 
 ## Job / Result Contract
 
-**Job payload** (file `/job.json` in production, or stdin when testing):
+**Job payload** (on stdin):
 ```json
 {
   "enricher_type": "VirusTotalEnricher",

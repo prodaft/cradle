@@ -162,6 +162,7 @@ export default function EnrichmentResults() {
         data: request,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -171,14 +172,18 @@ export default function EnrichmentResults() {
         {
             enabled: !!id,
             refetchInterval: (query) =>
-                isRunning(query.state.data?.status) ? RUNNING_REFETCH_MS : false,
+                isRunning(query.state.data?.status) &&
+                !isLoadFailure(query.state.error, query.state.data)
+                    ? RUNNING_REFETCH_MS
+                    : false,
             meta: {
                 showErrorToast: false,
             },
         },
     );
     const running = isRunning(request?.status);
-    const failed = isLoadFailure(error, request);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, request);
 
     const rerun = useMutation({
         mutationFn: async () => {
@@ -266,7 +271,7 @@ export default function EnrichmentResults() {
             },
         },
         {
-            enabled: !!request,
+            enabled: !!request && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: running ? RUNNING_REFETCH_MS : false,
             meta: {
@@ -445,7 +450,7 @@ export default function EnrichmentResults() {
     if (failed) {
         return (
             <LoadError
-                error={error}
+                error={loadError}
                 onRetry={refetch}
                 retrying={isFetching}
                 notFoundMessage='The enrichment request you are looking for does not exist.'

@@ -213,12 +213,14 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
     def has_read_access(self, user: CradleUser) -> bool:
         """Return whether the user may view this note.
 
-        Fleeting notes are private to the author and the users they are shared with, admins
-        included. Non-fleeting notes with no linked entity entries are restricted to the author
+        Fleeting notes are private to the author and, while sharing is on, the users they are shared
+        with, admins included. Non-fleeting notes with no linked entity entries are restricted to the author
         (legacy rows used to appear world-readable via empty ``has_access_to_entities``).
         """
         if self.fleeting:
-            return self.author_id == user.id or self.shares.filter(user=user).exists()
+            return self.author_id == user.id or (
+                system_settings.notes.allow_sharing and self.shares.filter(user=user).exists()
+            )
 
         if user.is_admin:
             return True
@@ -237,11 +239,13 @@ class Note(LifecycleModelMixin, LoggableModelMixin, models.Model):
         """Return whether the user may edit, upload files to, or delete this note.
 
         Read-write access to every linked entity grants it, whoever wrote the note; for a fleeting
-        note, a read-write share does (deleting, publishing and sharing stay with the author), admins included.
+        note, a read-write share does while sharing is on (deleting, publishing and sharing stay with the author),
+        admins included.
         """
         if self.fleeting:
-            return (
-                self.author_id == user.id or self.shares.filter(user=user, access_type=AccessType.READ_WRITE).exists()
+            return self.author_id == user.id or (
+                system_settings.notes.allow_sharing
+                and self.shares.filter(user=user, access_type=AccessType.READ_WRITE).exists()
             )
 
         if user.is_admin:

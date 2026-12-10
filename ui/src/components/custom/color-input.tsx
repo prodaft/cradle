@@ -58,7 +58,7 @@ function ColorInput({
     // Text being typed, so a short form such as `#abc` is not rewritten under the cursor.
     // Only kept while the field has focus; otherwise it shows `value`.
     const [draft, setDraft] = React.useState<string | null>(null);
-    const EyeDropper = typeof window === 'undefined' ? undefined : window.EyeDropper;
+    const EyeDropper = window.EyeDropper;
 
     return (
         <InputGroup>

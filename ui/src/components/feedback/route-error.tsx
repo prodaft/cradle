@@ -10,7 +10,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { WarningCircleIcon } from '@phosphor-icons/react';
-import * as Sentry from '@sentry/tanstackstart-react';
+import * as Sentry from '@sentry/react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { useEffect } from 'react';
 

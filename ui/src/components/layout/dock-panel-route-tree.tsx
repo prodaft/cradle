@@ -296,7 +296,7 @@ const dashboardRoute = createRoute({
     path: 'dashboards/$subtype/$name',
     validateSearch: dashboardValidateSearchSchema,
     gcTime: 1000 * 60 * 5,
-    staleTime: 1000 * 60,
+    staleTime: Infinity,
     notFoundComponent: () => (
         <NotFound message='The entry you are looking for does not exist.' />
     ),

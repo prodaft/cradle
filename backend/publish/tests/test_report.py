@@ -293,6 +293,31 @@ class ReportPublishTest(TestCase):
         self.assertNotIn("domain", styles)
         self.assertNotIn("url", styles)
 
+    def test_sanitize_keeps_report_markup(self):
+        markup = (
+            '<h2>Intro</h2><p><span class="entry" entry-type="ip">10.0.0.1</span> '
+            '<a href="https://a.example/" title="t">source</a></p>'
+            '<p><img src="data:image/png;base64,AA" alt="a &amp; b"></p>'
+            "<table><tbody><tr><td></td><td><code>x</code></td></tr></tbody></table>"
+            "<pre><code>a\n    b\n</code></pre>"
+        )
+
+        html = HTMLPublish(anonymize=False)._sanitize_html(markup)
+
+        self.assertEqual(html, markup.replace('title="t"', 'title="t" rel="noopener noreferrer"'))
+
+    def test_sanitize_removes_scripts_and_unsafe_urls(self):
+        cases = {
+            "script": ("<script>alert(1)</script>", ""),
+            "unlisted attributes": ('<p onclick="alert(1)" style="color:red" title="t">x</p>', "<p>x</p>"),
+            "svg": ("<svg onload=alert(1)><p>x</p></svg>", "<p>x</p>"),
+            "javascript link": ('<a href="javascript:alert(1)">x</a>', '<a rel="noopener noreferrer">x</a>'),
+            "data link": ('<a href=" DA&#9;TA:text/html,x">x</a>', '<a rel="noopener noreferrer">x</a>'),
+        }
+        for name, (dirty, clean) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(HTMLPublish(anonymize=False)._sanitize_html(dirty), clean)
+
     def test_collect_entries_is_unique_and_sorted(self):
         body = (
             '<span class="entry" entry-type="ip">10.0.0.2</span>'

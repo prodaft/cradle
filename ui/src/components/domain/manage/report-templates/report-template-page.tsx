@@ -58,6 +58,7 @@ export default function ReportTemplatePage() {
         data: template,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -70,7 +71,8 @@ export default function ReportTemplatePage() {
             meta: { showErrorToast: false, suppressNotification: true },
         },
     );
-    const failed = isLoadFailure(error, template);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, template);
     useDockPanelTab(
         { title: template?.name ?? '', icon: 'manage-report-templates' },
         !failed,
@@ -86,21 +88,21 @@ export default function ReportTemplatePage() {
         });
     };
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The report template you are looking for does not exist.'
+            />
+        );
+    }
     if (isLoading) {
         return (
             <div className='flex h-full items-center justify-center'>
                 <Spinner className='size-8' />
             </div>
-        );
-    }
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The report template you are looking for does not exist.'
-            />
         );
     }
     if (!template) {

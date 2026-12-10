@@ -1,7 +1,3 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/_authenticated/enrichment')({
-    staticData: {
-        breadcrumb: 'Enrichment',
-    },
-});
+export const Route = createFileRoute('/_authenticated/enrichment')();

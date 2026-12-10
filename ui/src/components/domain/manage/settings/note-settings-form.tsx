@@ -37,6 +37,7 @@ const noteSettingsSchema = z.object({
     minEntities: z.coerce.number().min(1, { error: 'Must be at least 1' }),
     maxCliqueSize: z.coerce.number().min(1, { error: 'Must be at least 1' }),
     allowDynamicEntryClassCreation: z.boolean().default(false),
+    allowSharing: z.boolean().default(true),
 });
 
 type NoteSettingsFormData = z.infer<typeof noteSettingsSchema>;
@@ -46,6 +47,7 @@ const NOTE_SETTINGS_DEFAULTS: NoteSettingsFormData = {
     minEntities: 1,
     maxCliqueSize: 1,
     allowDynamicEntryClassCreation: false,
+    allowSharing: true,
 };
 
 function getNoteSettingsFromApi(
@@ -58,6 +60,7 @@ function getNoteSettingsFromApi(
         minEntities: Math.max(1, n.min_entities ?? 1),
         maxCliqueSize: Math.max(1, n.max_clique_size ?? 1),
         allowDynamicEntryClassCreation: n.allow_dynamic_entry_class_creation ?? false,
+        allowSharing: n.allow_sharing ?? true,
     };
 }
 
@@ -97,6 +100,7 @@ export default function NoteSettingsForm() {
                             max_clique_size: values.maxCliqueSize,
                             allow_dynamic_entry_class_creation:
                                 values.allowDynamicEntryClassCreation,
+                            allow_sharing: values.allowSharing,
                         },
                     },
                 },
@@ -345,6 +349,38 @@ export default function NoteSettingsForm() {
                                                     ? 'allowDynamicEntryClassCreation-error'
                                                     : undefined
                                             }
+                                        />
+                                    </Field>
+                                )}
+                            />
+
+                            <Separator />
+
+                            <Controller
+                                name='allowSharing'
+                                control={control}
+                                render={({ field }) => (
+                                    <Field orientation='responsive'>
+                                        <FieldContent>
+                                            <FieldLabel
+                                                htmlFor='allowSharing'
+                                                className='text-sm block mb-0.5'
+                                            >
+                                                Note Sharing
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Let authors share their drafts through
+                                                links. While off, links stop working and
+                                                shared drafts are visible only to their
+                                                authors
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <Switch
+                                            id='allowSharing'
+                                            name={field.name}
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                            className='self-start md:self-center'
                                         />
                                     </Field>
                                 )}

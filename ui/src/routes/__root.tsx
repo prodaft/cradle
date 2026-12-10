@@ -4,18 +4,16 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/contexts/auth/auth-provider';
 import { QueryProvider } from '@/contexts/query/query-provider';
-import * as Sentry from '@sentry/tanstackstart-react';
+import * as Sentry from '@sentry/react';
 import '@styles/main.css';
 import {
     createRootRoute,
-    HeadContent,
     Outlet,
-    Scripts,
     type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { ThemeProvider } from 'next-themes';
-import { Suspense, useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect } from 'react';
 
 function RootErrorComponent({ error }: ErrorComponentProps) {
     useEffect(() => {
@@ -34,81 +32,34 @@ function RootErrorComponent({ error }: ErrorComponentProps) {
 
 export const Route = createRootRoute({
     errorComponent: RootErrorComponent,
-    head: () => ({
-        meta: [
-            { charSet: 'utf-8' },
-            {
-                name: 'viewport',
-                content: 'width=device-width, initial-scale=1.0',
-            },
-            {
-                name: 'Content-Security-Policy',
-                content:
-                    "default-src *; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: *;",
-            },
-            { name: 'referrer', content: 'no-referrer' },
-            { title: 'CRADLE' },
-        ],
-        links: [
-            {
-                rel: 'icon',
-                type: 'image/svg+xml',
-                href: '/favicon-light.svg',
-                media: '(prefers-color-scheme: dark)',
-            },
-            {
-                rel: 'icon',
-                type: 'image/svg+xml',
-                href: '/favicon-dark.svg',
-                media: '(prefers-color-scheme: light)',
-            },
-        ],
-    }),
     component: RootComponent,
 });
 
 function RootComponent() {
     return (
-        <RootDocument>
-            <AuthProvider>
-                <QueryProvider>
-                    <ThemeProvider
-                        attribute='data-theme'
-                        defaultTheme='dark'
-                        disableTransitionOnChange
-                        storageKey='ui-theme'
-                    >
-                        <Toaster />
-                        <TooltipProvider>
-                            <div id='root-content'>
-                                <ExternalLinkConfirmProvider>
-                                    <Suspense
-                                        fallback={<PageLoader fill='screen' logo />}
-                                    >
-                                        <Outlet />
-                                    </Suspense>
-                                </ExternalLinkConfirmProvider>
-                            </div>
-                            <div id='portal-root' />
-                        </TooltipProvider>
-                    </ThemeProvider>
-                </QueryProvider>
-                {import.meta.env.DEV && <TanStackRouterDevtools />}
-            </AuthProvider>
-        </RootDocument>
-    );
-}
-
-function RootDocument({ children }: { children: ReactNode }) {
-    return (
-        <html lang='en' suppressHydrationWarning>
-            <head>
-                <HeadContent />
-            </head>
-            <body className='h-screen w-screen p-0 m-0 overflow-hidden'>
-                {children}
-                <Scripts />
-            </body>
-        </html>
+        <AuthProvider>
+            <QueryProvider>
+                <ThemeProvider
+                    attribute='data-theme'
+                    defaultTheme='dark'
+                    disableTransitionOnChange
+                    storageKey='ui-theme'
+                    scriptProps={{ type: 'application/json' }}
+                >
+                    <Toaster />
+                    <TooltipProvider>
+                        <div id='root-content'>
+                            <ExternalLinkConfirmProvider>
+                                <Suspense fallback={<PageLoader fill='screen' logo />}>
+                                    <Outlet />
+                                </Suspense>
+                            </ExternalLinkConfirmProvider>
+                        </div>
+                        <div id='portal-root' />
+                    </TooltipProvider>
+                </ThemeProvider>
+            </QueryProvider>
+            {import.meta.env.DEV && <TanStackRouterDevtools />}
+        </AuthProvider>
     );
 }

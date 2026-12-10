@@ -119,6 +119,11 @@ class NotesErrorCodes(ErrorCode):
         "Share Link Not Found",
         "share-link-not-found",
     )
+    SHARING_DISABLED = (
+        status.HTTP_403_FORBIDDEN,
+        "Sharing Disabled",
+        "sharing-disabled",
+    )
     REVISION_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
         "Revision Not Found",
@@ -279,6 +284,17 @@ class ShareLinkNotFoundException(CradleAPIException):
     def __init__(self, detail=None, error_code=None):
         if detail is None:
             detail = "This share link is invalid or no longer active."
+        super().__init__(detail=detail, error_code=error_code)
+
+
+class SharingDisabledException(CradleAPIException):
+    """Exception raised when note sharing is turned off in the system settings."""
+
+    error_code = NotesErrorCodes.SHARING_DISABLED
+
+    def __init__(self, detail=None, error_code=None):
+        if detail is None:
+            detail = "Note sharing is turned off by an administrator."
         super().__init__(detail=detail, error_code=error_code)
 
 

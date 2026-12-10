@@ -4,8 +4,7 @@ Each container enricher imports this module, implements ``enrich(job: dict) -> d
 and calls ``main(enrich_fn)`` as its entry point.
 
 The container:
-- Loads the job JSON from ``/job.json`` when the worker bind-mounts it; otherwise
-  reads stdin (for local testing).
+- Reads the job JSON from stdin, where the worker writes it.
 - Calls ``enrich_fn(job)`` and writes the result JSON to stdout.
 - Uses exit code 0 when the result envelope is written (including parse failures
   and :func:`_fatal`); tracebacks from ``enrich_fn`` go to stderr and become
@@ -15,7 +14,6 @@ No database or Django inside the image.
 """
 
 import json
-import os
 import re
 import sys
 import traceback
@@ -23,7 +21,6 @@ from collections.abc import Iterable
 from typing import Callable
 from urllib.parse import quote, quote_plus
 
-_JOB_FILE = "/job.json"
 _SECRET_SETTING = re.compile(r"(?:^|_)(?:api_?key|key|password|passwd|secret|token)(?:_|$)", re.IGNORECASE)
 
 
@@ -41,12 +38,7 @@ def main(enrich_fn: Callable[[dict], dict]) -> None:
                 }
     """
     try:
-        if os.path.isfile(_JOB_FILE):
-            with open(_JOB_FILE, encoding="utf-8") as job_f:
-                raw = job_f.read()
-        else:
-            raw = sys.stdin.read()
-        job = json.loads(raw)
+        job = json.loads(sys.stdin.read())
     except Exception as exc:
         _fatal(f"Failed to parse job payload: {exc}")
 

@@ -1,6 +1,6 @@
 /**
  * JWT session + openapi-fetch auth hooks for `client.ts`.
- * Call `registerOpenapiAuthCallbacks()` from the client entry before `hydrateRoot` so route loaders
+ * Call `registerOpenapiAuthCallbacks()` from the client entry before rendering so route loaders
  * can authenticate; `AuthProvider` syncs React state through `setClientAuthRoleListener`.
  */
 
@@ -156,7 +156,7 @@ export async function refreshSessionAccessToken(): Promise<boolean> {
 }
 
 function withRefreshLock(fn: () => Promise<boolean>): Promise<boolean> {
-    if (typeof navigator === 'undefined' || !navigator.locks) return fn();
+    if (!navigator.locks) return fn();
     return navigator.locks.request('cradle-session-refresh', fn);
 }
 
@@ -173,7 +173,6 @@ async function ensureSessionForRequest(): Promise<void> {
 }
 
 export function registerOpenapiAuthCallbacks(): void {
-    if (typeof window === 'undefined') return;
     loadSessionFromStorage();
     setClientAuthCallbacks(ensureSessionForRequest, refreshSessionAccessToken);
 }

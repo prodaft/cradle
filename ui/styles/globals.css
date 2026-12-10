@@ -4,6 +4,8 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import '@fontsource-variable/inter';
 
+@source '../index.html';
+
 @custom-variant dark (&:is([data-theme='dark'] *));
 
 @theme inline {

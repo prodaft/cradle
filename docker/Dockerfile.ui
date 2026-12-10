@@ -1,6 +1,6 @@
 # vi: ft=dockerfile
 
-FROM oven/bun:1-alpine AS builder
+FROM oven/bun:1.4.4-alpine AS builder
 
 WORKDIR /ui
 
@@ -23,7 +23,7 @@ RUN apk add --no-cache nginx \
     && mkdir -p /www \
     && chown -R www:www /var/lib/nginx
 
-COPY --from=builder /ui/dist/client /cradle
+COPY --from=builder /ui/dist /cradle
 
 COPY --chmod=755 ./docker/entrypoint_ui.sh /entrypoint_ui.sh
 

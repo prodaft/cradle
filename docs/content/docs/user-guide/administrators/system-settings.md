@@ -14,6 +14,10 @@ notes, users, and file handling.
 - **max_clique_size** sets the maximum clique size for note reference linking.
 - **allow_dynamic_entry_class_creation** controls whether entry classes
   can be created on the fly.
+- **allow_sharing** controls whether authors can share fleeting notes through
+  share links. While it is off, share links stop working and notes already
+  shared are visible only to their authors; turning it back on restores those
+  shares.
 
 ## User settings
 - **require_admin_confirmation** requires admin approval for new accounts.

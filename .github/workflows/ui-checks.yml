@@ -10,7 +10,7 @@ on:
 jobs:
   formatting:
     name: Format Check - Prettier
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./ui
@@ -20,7 +20,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: ui/package.json
 
       - name: Cache dependencies
         uses: actions/cache@v6
@@ -38,7 +38,7 @@ jobs:
 
   lint:
     name: Lint Check - ESLint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./ui
@@ -48,7 +48,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: ui/package.json
 
       - name: Cache dependencies
         uses: actions/cache@v6
@@ -66,7 +66,7 @@ jobs:
 
   typecheck:
     name: Type Check - TypeScript
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./ui
@@ -76,7 +76,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: ui/package.json
 
       - name: Cache dependencies
         uses: actions/cache@v6
@@ -94,7 +94,7 @@ jobs:
 
   api-types:
     name: API Types Up To Date
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./ui
@@ -104,7 +104,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: ui/package.json
 
       - name: Cache dependencies
         uses: actions/cache@v6

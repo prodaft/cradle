@@ -95,20 +95,20 @@ MIDDLEWARE = [
 def get_log_directory():
     """Get the log directory for the application.
 
-    Returns /var/log/cradle/ if /var/log/ exists and is writable; else BASE_DIR.
+    Returns /var/log/cradle/ if it is writable or can be created; else BASE_DIR.
 
     Returns:
         str: The log directory for the application.
     """
-    parent = "/var/log/"
     log_dir = "/var/log/cradle/"
 
-    if os.path.exists(parent) and os.access(parent, os.W_OK):
-        if not os.path.exists(log_dir):
-            try:
-                os.mkdir(log_dir)
-            except OSError:
-                return str(BASE_DIR)
+    if not os.path.isdir(log_dir):
+        try:
+            os.mkdir(log_dir)
+        except OSError:
+            return str(BASE_DIR)
+
+    if os.access(log_dir, os.W_OK):
         return log_dir
 
     return str(BASE_DIR)
@@ -200,8 +200,7 @@ OAUTH_PROVIDERS = {}
 # Allowed redirect_uri origins for OAuth (scheme + netloc). Override in settings.py.
 OAUTH_REDIRECT_URI_WHITELIST = []
 
-# Cache for rate limiting (throttling). Uses local memory by default.
-# Override with Redis in production for multi-worker deployments.
+# Per-process cache for tests and single-process runs; settings.py switches to Redis with REDIS_CACHE_URL.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",

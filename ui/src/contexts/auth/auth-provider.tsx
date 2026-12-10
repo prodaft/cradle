@@ -247,7 +247,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const isManager = role === 'manager' || role === 'admin';
 
     useEffect(() => {
-        if (typeof window === 'undefined') return;
         const onStorage = (event: StorageEvent) => {
             if (event.key === 'refresh_expires_at' && event.newValue === null) {
                 clearTokens();

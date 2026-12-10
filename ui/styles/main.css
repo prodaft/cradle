@@ -145,7 +145,6 @@
 .markdown-body,
 .cm-editor,
 .cm-content {
-    color-scheme: light dark;
     background-color: transparent !important;
     color: var(--foreground);
     font-size: 1rem;

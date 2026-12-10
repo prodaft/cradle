@@ -16,6 +16,7 @@ export default function EnrichmentSettingsPage() {
         data: enricher,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery('get', '/enrichers/{enricher_type}/', {
@@ -23,25 +24,26 @@ export default function EnrichmentSettingsPage() {
     });
 
     const displayName = enricher?.display_name;
-    const failed = isLoadFailure(error, enricher);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, enricher);
     useDockPanelTab({ title: displayName || '', icon: 'manage-enrichment' }, !failed);
+
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The enricher you are looking for does not exist.'
+            />
+        );
+    }
 
     if (isLoading) {
         return (
             <div className='flex h-full w-full items-center justify-center'>
                 <Spinner className='size-8' />
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The enricher you are looking for does not exist.'
-            />
         );
     }
 

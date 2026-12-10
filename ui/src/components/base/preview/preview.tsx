@@ -1,5 +1,4 @@
 import DOMPurify from 'dompurify';
-import Prism from 'prismjs';
 
 import { useOpenExternalLink } from '@/components/base/external-link-confirm/external-link-confirm';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -40,7 +39,6 @@ export default function Preview({
         const el = previewRef.current;
         if (!el) return;
         el.innerHTML = sanitizedContent;
-        Prism.highlightAllUnder(el);
     }, [sanitizedContent]);
 
     const onLinkClick = handleLinkClick(navigateHandler, openExternalLink);
@@ -123,7 +121,7 @@ export default function Preview({
             ) : (
                 <ScrollArea className='h-full w-full rounded-lg flex-1'>
                     <div
-                        className='h-full w-full p-4 bg-transparent prose max-w-none break-words whitespace-normal dark:prose-invert line-numbers'
+                        className='h-full w-full p-4 bg-transparent prose max-w-none break-words whitespace-normal dark:prose-invert'
                         style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                         data-testid='preview'
                         ref={previewRef}

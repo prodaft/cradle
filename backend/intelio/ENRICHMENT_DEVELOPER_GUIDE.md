@@ -14,7 +14,7 @@ contract, image build and network policy are documented in [`../enrichers/README
    - builds the job JSON (`enricher_type`, the `EnricherSettings.settings` dict, the entries, the sentinel
      enrichment entry, and any type mappings the enricher needs, read from the database in the worker by
      the enricher class's `job_payload()`);
-   - starts `<ENRICHER_DOCKER_IMAGE_PREFIX>/<slug>` with the job bind-mounted read-only at `/job.json`, no
+   - starts `<ENRICHER_DOCKER_IMAGE_PREFIX>/<slug>` with the job written to its stdin, no mounts, no
      capabilities, a read-only root filesystem, memory/CPU limits and `ENRICHER_TIMEOUT`, on the network chosen
      by the class's `needs_external_network` (or `settings["network"]`);
    - parses stdout as an `EnricherResult` (`intelio/runner/serializers.py`) and, in `_apply_result`, creates the

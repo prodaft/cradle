@@ -153,3 +153,15 @@ class AnonymizeMarkdownTest(SimpleTestCase):
         result = anonymize_markdown(md, entry_classes, Anonymizer())
 
         self.assertEqual(result, "See [[ip:203.0.113.7]].")
+
+    def test_anonymized_values_match_the_entry_class_pattern(self):
+        cases = {
+            "generative regex": (EntryClass(subtype="email", generative_regex=r"\S+@\D{3}\.com"), r"\S+@\D{3}\.com"),
+            "regex": (EntryClass(subtype="sha1", regex=r"[a-f0-9]{40}"), r"[a-f0-9]{40}"),
+            "neither": (EntryClass(subtype="alias"), r"\w{16}"),
+        }
+        anonymizer = Anonymizer()
+        for name, (entry_class, pattern) in cases.items():
+            with self.subTest(name):
+                for i in range(50):
+                    self.assertRegex(anonymizer.anonymize(entry_class, f"value {i}"), f"^(?:{pattern})$")

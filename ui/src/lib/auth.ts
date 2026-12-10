@@ -7,7 +7,6 @@ import { getStorageItem } from '@services/openapi/session-storage';
  *
  * Used in router beforeLoad hooks where React context is not available.
  * For components, use useAuthState().role instead.
- * SSR-safe: returns '' when localStorage is not available (e.g. during server render).
  *
  * @returns user role string or empty string if not logged in
  */

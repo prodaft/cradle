@@ -1,6 +1,6 @@
+import eslintReact from '@eslint-react/eslint-plugin';
 import pluginJs from '@eslint/js';
 import pluginReactHooks from 'eslint-plugin-react-hooks';
-import pluginReactConfig from 'eslint-plugin-react/configs/recommended.js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -15,9 +15,9 @@ export default [
     { languageOptions: { globals: globals.browser } },
     pluginJs.configs.recommended,
     ...tseslint.configs.recommended,
-    pluginReactConfig,
     {
         plugins: {
+            '@eslint-react': eslintReact,
             'react-hooks': pluginReactHooks,
         },
         rules: {
@@ -50,19 +50,19 @@ export default [
             '@typescript-eslint/no-empty-object-type': 'warn',
             '@typescript-eslint/ban-ts-comment': 'off',
 
-            // --- React (relax for modern JSX transform) ---
-            'react/react-in-jsx-scope': 'off',
-            'react/prop-types': 'off',
-            'react/no-unescaped-entities': 'off',
-            'react/no-unknown-property': 'off',
+            // --- React (TypeScript rejects duplicate props, unknown components and APIs React 19 removed) ---
+            '@eslint-react/no-missing-key': 'error',
+            '@eslint-react/jsx-no-comment-textnodes': 'error',
+            '@eslint-react/jsx-no-children-prop': 'error',
+            '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'error',
+            '@eslint-react/dom-no-unsafe-target-blank': 'error',
+            '@eslint-react/no-direct-mutation-state': 'error',
+            '@eslint-react/no-component-will-mount': 'error',
+            '@eslint-react/no-component-will-receive-props': 'error',
+            '@eslint-react/no-component-will-update': 'error',
 
             // --- Disabled (handled by TypeScript) ---
             'no-undef': 'off',
-        },
-        settings: {
-            react: {
-                version: 'detect',
-            },
         },
     },
 ];

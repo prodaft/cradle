@@ -130,6 +130,11 @@ BROKER = RABBITMQ_URL if RABBITMQ_URL else REDIS_URL
 RESULT_BACKEND = REDIS_URL
 CHANNEL_LAYERS = channel_layers(REDIS_URL)  # noqa: F405
 
+# Cache shared by all processes (settings, rate limits), on its own Redis database: clearing it flushes that database
+REDIS_CACHE_URL = env.str("REDIS_CACHE_URL", None)
+if REDIS_CACHE_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_CACHE_URL}}
+
 # Email (SMTP)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 
@@ -187,3 +192,10 @@ if USE_SILK:
     INSTALLED_APPS.append("silk")  # noqa: F405
     # Disable EXPLAIN analysis which can break parameterized JSON updates
     SILKY_ANALYZE_QUERIES = False
+    # Silk shows every recorded request, so only superusers signed in to the Django admin may open it.
+    SILKY_AUTHORISATION = True
+    SILKY_PERMISSIONS = lambda user: user.is_superuser  # noqa: E731
+    # Bodies can hold new API keys, 2FA setup secrets and note text, so none are stored.
+    SILKY_MAX_REQUEST_BODY_SIZE = 0
+    SILKY_MAX_RESPONSE_BODY_SIZE = 0
+    SILKY_SENSITIVE_KEYS = {"username", "api", "token", "key", "secret", "password", "signature", "api-key"}

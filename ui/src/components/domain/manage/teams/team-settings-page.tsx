@@ -72,6 +72,7 @@ export default function TeamSettingsPage() {
         data: team,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -86,7 +87,8 @@ export default function TeamSettingsPage() {
         },
     );
 
-    const failed = isLoadFailure(error, team);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, team);
     useDockPanelTab({ title: team?.name || '', icon: 'manage-teams' }, !failed);
 
     const changeTab = (tabId: string) => {
@@ -97,22 +99,22 @@ export default function TeamSettingsPage() {
         });
     };
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The team you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading) {
         return (
             <div className='flex h-full w-full items-center justify-center'>
                 <Spinner className='size-8' />
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The team you are looking for does not exist.'
-            />
         );
     }
 

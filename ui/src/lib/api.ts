@@ -152,7 +152,8 @@ export function isRetryableError(error: unknown): boolean {
 /**
  * Whether a query's error should take the place of its page: when nothing has loaded,
  * or when the item is gone or no longer readable (404, 403). A failed background
- * refresh of data already on screen keeps the page.
+ * refresh of data already on screen keeps the page. Pass `error ?? failureReason` to
+ * show the error from the first failed try, while the query retries.
  */
 export function isLoadFailure(error: unknown, data: unknown): boolean {
     if (!error) return false;

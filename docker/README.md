@@ -68,6 +68,7 @@ more.
 |-----------------------|--------|---------------|---------------------------------------------|
 | `RABBITMQ_URL`           | String | `None`        | URL for RabbitMQ (for Celery tasks).         |
 | `REDIS_URL`           | String | `None`        | URL for Redis (Celery result backend and Channels layer). |
+| `REDIS_CACHE_URL`     | String | `None`        | URL for the cache all backend processes share (settings, rate limits), on its own Redis database: clearing the cache empties that database. Unset, each process keeps its own cache, so a settings change reaches the others only after 5 minutes. The compose files set `redis://redis:6379/1`. |
 
 > If RABBITMQ_URL is not set, REDIS_URL is used as fallback
 
@@ -88,6 +89,6 @@ more.
 
 | Variable              | Type    | Default Value                                  | Description                                                           |
 |-----------------------|---------|------------------------------------------------|-----------------------------------------------------------------------|
-| `CELERY_QUEUES`       | String  | `"email,notes,graph,publish,access,enrich,digest,files,cleanup"` | Comma-separated list of Celery task queues (see `cradle/celery.py` `task_routes`). |
+| `CELERY_QUEUES`       | String  | `"email,notes,graph,publish,access,enrich,digest,files,cleanup"` | Comma-separated list of Celery task queues (see `cradle/celery.py` `task_routes`). The compose files run `enrich` in a separate `enricher` service, the only one given the Docker socket. |
 | `CELERY_CONCURRENCY`  | Integer | `4`                                            | Number of concurrent Celery worker threads per process.               |
 | `NUM_WORKERS`         | Integer | `12`                                           | Number of Gunicorn worker processes.                                  |

@@ -7,10 +7,13 @@ on:
       - main
   pull_request:
 
+env:
+  UV_PYTHON_PREFERENCE: only-managed
+
 jobs:
   ruff:
     name: Static Analysis - ruff
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./backend
@@ -20,12 +23,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.8"
           enable-cache: true
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
       - name: Install dependencies
         run: uv sync --locked
       - name: Run ruff
@@ -33,9 +32,9 @@ jobs:
 
   schema:
     name: OpenAPI Schema Up To Date
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/osgeo/gdal:ubuntu-small-latest
+      image: ghcr.io/osgeo/gdal:ubuntu-small-3.13.3
     defaults:
       run:
         working-directory: ./backend
@@ -48,12 +47,13 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.8"
           enable-cache: true
 
       - name: Install system dependencies
         run: |
           apt update
-          apt install -y python3-pip libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+          apt install -y libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Install dependencies
         run: uv sync --locked
       - name: Regenerate schema and compare with the committed schema.json
@@ -66,15 +66,15 @@ jobs:
 
   tests:
     name: Run Django Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/osgeo/gdal:ubuntu-small-latest
+      image: ghcr.io/osgeo/gdal:ubuntu-small-3.13.3
     defaults:
       run:
         working-directory: ./backend
     services:
       postgres:
-        image: pgrouting/pgrouting:16-3.5-3.7
+        image: pgrouting/pgrouting:16-3.5-4.0
         env:
           POSTGRES_DB: "cradledb"
           POSTGRES_USER: "postgres"
@@ -88,7 +88,7 @@ jobs:
           --health-retries 5
 
       redis:
-        image: redis:7.2
+        image: redis:8-alpine
         ports:
           - 6379:6379
         options: >-
@@ -98,12 +98,13 @@ jobs:
           --health-retries 3
 
       minio:
-        image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+        image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+        command: server /data
         env:
           MINIO_ROOT_USER: "admin"
           MINIO_ROOT_PASSWORD: "cradle_minio"
         options: >-
-          --health-cmd "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"
+          --health-cmd "mc ready local"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -114,6 +115,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.8"
           enable-cache: true
 
       - name: Cache APT packages
@@ -128,7 +130,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt update
-          apt install -y python3-pip libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-liberation fonts-roboto
+          apt install -y libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-liberation fonts-roboto
       - name: Install dependencies
         run: uv sync --locked
       - name: Settings Copy

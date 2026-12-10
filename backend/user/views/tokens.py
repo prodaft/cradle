@@ -74,9 +74,9 @@ class TokenObtainPairLogView(TokenObtainPairView):
             serializer.is_valid(raise_exception=True)
         except TokenError as e:
             logger.debug("Token validation failed during sign-in: %s", e)
-            raise SignInFailedException(detail="Email or password is incorrect.")
+            raise SignInFailedException(detail="Username or password is incorrect.")
         except AuthenticationFailed:
-            raise SignInFailedException(detail="Email or password is incorrect.")
+            raise SignInFailedException(detail="Username or password is incorrect.")
 
         user = serializer.user
 

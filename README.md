@@ -65,10 +65,11 @@
 ```sh
 git clone https://github.com/prodaft/cradle.git
 cd cradle
+printf 'SECRET_KEY=%s\nCRADLE_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > .env
 docker compose -f docker-compose.demo.yml up -d
 ```
 
-CRADLE should be accessible on `http://localhost:8000` with credentials `admin:admin`!
+CRADLE should be accessible on `http://localhost:8000`! Sign in as `admin` with the `CRADLE_ADMIN_PASSWORD` from `.env`.
 
 <!-- ABOUT THE PROJECT -->
 ## About The Project
@@ -108,8 +109,8 @@ The monorepo is organized into three main components:
 
 ### Prerequisites
 
-- Docker 20.10+
-- Docker Compose 2.0+
+- Docker Engine 29+ (older release lines no longer get updates)
+- Docker Compose plugin (`docker compose`)
 - Git
 
 ### Installation
@@ -119,11 +120,15 @@ The monorepo is organized into three main components:
    git clone https://github.com/prodaft/cradle.git
    cd cradle
    ```
-2. Start the Docker containers
+2. Generate a secret key and an admin password
+   ```sh
+   printf 'SECRET_KEY=%s\nCRADLE_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > .env
+   ```
+3. Start the Docker containers
    ```sh
    docker compose -f docker-compose.demo.yml up -d --wait
    ```
-3. Access the application at `http://localhost:8000`
+4. Access the application at `http://localhost:8000` and sign in as `admin` with the password from `.env`
 
 For advanced setup instructions, see the component-specific READMEs:
 - [Backend Setup](backend/README.md)

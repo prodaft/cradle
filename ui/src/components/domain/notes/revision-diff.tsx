@@ -1,5 +1,6 @@
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { isLoadFailure } from '@/lib/api';
+import { isLoadFailure, parseQueryError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { $api } from '@services/openapi/client';
 import { useMemo } from 'react';
@@ -119,7 +120,7 @@ export function RevisionDiff({
     baseId?: string;
     className?: string;
 }) {
-    const { data, isLoading, error } = $api.useQuery(
+    const { data, error, failureReason, refetch, isFetching } = $api.useQuery(
         'get',
         '/notes/{note_id}/revisions/{revision_id}/diff/',
         {
@@ -132,13 +133,31 @@ export function RevisionDiff({
         { staleTime: 0, meta: { showErrorToast: false } },
     );
 
-    if (isLoading) return <Skeleton className='h-16 w-full' />;
-    if (isLoadFailure(error, data) || !data) {
+    const loadError = error ?? failureReason;
+    if (isLoadFailure(loadError, data)) {
+        const { status } = parseQueryError(loadError);
+        if (status === 403 || status === 404) {
+            return (
+                <span className='text-xs text-muted-foreground'>
+                    These changes can't be shown: the note was deleted or you can't read
+                    it.
+                </span>
+            );
+        }
         return (
-            <span className='text-xs text-muted-foreground'>
-                These changes can't be shown: the note was deleted or you can't read it.
-            </span>
+            <div className='flex items-center gap-1 text-xs text-muted-foreground'>
+                These changes couldn't be loaded.
+                <Button
+                    variant='link'
+                    size='xs'
+                    onClick={() => refetch()}
+                    disabled={isFetching}
+                >
+                    {isFetching ? 'Trying again…' : 'Try again'}
+                </Button>
+            </div>
         );
     }
+    if (!data) return <Skeleton className='h-16 w-full' />;
     return <UnifiedDiff diff={data.diff} className={className} />;
 }

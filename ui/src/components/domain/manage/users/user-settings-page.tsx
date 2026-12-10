@@ -72,22 +72,24 @@ export default function UserSettingsPage() {
     const tab = (search as any)?.tab ?? defaultUserSettingsTabId;
     const { userId: currentUserId } = useAuthState();
 
-    const { data, isLoading, error, refetch, isFetching } = $api.useQuery(
-        'get',
-        '/users/{user_id}/',
-        { params: { path: { user_id: userId } } },
-        {
-            enabled: !!userId,
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
+    const { data, isLoading, error, failureReason, refetch, isFetching } =
+        $api.useQuery(
+            'get',
+            '/users/{user_id}/',
+            { params: { path: { user_id: userId } } },
+            {
+                enabled: !!userId,
+                meta: {
+                    showErrorToast: false,
+                    suppressNotification: true,
+                },
             },
-        },
-    );
+        );
 
     const isOtherAdmin = data?.role === 'admin' && data?.id !== currentUserId;
 
-    const failed = isLoadFailure(error, data);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, data);
     useDockPanelTab({ title: data?.username || '', icon: 'manage-users' }, !failed);
 
     const handleTabChange = (tabId: string) => {
@@ -103,6 +105,17 @@ export default function UserSettingsPage() {
         USER_SETTINGS_ITEMS.find((item) => item.id === defaultUserSettingsTabId);
     const currentDescription = currentTab?.description ?? '';
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The user you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading) {
         return (
             <div className='w-full h-full'>
@@ -110,17 +123,6 @@ export default function UserSettingsPage() {
                     <Spinner className='size-8' />
                 </div>
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The user you are looking for does not exist.'
-            />
         );
     }
 

@@ -47,12 +47,8 @@ export async function ensureClientSession(): Promise<boolean> {
 }
 
 function isAuthPath(url: string): boolean {
-    try {
-        const path = new URL(url, baseUrl).pathname;
-        return AUTH_PATHS.some((p) => path.includes(p));
-    } catch {
-        return false;
-    }
+    const path = new URL(url).pathname;
+    return AUTH_PATHS.some((p) => path.includes(p));
 }
 
 export const fetchClient = createFetchClient<paths>({

@@ -15460,6 +15460,54 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -15507,42 +15555,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FLEETING"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "CANNOTEDITNOTE": {
-                                        "value": {
-                                            "type": "/errors/cannot-edit-note",
-                                            "title": "Cannot Edit Note",
-                                            "status": 403,
-                                            "detail": "Cannot Edit Note",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_NOTE"
-                                        },
-                                        "summary": "CANNOT_EDIT_NOTE"
-                                    },
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -15637,6 +15649,54 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -15684,42 +15744,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FLEETING"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "CANNOTEDITNOTE": {
-                                        "value": {
-                                            "type": "/errors/cannot-edit-note",
-                                            "title": "Cannot Edit Note",
-                                            "status": 403,
-                                            "detail": "Cannot Edit Note",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_NOTE"
-                                        },
-                                        "summary": "CANNOT_EDIT_NOTE"
-                                    },
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -15841,6 +15865,54 @@
                     "204": {
                         "description": "No response body"
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -15900,42 +15972,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FLEETING"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "CANNOTEDITNOTE": {
-                                        "value": {
-                                            "type": "/errors/cannot-edit-note",
-                                            "title": "Cannot Edit Note",
-                                            "status": 403,
-                                            "detail": "Cannot Edit Note",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_NOTE"
-                                        },
-                                        "summary": "CANNOT_EDIT_NOTE"
-                                    },
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -16026,6 +16062,54 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -16073,42 +16157,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FLEETING"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "CANNOTEDITNOTE": {
-                                        "value": {
-                                            "type": "/errors/cannot-edit-note",
-                                            "title": "Cannot Edit Note",
-                                            "status": 403,
-                                            "detail": "Cannot Edit Note",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_NOTE"
-                                        },
-                                        "summary": "CANNOT_EDIT_NOTE"
-                                    },
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "401": {
                         "content": {
@@ -16216,6 +16264,54 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "CANNOTEDITNOTE": {
+                                        "value": {
+                                            "type": "/errors/cannot-edit-note",
+                                            "title": "Cannot Edit Note",
+                                            "status": 403,
+                                            "detail": "Cannot Edit Note",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "CANNOT_EDIT_NOTE"
+                                        },
+                                        "summary": "CANNOT_EDIT_NOTE"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -16275,42 +16371,6 @@
                             }
                         },
                         "description": "NOTE_NOT_FLEETING"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "CANNOTEDITNOTE": {
-                                        "value": {
-                                            "type": "/errors/cannot-edit-note",
-                                            "title": "Cannot Edit Note",
-                                            "status": 403,
-                                            "detail": "Cannot Edit Note",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "CANNOT_EDIT_NOTE"
-                                        },
-                                        "summary": "CANNOT_EDIT_NOTE"
-                                    },
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "CANNOT_EDIT_NOTE; PERMISSION_DENIED"
                     },
                     "400": {
                         "content": {
@@ -16440,6 +16500,42 @@
                         },
                         "description": ""
                     },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "SHARINGDISABLED": {
+                                        "value": {
+                                            "type": "/errors/sharing-disabled",
+                                            "title": "Sharing Disabled",
+                                            "status": 403,
+                                            "detail": "Sharing Disabled",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "SHARING_DISABLED"
+                                        },
+                                        "summary": "SHARING_DISABLED"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "SHARING_DISABLED; PERMISSION_DENIED"
+                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -16518,30 +16614,6 @@
                             }
                         },
                         "description": "UNAUTHENTICATED"
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                },
-                                "examples": {
-                                    "PERMISSIONDENIED": {
-                                        "value": {
-                                            "type": "/errors/permission-denied",
-                                            "title": "Permission Denied",
-                                            "status": 403,
-                                            "detail": "Permission Denied",
-                                            "instance": "/api/example",
-                                            "timestamp": "2025-11-08T14:32:10.123456Z",
-                                            "code": "PERMISSION_DENIED"
-                                        },
-                                        "summary": "PERMISSION_DENIED"
-                                    }
-                                }
-                            }
-                        },
-                        "description": "PERMISSION_DENIED"
                     },
                     "500": {
                         "content": {
@@ -32768,6 +32840,11 @@
                         "description": "none: no access; read: view only; read-write: edit, save, upload files to, and delete.",
                         "readOnly": true
                     },
+                    "can_share": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Whether the user may share this note: they wrote it, it is fleeting, and note sharing is on."
+                    },
                     "created_by": {
                         "allOf": [
                             {
@@ -33161,6 +33238,10 @@
                         "type": "boolean",
                         "description": "Whether to auto-create entry classes from note content."
                     },
+                    "allow_sharing": {
+                        "type": "boolean",
+                        "description": "Whether authors can share fleeting notes through links; while off, existing shares grant no access."
+                    },
                     "default_note_template": {
                         "type": "string",
                         "description": "Default template content for new notes."
@@ -33183,6 +33264,7 @@
                 },
                 "required": [
                     "allow_dynamic_entry_class_creation",
+                    "allow_sharing",
                     "default_note_template",
                     "max_clique_size",
                     "min_entities",
@@ -33197,6 +33279,11 @@
                         "type": "boolean",
                         "nullable": true,
                         "description": "Whether to auto-create entry classes from note content."
+                    },
+                    "allow_sharing": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "description": "Whether authors can share fleeting notes through links; while off, existing shares grant no access."
                     },
                     "default_note_template": {
                         "type": "string",
@@ -33231,6 +33318,11 @@
                         "type": "boolean",
                         "nullable": true,
                         "description": "Whether to auto-create entry classes from note content."
+                    },
+                    "allow_sharing": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "description": "Whether authors can share fleeting notes through links; while off, existing shares grant no access."
                     },
                     "default_note_template": {
                         "type": "string",
@@ -36892,6 +36984,7 @@
                     "SESSION_NOT_FOUND",
                     "SESSION_RENEWAL_FAILED",
                     "SHARE_LINK_NOT_FOUND",
+                    "SHARING_DISABLED",
                     "SIGN_IN_FAILED",
                     "SNIPPET_NOT_FOUND",
                     "STORED_FILE_NOT_FOUND",

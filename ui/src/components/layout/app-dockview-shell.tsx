@@ -141,10 +141,6 @@ function updatePanelParams(
 }
 
 function readStoredDockviewLayout(): SerializedDockview | null {
-    if (typeof window === 'undefined') {
-        return null;
-    }
-
     let raw: string | null;
     try {
         raw = window.localStorage.getItem(DOCKVIEW_LAYOUT_STORAGE_KEY);
@@ -165,10 +161,6 @@ function readStoredDockviewLayout(): SerializedDockview | null {
 }
 
 function clearStoredDockviewLayout(): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
     try {
         window.localStorage.removeItem(DOCKVIEW_LAYOUT_STORAGE_KEY);
     } catch {
@@ -177,10 +169,6 @@ function clearStoredDockviewLayout(): void {
 }
 
 function writeDockviewLayout(api: DockviewApi): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
     try {
         window.localStorage.setItem(
             DOCKVIEW_LAYOUT_STORAGE_KEY,

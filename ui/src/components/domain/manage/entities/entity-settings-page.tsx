@@ -71,20 +71,22 @@ export default function EntitySettingsPage() {
         ? requestedTab
         : defaultTabId;
 
-    const { data, isLoading, error, refetch, isFetching } = $api.useQuery(
-        'get',
-        '/entities/{entity_id}/',
-        { params: { path: { entity_id: Number(entityId) } } },
-        {
-            enabled: !!entityId,
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
+    const { data, isLoading, error, failureReason, refetch, isFetching } =
+        $api.useQuery(
+            'get',
+            '/entities/{entity_id}/',
+            { params: { path: { entity_id: Number(entityId) } } },
+            {
+                enabled: !!entityId,
+                meta: {
+                    showErrorToast: false,
+                    suppressNotification: true,
+                },
             },
-        },
-    );
+        );
 
-    const failed = isLoadFailure(error, data);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, data);
     useDockPanelTab({ title: data?.name || '', icon: 'manage-entities' }, !failed);
 
     const changeTab = (tabId: string) => {
@@ -98,6 +100,17 @@ export default function EntitySettingsPage() {
     const currentTab = settingsItems.find((item) => item.id === tab);
     const currentDescription = currentTab?.description ?? '';
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The entity you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading) {
         return (
             <div className='w-full h-full'>
@@ -105,17 +118,6 @@ export default function EntitySettingsPage() {
                     <Spinner className='size-8' />
                 </div>
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The entity you are looking for does not exist.'
-            />
         );
     }
 

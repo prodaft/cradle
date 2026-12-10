@@ -15,6 +15,7 @@ export default function TypeMappingPage() {
         data: typesPage,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery('get', '/mappings/', {
@@ -23,7 +24,8 @@ export default function TypeMappingPage() {
     const mappingType = typesPage?.results.find(
         (type) => type.class_name === className,
     );
-    const failed = isLoadFailure(error, typesPage);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, typesPage);
     const notFound = !isLoading && !mappingType;
 
     useDockPanelTab(
@@ -34,22 +36,22 @@ export default function TypeMappingPage() {
         !failed,
     );
 
+    if (failed) {
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+                notFoundMessage='The mapping type you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading) {
         return (
             <div className='flex h-full w-full items-center justify-center'>
                 <Spinner className='size-8' />
             </div>
-        );
-    }
-
-    if (failed) {
-        return (
-            <LoadError
-                error={error}
-                onRetry={refetch}
-                retrying={isFetching}
-                notFoundMessage='The mapping type you are looking for does not exist.'
-            />
         );
     }
 

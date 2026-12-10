@@ -210,6 +210,11 @@ class ReportTemplateRegistryTest(ReportTemplateTestCase):
             html,
         )
 
+    def test_html_reports_send_no_referrer(self):
+        html = HTMLPublish(anonymize=False).preview_html(get_branding(BUILTIN_TEMPLATE_ID))
+
+        self.assertIn('<meta name="referrer" content="no-referrer" />', html)
+
     def test_pack_fonts_cannot_link_outside_the_pack(self):
         outside = self.packs_root / "Brand-Black.otf"
         outside.write_bytes(b"secret")

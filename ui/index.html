@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="referrer" content="no-referrer" />
+        <link
+            rel="icon"
+            type="image/svg+xml"
+            href="/favicon-light.svg"
+            media="(prefers-color-scheme: dark)"
+        />
+        <link
+            rel="icon"
+            type="image/svg+xml"
+            href="/favicon-dark.svg"
+            media="(prefers-color-scheme: light)"
+        />
+        <title>CRADLE</title>
+        <script>
+            // Set the theme before first paint (next-themes only applies it after React renders).
+            (function () {
+                var t;
+                try {
+                    t = localStorage.getItem('ui-theme');
+                } catch (e) {}
+                if (t === 'system')
+                    t = matchMedia('(prefers-color-scheme: dark)').matches
+                        ? 'dark'
+                        : 'light';
+                if (t !== 'light') t = 'dark';
+                document.documentElement.setAttribute('data-theme', t);
+                document.documentElement.style.colorScheme = t;
+            })();
+        </script>
+    </head>
+    <body class="h-screen w-screen p-0 m-0 overflow-hidden">
+        <div id="app" class="contents"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
+</html>

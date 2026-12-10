@@ -10,13 +10,33 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useAuthActions } from '@/hooks/auth/use-auth';
+import { CradleEditor } from '@/lib/editor/enhancements';
+import {
+    sourceModeSetup,
+    sourceModeSyntaxHighlighting,
+} from '@/lib/editor/source-mode';
+import { cradleThemes } from '@/lib/editor/theme';
+import type { DialogRootChangeEventDetails } from '@base-ui/react/dialog';
 import { markdown } from '@codemirror/lang-markdown';
+import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { languages } from '@codemirror/language-data';
-import { EditorView } from '@codemirror/view';
-import { eclipse } from '@uiw/codemirror-theme-eclipse';
-import CodeMirror from '@uiw/react-codemirror';
+import { highlightSelectionMatches } from '@codemirror/search';
+import { EditorState, type Extension, Prec, StateEffect } from '@codemirror/state';
+import {
+    drawSelection,
+    EditorView,
+    highlightActiveLine,
+    lineNumbers,
+    placeholder,
+    rectangularSelection,
+} from '@codemirror/view';
+import { GFM } from '@lezer/markdown';
+import { additionalMarkdownSyntaxTags } from '@prosemark/core';
+import { vim } from '@replit/codemirror-vim';
+import { $api } from '@services/openapi/client';
 import { useTheme } from 'next-themes';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 /**
  * MarkdownEditorDialog component props
@@ -40,9 +60,89 @@ interface MarkdownEditorDialogProps {
     description?: string;
 }
 
-// Stable, like onChange (a state setter): the editor reconfigures whenever its
-// extensions or onChange change, so new ones each render would do it per keystroke.
-const extensions = [markdown({ codeLanguages: languages }), EditorView.lineWrapping];
+// Note source mode's language, without the note's file references
+const noteMarkdown = yamlFrontmatter({
+    content: markdown({
+        codeLanguages: languages,
+        extensions: [GFM, CradleEditor.extension(), additionalMarkdownSyntaxTags],
+    }),
+});
+
+const editorSize = EditorView.theme({
+    '&': { height: '400px' },
+    '.cm-scroller': { overflow: 'auto' },
+});
+
+/** The note editor's source mode as a controlled input. */
+function MarkdownSourceEditor({
+    value,
+    onChange,
+    labelledBy,
+    vimMode,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+    labelledBy: string;
+    vimMode: boolean;
+}): React.ReactElement {
+    const parentRef = useRef<HTMLDivElement>(null);
+    const viewRef = useRef<EditorView | null>(null);
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    const isDarkMode = useTheme().resolvedTheme === 'dark';
+
+    const extensions = useMemo(() => {
+        const exts: Extension[] = [
+            noteMarkdown,
+            sourceModeSetup,
+            sourceModeSyntaxHighlighting,
+            Prec.high(cradleThemes[isDarkMode ? 'dark' : 'light']),
+            highlightSelectionMatches(),
+            drawSelection(),
+            rectangularSelection(),
+            highlightActiveLine(),
+            lineNumbers(),
+            placeholder('Write your markdown content here...'),
+            EditorView.contentAttributes.of({ 'aria-labelledby': labelledBy }),
+            EditorView.updateListener.of((update) => {
+                if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+            }),
+            editorSize,
+        ];
+        return vimMode ? [vim(), ...exts] : exts;
+    }, [isDarkMode, labelledBy, vimMode]);
+    const initialRef = useRef({ value, extensions });
+
+    useEffect(() => {
+        const view = new EditorView({
+            state: EditorState.create({
+                doc: initialRef.current.value,
+                extensions: initialRef.current.extensions,
+            }),
+            parent: parentRef.current!,
+        });
+        viewRef.current = view;
+        return () => {
+            view.destroy();
+            viewRef.current = null;
+        };
+    }, []);
+
+    useEffect(() => {
+        viewRef.current?.dispatch({ effects: StateEffect.reconfigure.of(extensions) });
+    }, [extensions]);
+
+    useEffect(() => {
+        const view = viewRef.current;
+        if (view && value !== view.state.doc.toString()) {
+            view.dispatch({
+                changes: { from: 0, to: view.state.doc.length, insert: value },
+            });
+        }
+    }, [value]);
+
+    return <div ref={parentRef} />;
+}
 
 /**
  * MarkdownEditorDialog component - provides a markdown editor with syntax highlighting
@@ -87,9 +187,17 @@ export default function MarkdownEditorDialog({
     const [userInput, setUserInput] = useState(initialContent);
     const [noteTitle, setNoteTitle] = useState(title || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const isDarkMode = useTheme().resolvedTheme === 'dark';
     const titleFieldId = useId();
     const contentLabelId = useId();
+    const editorBoxRef = useRef<HTMLDivElement>(null);
+    const { isLoggedIn } = useAuthActions();
+    const { data: profile } = $api.useQuery(
+        'get',
+        '/users/{user_id}/',
+        { params: { path: { user_id: 'me' } } },
+        { enabled: isLoggedIn(), meta: { showErrorToast: false } },
+    );
+    const vimMode = !!profile?.vim_mode;
 
     useEffect(() => {
         if (open) {
@@ -114,8 +222,23 @@ export default function MarkdownEditorDialog({
         setNoteTitle(e.target.value);
     };
 
+    const handleOpenChange = (
+        nextOpen: boolean,
+        details: DialogRootChangeEventDetails,
+    ) => {
+        if (details.reason === 'escape-key') {
+            const { defaultPrevented, target } = details.event;
+            const inEditor = editorBoxRef.current?.contains(target as Node | null);
+            if (defaultPrevented || (vimMode && inEditor)) {
+                details.cancel();
+                return;
+            }
+        }
+        onOpenChange(nextOpen);
+    };
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{title ?? 'Note Snippet'}</DialogTitle>
@@ -138,17 +261,15 @@ export default function MarkdownEditorDialog({
                 {/* Editor Section */}
                 <Field>
                     <FieldTitle id={contentLabelId}>Content</FieldTitle>
-                    <div className='border border-border rounded-lg overflow-hidden'>
-                        <CodeMirror
-                            aria-labelledby={contentLabelId}
+                    <div
+                        ref={editorBoxRef}
+                        className='border border-border rounded-lg overflow-hidden'
+                    >
+                        <MarkdownSourceEditor
                             value={userInput}
                             onChange={setUserInput}
-                            theme={isDarkMode ? 'dark' : eclipse}
-                            height='400px'
-                            extensions={extensions}
-                            placeholder='Write your markdown content here...'
-                            className='text-base'
-                            width='100%'
+                            labelledBy={contentLabelId}
+                            vimMode={vimMode}
                         />
                     </div>
                 </Field>

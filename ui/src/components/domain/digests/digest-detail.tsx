@@ -115,6 +115,7 @@ export default function DigestDetail() {
         data: digest,
         isLoading,
         error,
+        failureReason,
         refetch,
         isFetching,
     } = $api.useQuery(
@@ -124,14 +125,18 @@ export default function DigestDetail() {
         {
             enabled: !!id,
             refetchInterval: (query) =>
-                query.state.data?.status === 'working' ? WORKING_REFETCH_MS : false,
+                query.state.data?.status === 'working' &&
+                !isLoadFailure(query.state.error, query.state.data)
+                    ? WORKING_REFETCH_MS
+                    : false,
             meta: {
                 showErrorToast: false,
             },
         },
     );
     const isWorking = digest?.status === 'working';
-    const failed = isLoadFailure(error, digest);
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, digest);
 
     const deleteDigest = useMutation({
         mutationFn: async () => {
@@ -178,7 +183,7 @@ export default function DigestDetail() {
             },
         },
         {
-            enabled: !!digest,
+            enabled: !!digest && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: isWorking ? WORKING_REFETCH_MS : false,
             meta: {
@@ -202,7 +207,7 @@ export default function DigestDetail() {
             },
         },
         {
-            enabled: !!digest,
+            enabled: !!digest && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: isWorking ? WORKING_REFETCH_MS : false,
             meta: {
@@ -373,7 +378,7 @@ export default function DigestDetail() {
     if (failed) {
         return (
             <LoadError
-                error={error}
+                error={loadError}
                 onRetry={refetch}
                 retrying={isFetching}
                 notFoundMessage='The digest you are looking for does not exist.'

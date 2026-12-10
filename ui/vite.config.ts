@@ -1,6 +1,6 @@
-import { sentryTanstackStart } from '@sentry/tanstackstart-react/vite';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import { tanstackStart } from '@tanstack/react-start/plugin/vite';
+import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'child_process';
 import dns from 'dns';
@@ -36,34 +36,28 @@ export default defineConfig(({ mode }) => {
     const sentryAuthToken = env.SENTRY_AUTH_TOKEN || process.env.SENTRY_AUTH_TOKEN;
     const sentryOrg = env.SENTRY_ORG || process.env.SENTRY_ORG;
     const sentryProject = env.SENTRY_PROJECT || process.env.SENTRY_PROJECT;
+    const sentryUpload = Boolean(sentryAuthToken && sentryOrg && sentryProject);
 
     return {
         base: '/',
         cacheDir: '.vite-cache',
         plugins: [
-            tanstackStart({
-                spa: { enabled: true },
-                client: { entry: 'entry-client.tsx' },
-                server: { entry: 'server.ts' },
-                start: { entry: 'start.ts' },
-                prerender: { failOnError: false },
-            }),
+            tanstackRouter({ autoCodeSplitting: true }),
             tailwindcss(),
             react(),
             ...(process.env.ANALYZE === '1' ? [visualizer()] : []),
-            ...(sentryAuthToken && sentryOrg && sentryProject
+            ...(sentryUpload
                 ? [
-                      sentryTanstackStart({
+                      sentryVitePlugin({
                           org: sentryOrg,
                           project: sentryProject,
                           authToken: sentryAuthToken,
+                          sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
                       }),
                   ]
                 : []),
         ],
-        build: {
-            sourcemap: true,
-        },
+        build: { sourcemap: sentryUpload ? 'hidden' : false },
         define: {
             __APP_VERSION_LABEL__: JSON.stringify(appVersionLabel),
         },

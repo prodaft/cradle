@@ -43,6 +43,7 @@ interface ActionsDropdownProps {
     relink: () => void;
     isFleeting: boolean;
     isAuthor: boolean;
+    canShare: boolean;
     share: () => void;
     publish: () => void;
     isSaving: boolean;
@@ -71,6 +72,7 @@ export default function ActionsDropdown({
     relink,
     isFleeting,
     isAuthor,
+    canShare,
     share,
     publish,
     isSaving,
@@ -218,24 +220,24 @@ export default function ActionsDropdown({
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>Note</DropdownMenuLabel>
+                        {canShare && (
+                            <DropdownMenuItem
+                                onClick={share}
+                                data-testid='share-note-menu-item'
+                            >
+                                <ShareNetworkIcon weight='bold' />
+                                <span className='flex-1'>Share</span>
+                            </DropdownMenuItem>
+                        )}
                         {isOwnFleetingNote && (
-                            <>
-                                <DropdownMenuItem
-                                    onClick={share}
-                                    data-testid='share-note-menu-item'
-                                >
-                                    <ShareNetworkIcon weight='bold' />
-                                    <span className='flex-1'>Share</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={publish}
-                                    data-testid='publish-menu-item'
-                                >
-                                    <PaperPlaneTiltIcon weight='bold' />
-                                    <span className='flex-1'>Publish</span>
-                                    {isSaving && <Spinner />}
-                                </DropdownMenuItem>
-                            </>
+                            <DropdownMenuItem
+                                onClick={publish}
+                                data-testid='publish-menu-item'
+                            >
+                                <PaperPlaneTiltIcon weight='bold' />
+                                <span className='flex-1'>Publish</span>
+                                {isSaving && <Spinner />}
+                            </DropdownMenuItem>
                         )}
                         {canUnpublish && (
                             <DropdownMenuItem

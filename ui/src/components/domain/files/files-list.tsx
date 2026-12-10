@@ -37,7 +37,6 @@ import { type DataTableColumnDef } from '@/lib/data-table';
 import { formatFileSize } from '@/lib/files';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
-import { useDroppable } from '@dnd-kit/core';
 import {
     ArrowClockwiseIcon,
     DotsThreeIcon,
@@ -96,10 +95,6 @@ export default function FilesList({
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
     const downloadFile = useFileDownload();
-
-    const { setNodeRef } = useDroppable({
-        id: 'files-droppable',
-    });
 
     const listQuery = useMemo((): ListQuery => {
         return Object.fromEntries(
@@ -515,7 +510,7 @@ export default function FilesList({
                     </div>
                 )}
 
-                <div ref={setNodeRef} className='grid grid-cols-1 gap-2'>
+                <div className='grid grid-cols-1 gap-2'>
                     <DataTable
                         table={table}
                         showViewOptions

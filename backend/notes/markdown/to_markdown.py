@@ -4,6 +4,7 @@ import random
 import re
 from typing import TYPE_CHECKING, Any, Dict, Tuple
 
+import exrex
 import mistune
 import yaml
 from mistune.block_parser import BlockParser
@@ -11,12 +12,15 @@ from mistune.core import BlockState, InlineState
 from mistune.inline_parser import InlineParser
 from mistune.plugins.table import table
 from mistune.renderers.markdown import MarkdownRenderer as BaseMarkdownRenderer
-from xeger import Xeger
 
 from .utils import entry_link_plugin, footnote_plugin, load_frontmatter, split_frontmatter
 
 if TYPE_CHECKING:
     from entries.models import EntryClass
+
+# exrex 0.12.0 generates nothing for \S and \D; 0.13.0 adds these entries, so drop this once on 0.13.
+for _category, _pattern in ((exrex.sre_parse.CATEGORY_NOT_SPACE, r"\S"), (exrex.sre_parse.CATEGORY_NOT_DIGIT, r"\D")):
+    exrex.CATEGORIES.setdefault(_category, [chr(c) for c in range(256) if re.match(_pattern, chr(c))])
 
 
 class BlankLinePreservingBlockParser(BlockParser):
@@ -28,12 +32,16 @@ class BlankLinePreservingBlockParser(BlockParser):
         return m.end()
 
 
+def _sample(pattern: str) -> str:
+    """A random string matching ``pattern``, each repeat at most 15 longer than its minimum."""
+    return exrex.getone(pattern, limit=16)
+
+
 class Anonymizer:
     """Maps entry link values to anonymized replacements for reports."""
 
     def __init__(self):
         self.value_map = {}
-        self.x = Xeger(limit=16)
 
     def anonymize(self, entry_class: "EntryClass", orig_value: str) -> str:
         """Generate anonymized value based on entry class rules."""
@@ -46,18 +54,18 @@ class Anonymizer:
             if options:
                 value = random.choice(options)
             else:
-                value = self.x.xeger(r"\w{16}")
+                value = _sample(r"\w{16}")
         elif entry_class.prefix:
             value = f"{entry_class.prefix}{random.randint(1, 1000)}"
 
         elif entry_class.generative_regex:
-            value = self.x.xeger(entry_class.generative_regex)
+            value = _sample(entry_class.generative_regex)
 
         elif entry_class.regex:
-            value = self.x.xeger(entry_class.regex)
+            value = _sample(entry_class.regex)
 
         else:
-            value = self.x.xeger(r"\w{16}")  # TODO: Pick random word instead
+            value = _sample(r"\w{16}")  # TODO: Pick random word instead
 
         self.value_map[key] = value
         return value

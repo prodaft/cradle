@@ -21,6 +21,10 @@ import {
     referenceLinkSyntax,
 } from '@/lib/editor/reference-links';
 import { renderedCopy } from '@/lib/editor/rendered-copy';
+import {
+    sourceModeSetup,
+    sourceModeSyntaxHighlighting,
+} from '@/lib/editor/source-mode';
 import { codemirrorEditorSyncPeerExtensions } from '@/lib/editor/sync/codemirror-peer';
 import {
     connectLiveNote,
@@ -38,35 +42,15 @@ import { handleLinkClick } from '@/lib/editor/text-editor';
 import { cradleThemes } from '@/lib/editor/theme';
 import { titleLineExtension } from '@/lib/editor/title-line';
 import { logger } from '@/lib/logger';
-import {
-    acceptCompletion,
-    autocompletion,
-    closeBrackets,
-    closeBracketsKeymap,
-} from '@codemirror/autocomplete';
-import {
-    defaultKeymap,
-    history,
-    historyKeymap,
-    indentWithTab,
-} from '@codemirror/commands';
+import { acceptCompletion, autocompletion } from '@codemirror/autocomplete';
 import { markdown } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
-import {
-    bracketMatching,
-    foldKeymap,
-    HighlightStyle,
-    indentOnInput,
-    syntaxHighlighting,
-} from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { lintKeymap } from '@codemirror/lint';
 import {
     getSearchQuery,
     highlightSelectionMatches,
     openSearchPanel,
     search,
-    searchKeymap,
     searchPanelOpen,
     SearchQuery,
     setSearchQuery,
@@ -87,13 +71,11 @@ import {
     rectangularSelection,
     ViewPlugin,
 } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
 import { GFM } from '@lezer/markdown';
 import {
     additionalMarkdownSyntaxTags,
     baseSyntaxHighlights,
     clickLinkHandler,
-    markdownTags,
     prosemarkBaseThemeSetup,
     prosemarkBasicSetup,
     prosemarkMarkdownSyntaxExtensions,
@@ -258,89 +240,9 @@ const readOnlyFocus = [
     EditorView.theme({ '.cm-cursorLayer': { display: 'none' } }),
 ];
 
-// The CodeMirror basics prosemarkBasicSetup() gives rich mode, for source mode, which
-// has no prosemark: all but its fold gutter (source mode shows line numbers), its
-// formatting keys and its drop cursor, which never shows (the dock handles dragover
-// before the editor). Both modes add autocompletion, which brings its own keymap.
-const sourceModeSetup = [
-    history(),
-    indentOnInput(),
-    bracketMatching(),
-    closeBrackets(),
-    keymap.of([
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...searchKeymap,
-        ...historyKeymap,
-        ...foldKeymap,
-        ...lintKeymap,
-        indentWithTab,
-    ]),
-    EditorView.lineWrapping,
-];
-
 // Vim's `:w` is one command for every editor, so it saves the one it was typed in.
 const vimSaves = new WeakMap<EditorView, () => void>();
 Vim.defineEx('write', 'w', (cm: CodeMirror) => vimSaves.get(cm.cm6)?.());
-
-const sourceModeSyntaxHighlighting = syntaxHighlighting(
-    HighlightStyle.define([
-        { tag: markdownTags.headerMark, color: 'var(--pm-header-mark-color)' },
-        { tag: markdownTags.listMark, color: 'var(--pm-header-mark-color)' },
-        { tag: tags.strong, fontWeight: 'bold' },
-        { tag: tags.emphasis, fontStyle: 'italic' },
-        { tag: tags.strikethrough, textDecoration: 'line-through' },
-        { tag: tags.meta, color: 'var(--pm-muted-color)' },
-        { tag: tags.comment, color: 'var(--pm-syntax-comment)' },
-        { tag: markdownTags.escapeMark, color: 'var(--pm-muted-color)' },
-        { tag: tags.monospace, color: 'var(--pm-syntax-keyword)' },
-        {
-            tag: markdownTags.linkURL,
-            color: 'var(--pm-link-color)',
-            textDecoration: 'underline',
-        },
-        { tag: tags.link, color: 'var(--pm-syntax-link)' },
-        { tag: tags.keyword, color: 'var(--pm-syntax-keyword)' },
-        {
-            tag: [
-                tags.atom,
-                tags.bool,
-                tags.url,
-                tags.contentSeparator,
-                tags.labelName,
-            ],
-            color: 'var(--pm-syntax-atom)',
-        },
-        { tag: [tags.literal, tags.inserted], color: 'var(--pm-syntax-literal)' },
-        { tag: [tags.string, tags.deleted], color: 'var(--pm-syntax-string)' },
-        {
-            tag: [tags.regexp, tags.escape, tags.special(tags.string)],
-            color: 'var(--pm-syntax-regexp)',
-        },
-        {
-            tag: tags.definition(tags.variableName),
-            color: 'var(--pm-syntax-definition-variable)',
-        },
-        {
-            tag: tags.local(tags.variableName),
-            color: 'var(--pm-syntax-local-variable)',
-        },
-        {
-            tag: [tags.typeName, tags.namespace],
-            color: 'var(--pm-syntax-type-namespace)',
-        },
-        { tag: tags.className, color: 'var(--pm-syntax-class-name)' },
-        {
-            tag: [tags.special(tags.variableName), tags.macroName],
-            color: 'var(--pm-syntax-special-variable-macro)',
-        },
-        {
-            tag: tags.definition(tags.propertyName),
-            color: 'var(--pm-syntax-definition-property)',
-        },
-        { tag: tags.invalid, color: 'var(--pm-syntax-invalid)' },
-    ]),
-);
 
 const RichEditor = forwardRef<RichEditorRef, RichEditorProps>(function RichEditor(
     {

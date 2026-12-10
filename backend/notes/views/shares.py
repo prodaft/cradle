@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from access.enums import AccessType
 from core.openapi import get_error_responses
+from management.settings import system_settings
 from notifications.models import NoteSharedNotification
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
@@ -22,6 +23,7 @@ from ..exceptions import (
     NoteNotFoundException,
     NotesErrorCodes,
     ShareLinkNotFoundException,
+    SharingDisabledException,
 )
 from ..models import Note, NoteShare
 from ..serializers import (
@@ -31,11 +33,23 @@ from ..serializers import (
     NoteShareUpdateSerializer,
 )
 
-SHARE_ERRORS = (NotesErrorCodes.NOTE_NOT_FOUND, NotesErrorCodes.NOTE_NOT_FLEETING, NotesErrorCodes.CANNOT_EDIT_NOTE)
+SHARE_ERRORS = (
+    NotesErrorCodes.SHARING_DISABLED,
+    NotesErrorCodes.NOTE_NOT_FOUND,
+    NotesErrorCodes.NOTE_NOT_FLEETING,
+    NotesErrorCodes.CANNOT_EDIT_NOTE,
+)
+
+
+def require_sharing() -> None:
+    """Raise if note sharing is turned off in the system settings."""
+    if not system_settings.notes.allow_sharing:
+        raise SharingDisabledException()
 
 
 def get_shareable_note(user: CradleUser, note_id: UUID, lock: bool = False) -> Note:
-    """Return the fleeting note ``user`` wrote, raising if it is missing, published or someone else's."""
+    """Return the fleeting note ``user`` wrote; raise if sharing is off or it is missing, published or someone else's."""
+    require_sharing()
     notes = Note.objects.select_for_update() if lock else Note.objects
     note = notes.filter(id=note_id).first()
     if note is None or not note.has_read_access(user):
@@ -149,7 +163,9 @@ class NoteShareLinkDetail(APIView):
         request=NoteShareJoinSerializer,
         responses={
             200: NoteShareUpdateSerializer,
-            **get_error_responses(NotesErrorCodes.SHARE_LINK_NOT_FOUND, include_validation_error=True),
+            **get_error_responses(
+                NotesErrorCodes.SHARING_DISABLED, NotesErrorCodes.SHARE_LINK_NOT_FOUND, include_validation_error=True
+            ),
         },
     )
 )
@@ -159,6 +175,7 @@ class NoteShareJoin(APIView):
     serializer_class = NoteShareJoinSerializer
 
     def post(self, request: Request, note_id: UUID) -> Response:
+        require_sharing()
         user = cast(CradleUser, request.user)
         serializer = NoteShareJoinSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

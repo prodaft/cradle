@@ -6,7 +6,7 @@
  * In production with a DSN, errors (and warnings with meta.important) are forwarded to Sentry.
  */
 
-import * as Sentry from '@sentry/tanstackstart-react';
+import * as Sentry from '@sentry/react';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -26,7 +26,7 @@ const sentryLoggerWarning = {
 };
 
 function shouldForwardLoggerToSentry(): boolean {
-    if (typeof window === 'undefined' || !import.meta.env.VITE_SENTRY_DSN) return false;
+    if (!import.meta.env.VITE_SENTRY_DSN) return false;
     return import.meta.env.PROD;
 }
 

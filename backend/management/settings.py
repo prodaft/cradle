@@ -31,6 +31,11 @@ class NotesSettings(BaseSettingsSection):
         """Whether to auto-create entry classes from note content."""
         return self.get("allow_dynamic_entry_class_creation", False)
 
+    @property
+    def allow_sharing(self):
+        """Whether authors can share fleeting notes through links; while off, existing shares grant no access."""
+        return self.get("allow_sharing", True)
+
 
 class UserSettings(BaseSettingsSection):
     """User registration and confirmation settings."""

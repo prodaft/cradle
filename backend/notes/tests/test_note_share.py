@@ -1,9 +1,11 @@
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from entries.models import Entry
 from history.enums import EventType
 from history.models import HistoryEvent
+from management.models import Setting
 from notifications.models import NoteSharedNotification
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
@@ -53,6 +55,12 @@ class NoteShareTest(NotesTestCase):
             format="json",
             **_headers(as_user or self.user),
         )
+
+    def set_sharing(self, allowed):
+        Setting.objects.update_or_create(key="notes.allow_sharing", defaults={"value": allowed})
+        # Setting clears its cache key on commit, which never comes inside a TestCase.
+        cache.delete("setting:notes.allow_sharing")
+        self.addCleanup(cache.delete, "setting:notes.allow_sharing")
 
     def share_events(self):
         events = HistoryEvent.objects.filter(object_id=str(self.note.id), type=EventType.SHARE).order_by("created_at")
@@ -268,3 +276,78 @@ class NoteShareTest(NotesTestCase):
                 ("other", "joined through a read-write share link"),
             ],
         )
+
+    def test_turning_sharing_off_suspends_existing_shares(self):
+        admin = CradleUser.objects.create_user(
+            username="admin", password="admin", email="admin@example.com", role=UserRoles.ADMIN
+        )
+        self.share(self.other, "read-write")
+        self.share(admin, "read")
+        detail_url = reverse("note_detail", kwargs={"note_id": self.note.id})
+
+        self.set_sharing(False)
+
+        self.assertFalse(self.note.has_read_access(self.other))
+        self.assertFalse(self.note.has_write_access(self.other))
+        self.assertFalse(Note.objects.accessible(self.other).filter(id=self.note.id).exists())
+        self.assertFalse(Note.objects.accessible(admin).filter(id=self.note.id).exists())
+        self.assertEqual(self.client.get(detail_url, **_headers(self.other)).status_code, 404)
+        self.assertTrue(self.note.has_write_access(self.user))
+        self.assertTrue(Note.objects.accessible(self.user).filter(id=self.note.id).exists())
+        self.assertEqual(NoteShare.objects.filter(note=self.note).count(), 2)
+
+        self.set_sharing(True)
+
+        self.assertTrue(self.note.has_write_access(self.other))
+        self.assertTrue(Note.objects.accessible(admin).filter(id=self.note.id).exists())
+        self.assertEqual(self.client.get(detail_url, **_headers(self.other)).status_code, 200)
+
+    def test_turning_sharing_off_refuses_every_share_endpoint(self):
+        third = CradleUser.objects.create_user(
+            username="third", password="third", email="third@example.com", is_active=True, email_confirmed=True
+        )
+        link = self.create_link("read").json()
+        self.join(link["token"])
+        events_before = self.share_events()
+
+        self.set_sharing(False)
+
+        note = {"note_id": self.note.id}
+        responses = [
+            self.create_link("read"),
+            self.client.get(reverse("note_share_link_list", kwargs=note), **_headers(self.user)),
+            self.client.get(reverse("note_share_list", kwargs=note), **_headers(self.user)),
+            self.client.delete(
+                reverse("note_share_link_detail", kwargs={**note, "link_id": link["id"]}), **_headers(self.user)
+            ),
+            self.update_share(self.other, "none"),
+            self.join(link["token"], as_user=third),
+        ]
+
+        self.assertEqual([r.status_code for r in responses], [403] * len(responses))
+        self.assertEqual({r.data["code"] for r in responses}, {"SHARING_DISABLED"})
+        self.assertEqual(NoteShareLink.objects.filter(note=self.note).count(), 1)
+        self.assertEqual(
+            list(NoteShare.objects.filter(note=self.note).values_list("user__username", flat=True)), ["other"]
+        )
+        self.assertEqual(self.share_events(), events_before)
+
+    def test_detail_says_whether_the_user_can_share(self):
+        self.share(self.other, "read-write")
+        url = reverse("note_detail", kwargs={"note_id": self.note.id})
+
+        def can_share(user):
+            response = self.client.get(url, **_headers(user))
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()["can_share"]
+
+        self.assertIs(can_share(self.user), True)
+        self.assertIs(can_share(self.other), False)
+
+        self.set_sharing(False)
+        self.assertIs(can_share(self.user), False)
+
+        self.set_sharing(True)
+        self.note.fleeting = False
+        self.note.save()
+        self.assertIs(can_share(self.user), False)

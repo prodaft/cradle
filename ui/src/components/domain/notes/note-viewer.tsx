@@ -40,7 +40,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { apiKey, queryKeys } from '@/hooks/query';
-import { getDisplayMessage, isLoadFailure, parseAPIError } from '@/lib/api';
+import {
+    getDisplayMessage,
+    isLoadFailure,
+    parseAPIError,
+    parseQueryError,
+} from '@/lib/api';
 import { CradleEditor } from '@/lib/editor/enhancements';
 import extractHeaderHierarchy, { HeaderNode } from '@/lib/editor/outline';
 import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connection';
@@ -374,11 +379,21 @@ export default function NoteViewer() {
         if (!shareToken || !noteId || joinedTokenRef.current === shareToken) return;
         joinedTokenRef.current = shareToken;
         void (async () => {
-            const { error } = await fetchClient.POST('/notes/{note_id}/shares/join/', {
-                params: { path: { note_id: noteId } },
-                body: { token: shareToken },
-            });
-            if (error) toast.error('This share link is invalid or no longer active.');
+            const { error, response } = await fetchClient.POST(
+                '/notes/{note_id}/shares/join/',
+                {
+                    params: { path: { note_id: noteId } },
+                    body: { token: shareToken },
+                },
+            );
+            if (error) {
+                const parsed = parseQueryError({ response, error });
+                toast.error(
+                    parsed.code === 'SHARING_DISABLED'
+                        ? parsed.detail
+                        : 'This share link is invalid or no longer active.',
+                );
+            }
             const { share: _share, ...rest } = search;
             router.navigate({
                 to: location.pathname as any,
@@ -392,6 +407,7 @@ export default function NoteViewer() {
         data: noteData,
         isLoading,
         error: noteError,
+        failureReason: noteFailureReason,
         refetch: refetchNote,
         isFetching: isFetchingNote,
     } = $api.useQuery(
@@ -410,8 +426,9 @@ export default function NoteViewer() {
         },
     );
 
-    const failed = isLoadFailure(noteError, noteData);
-    const isRestricted = failed && noteError?.status === 403;
+    const loadError = noteError ?? noteFailureReason;
+    const failed = isLoadFailure(loadError, noteData);
+    const isRestricted = failed && loadError?.status === 403;
 
     const loggedOpenRef = useRef<string | null>(null);
     const openedNoteId = noteData?.id;
@@ -461,6 +478,7 @@ export default function NoteViewer() {
     const isWritable = permissionSource?.permission === 'read-write';
     const isEditing = enableEditing && isWritable;
     const isAuthor = Boolean(userId) && permissionSource?.created_by?.id === userId;
+    const canShare = permissionSource?.can_share === true;
 
     const tabPresence = useMemo((): DockPanelTabPresence | null => {
         const [first] = liveUsers;
@@ -866,23 +884,23 @@ export default function NoteViewer() {
         );
     };
 
+    if (failed && !shareToken) {
+        if (isRestricted) return <RestrictedNote noteId={noteId} />;
+        return (
+            <LoadError
+                error={loadError}
+                onRetry={refetchNote}
+                retrying={isFetchingNote}
+                notFoundMessage='The note you are looking for does not exist.'
+            />
+        );
+    }
+
     if (isLoading || shareToken) {
         return (
             <div className='flex items-center justify-center h-full w-full py-8'>
                 <Spinner className='size-10' />
             </div>
-        );
-    }
-
-    if (failed) {
-        if (isRestricted) return <RestrictedNote noteId={noteId} />;
-        return (
-            <LoadError
-                error={noteError}
-                onRetry={refetchNote}
-                retrying={isFetchingNote}
-                notFoundMessage='The note you are looking for does not exist.'
-            />
         );
     }
 
@@ -912,6 +930,7 @@ export default function NoteViewer() {
                                 relink={relink}
                                 isFleeting={isFleeting}
                                 isAuthor={isAuthor}
+                                canShare={canShare}
                                 share={() => setIsShareOpen(true)}
                                 publish={publish}
                                 isSaving={isSaving}
@@ -1088,7 +1107,7 @@ export default function NoteViewer() {
                 confirmLabel='Unpublish'
                 onConfirm={unpublish}
             />
-            {isFleeting && isAuthor && (
+            {canShare && (
                 <ShareNoteDialog
                     open={isShareOpen}
                     onOpenChange={setIsShareOpen}

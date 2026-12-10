@@ -14,8 +14,8 @@ simple steps to get up and running.
 
 Before you begin, ensure you have the following installed:
 
-- **Docker** (version 20.10+)
-- **Docker Compose** (version 2.0+)
+- **Docker Engine** (version 29+; older release lines no longer get updates)
+- **Docker Compose** plugin (`docker compose`)
 - **Git**
 
 {{< callout emoji="🐋" >}} **Tip:** If you don’t have Docker installed, download
@@ -35,6 +35,13 @@ Change into the newly cloned repository:
 cd cradle
 ```
 
+### Generate a Secret Key and an Admin Password
+Write a random secret key and admin password to a `.env` file, which Docker
+Compose reads:
+```sh
+printf 'SECRET_KEY=%s\nCRADLE_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > .env
+```
+
 ### Start the Demo Environment
 Launch the demo using Docker Compose with the pre-configured demo file:
 ```sh
@@ -51,9 +58,9 @@ http://localhost:8000
 You should see the CRADLE login page.
 
 ### Log In to the Application
-Use the default credentials to log in:
+Log in with these credentials:
 - **Username:** admin
-- **Password:** admin
+- **Password:** the `CRADLE_ADMIN_PASSWORD` from `.env`
 
 ### Check-Out The User Guide
 

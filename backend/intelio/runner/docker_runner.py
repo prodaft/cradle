@@ -4,11 +4,12 @@ The Celery worker calls :func:`run_enricher_container` instead of invoking
 ``enricher.enrich()`` directly.  The function:
 
 1. Serializes ORM data to a JSON job payload.
-2. Writes the payload to a host temp file and mounts it read-only at ``/job.json``.
-3. Starts a short-lived Docker container with ``--network none`` (or the
-   ``enricher_external`` network for internet-capable enrichers).
-4. Captures stdout and parses it as an :class:`~.serializers.EnricherResult`.
-5. Applies the result to the database (creates ``Entry`` / ``Relation`` rows,
+2. Starts a short-lived Docker container with ``--network none`` (or the
+   ``enricher_external`` network for internet-capable enrichers) and writes the
+   payload to its stdin. Nothing is mounted, so this also works when the worker
+   itself runs in a container, where its paths don't exist on the Docker host.
+3. Captures stdout and parses it as an :class:`~.serializers.EnricherResult`.
+4. Applies the result to the database (creates ``Entry`` / ``Relation`` rows,
    appends warnings/errors to the ``EnrichmentRequest``).
 
 The container image is ``<ENRICHER_DOCKER_IMAGE_PREFIX>/<slug>`` (see
@@ -19,8 +20,7 @@ available inside the container.
 """
 
 import logging
-import os
-import tempfile
+import socket
 
 import requests.exceptions
 from django.conf import settings
@@ -100,6 +100,13 @@ def _apply_result(
         request.append_error(error, enricher_type)
 
 
+def _write_and_close(attached, data: bytes) -> None:
+    """Write ``data`` to a container's attached stdin, then close it so the enricher reads to the end."""
+    sock = getattr(attached, "_sock", attached)
+    sock.sendall(data)
+    sock.shutdown(socket.SHUT_WR)
+
+
 def run_enricher_container(
     enricher_type: str,
     enricher_settings: dict,
@@ -169,8 +176,8 @@ def run_enricher_container(
     import docker.errors
 
     client = docker.from_env()
-    job_path: str | None = None
     container = None
+    stdin = None
     raw_output: bytes = b""
     try:
         try:
@@ -179,24 +186,13 @@ def run_enricher_container(
             logger.info("Enricher image %r not present locally; pulling", image)
             client.images.pull(image)
 
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            suffix=".json",
-            delete=False,
-        ) as job_file:
-            job_path = job_file.name
-            job_file.write(job_json)
-        os.chmod(job_path, 0o644)
-
-        volumes = {job_path: {"bind": "/job.json", "mode": "ro"}}
         create_kw = dict(
             image=image,
             network_mode=network_mode,
             mem_limit=mem_limit,
             cpu_quota=cpu_quota,
             environment={},
-            volumes=volumes,
+            stdin_open=True,
             read_only=True,
             cap_drop=["ALL"],
             security_opt=["no-new-privileges:true"],
@@ -204,7 +200,9 @@ def run_enricher_container(
         )
 
         container = client.containers.create(**create_kw)
+        stdin = container.attach_socket(params={"stdin": 1, "stream": 1})
         container.start()
+        _write_and_close(stdin, job_json.encode())
 
         wait_result: dict = {}
         try:
@@ -236,15 +234,12 @@ def run_enricher_container(
 
         raw_output = container.logs(stdout=True, stderr=False)
     finally:
+        if stdin is not None:
+            getattr(stdin, "_response", stdin).close()
         if container is not None:
             try:
                 container.remove(force=True)
             except docker.errors.APIError:
-                pass
-        if job_path:
-            try:
-                os.unlink(job_path)
-            except OSError:
                 pass
         client.close()
 

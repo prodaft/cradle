@@ -54,7 +54,8 @@ under `/reports/templates/`.
 System packs keep templates out of the database and the repository, for example
 proprietary branding kept in a private repository and mounted into the
 deployment. Set `REPORT_TEMPLATES_DIRS` to a comma-separated list of
-directories. Each sub-directory holding a `manifest.json` is one template, and
+directories, readable by the backend's `cradle` user (uid 10001). Each
+sub-directory holding a `manifest.json` is one template, and
 its name (lowercase letters, digits, `-` and `_`) is the template ID:
 
 ```
@@ -103,6 +104,12 @@ a reader's browser fetches nothing when opening one: no remote `url()` or
 `@import` in a stylesheet, and no remote image in a note. The PDF renderer
 likewise loads only `data:` URIs, so both formats look the same.
 
+Links in a report send no `Referer`, so a site opened from one doesn't learn
+which Cradle instance the reader came from. HTML reports set the policy themselves, and
+`docker/nginx.conf` sends `Referrer-Policy: no-referrer` with every file it
+serves from storage, which also covers HTML reports published before the
+template set it.
+
 ### The built-in template
 The built-in template's branding comes from the `REPORT_BRANDING` setting,
 which the Docker settings read from environment variables:
@@ -120,7 +127,8 @@ which the Docker settings read from environment variables:
 | `REPORT_BRANDING_FONT_DIR` | Directory of font files named `<Family>-<Style>.otf` (or `.ttf`, `.woff`, `.woff2`), for example `Brand-SemiBoldItalic.otf`. The fonts are embedded in both HTML and PDF reports. |
 | `REPORT_BRANDING_FONT_FAMILY` | Which family in the font directory to use. Defaults to the first one found. |
 
-Asset paths must be readable by the backend container. Images and fonts are
+Asset paths must be readable by the backend container's `cradle` user
+(uid 10001). Images and fonts are
 embedded in the report, so neither format depends on server paths. The PDF
 renderer loads only `data:` URIs, so notes cannot pull in remote URLs or local
 files. Embedded fonts can be extracted from HTML reports, so check that a font's
