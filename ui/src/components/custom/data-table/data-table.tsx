@@ -3,6 +3,7 @@ import * as React from 'react';
 
 import { DataTablePagination } from '@/components/custom/data-table/data-table-pagination';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -55,6 +56,10 @@ interface DataTableProps<TData extends object> extends React.ComponentProps<'div
         cell: Cell<DataTableFeatures, TData, unknown>,
     ) => React.TdHTMLAttributes<HTMLTableCellElement> | undefined;
     emptyMessage?: string;
+    /** Why the rows failed to load; shown in place of `emptyMessage` while no rows are shown. */
+    error?: unknown;
+    onRetry?: () => void;
+    retrying?: boolean;
 }
 
 export function DataTable<TData extends object>({
@@ -75,6 +80,9 @@ export function DataTable<TData extends object>({
     getRowClassName,
     getCellProps,
     emptyMessage = 'No results.',
+    error,
+    onRetry,
+    retrying,
     children,
     className,
     ...props
@@ -90,8 +98,10 @@ export function DataTable<TData extends object>({
         onRowClick?.(row);
     };
 
+    const showError = error != null && !table.getRowModel().rows.length;
+
     const tableSection =
-        isLoading && loadingPlaceholder ? (
+        isLoading && loadingPlaceholder && !showError ? (
             loadingPlaceholder
         ) : (
             <div className='overflow-x-auto overflow-y-hidden rounded-md border bg-table-header'>
@@ -120,7 +130,22 @@ export function DataTable<TData extends object>({
                         ))}
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
+                        {showError ? (
+                            <TableRow>
+                                <TableCell
+                                    colSpan={table.getAllColumns().length}
+                                    className='p-0'
+                                >
+                                    <SectionLoadError
+                                        title="Couldn't load the list"
+                                        error={error}
+                                        onRetry={onRetry}
+                                        retrying={retrying}
+                                        className='min-h-24 flex-none gap-3 border-0 py-8 md:p-8'
+                                    />
+                                </TableCell>
+                            </TableRow>
+                        ) : isLoading ? (
                             Array.from({ length: 8 }).map((_, rowIdx) => (
                                 <TableRow key={rowIdx} className={rowHeightClass}>
                                     {table.getAllColumns().map((col, colIdx) => {

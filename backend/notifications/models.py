@@ -10,7 +10,7 @@ from django.db import models, transaction
 from django.db.models import Q, QuerySet
 from django_lifecycle import AFTER_CREATE, BEFORE_CREATE, LifecycleModel, hook
 
-from access.enums import AccessType
+from access.enums import AccessRequestOutcome, AccessType
 from access.models import Access
 from entries.models import Entry
 from mail.models import (
@@ -229,32 +229,49 @@ class AccessRequestNotification(MessageNotification):
         entities: QuerySet[Entry],
         access_types: set[AccessType],
         message: Callable[[Entry], str],
-    ) -> None:
+    ) -> AccessRequestOutcome:
         """Ask for ``access_types`` to whichever of ``entities`` the user lacks it for (see ``notify_granters``)."""
-        missing = Access.objects.inaccessible_entries(requesting_user, entities, access_types)
-        cls.notify_granters(requesting_user, missing.select_related("entry_class", "team"), message)
+        missing = list(
+            Access.objects.inaccessible_entries(requesting_user, entities, access_types).select_related(
+                "entry_class", "team"
+            )
+        )
+        if not missing:
+            return AccessRequestOutcome.HAS_ACCESS
+        return cls.notify_granters(requesting_user, missing, message)
 
     @classmethod
     def notify_granters(
         cls, requesting_user: CradleUser, entities: Iterable[Entry], message: Callable[[Entry], str]
-    ) -> None:
+    ) -> AccessRequestOutcome:
         """Notify everyone who decides access to ``entities`` that ``requesting_user`` asked for it.
 
         Each recipient (see ``teams.rules.access_request_recipients``) gets one notification per entity, saved on its
         own so its broadcast hook runs, and one email listing them all. An entity whose request the recipient has not
         read yet is skipped, so asking again does not notify twice.
         """
+        unread_skipped = False
         requested: dict[CradleUser, list[Entry]] = {}
         with transaction.atomic():
             for entity in entities:
-                unread = cls.objects.filter(requesting_user=requesting_user, entity=entity, is_unread=True)
-                for recipient in access_request_recipients(entity).exclude(id__in=unread.values("user_id")):
+                unread_by = set(
+                    cls.objects.filter(requesting_user=requesting_user, entity=entity, is_unread=True).values_list(
+                        "user_id", flat=True
+                    )
+                )
+                for recipient in access_request_recipients(entity):
+                    if recipient.id in unread_by:
+                        unread_skipped = True
+                        continue
                     cls.objects.create(
                         user=recipient, requesting_user=requesting_user, entity=entity, message=message(entity)
                     )
                     requested.setdefault(recipient, []).append(entity)
             for recipient, recipient_entities in requested.items():
                 transaction.on_commit(AccessRequestMail(recipient, requesting_user, recipient_entities).dispatch_safely)
+        if requested:
+            return AccessRequestOutcome.SENT
+        return AccessRequestOutcome.ALREADY_REQUESTED if unread_skipped else AccessRequestOutcome.NO_GRANTERS
 
 
 class TeamMembershipNotification(MessageNotification):

@@ -61,5 +61,11 @@ export default function TypeMappingPage() {
         );
     }
 
-    return <TypeMappingsEditor id={mappingType.class_name} name={mappingType.name} />;
+    return (
+        <TypeMappingsEditor
+            key={mappingType.class_name}
+            id={mappingType.class_name}
+            name={mappingType.name}
+        />
+    );
 }

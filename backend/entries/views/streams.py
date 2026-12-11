@@ -86,6 +86,7 @@ class EntityListStreamView(APIView):
             **get_error_responses(
                 EntriesErrorCodes.ADMIN_ONLY_VIEW_COUNT,
                 CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
             ),
         },
     ),
@@ -102,7 +103,7 @@ class EntryClassListStreamView(APIView):
         qs = EntryClass.objects.prefetch_related("children", "teams")
         if validate_bool_param(request.query_params.get("show_count"), "show_count"):
             if not request.user.is_admin:
-                raise AdminOnlyViewCountException(detail="Only administrators can view the entry class count.")
+                raise AdminOnlyViewCountException(detail="Only administrators can view entry counts.")
             qs = qs.annotate(entry_count=Count("entries"))
 
         qs = EntryClassFilter(request.GET, queryset=qs).qs

@@ -6,6 +6,7 @@ import {
 import SnippetList, {
     SnippetListRef,
 } from '@/components/base/snippet-list/snippet-list';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -19,11 +20,12 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { queryKeys } from '@/hooks/query';
+import { parseQueryError } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {} from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import * as z from 'zod';
 
 interface AccountEditorFormProps {
@@ -46,15 +48,19 @@ export default function AccountEditorForm({ target = 'me' }: AccountEditorFormPr
     const [isTemplateOpen, setIsTemplateOpen] = useState(false);
     const [noteTemplateContent, setNoteTemplateContent] = useState('');
 
-    const { data: userSettings } = $api.useQuery(
+    const {
+        data: userSettings,
+        error: settingsError,
+        failureReason,
+        refetch: refetchSettings,
+        isFetching: isSettingsFetching,
+    } = $api.useQuery(
         'get',
         '/users/{user_id}/',
         { params: { path: { user_id: target } } },
-        {
-            enabled: !!target,
-            meta: { suppressNotification: true },
-        },
+        { enabled: !!target },
     );
+    const loadError = settingsError ?? failureReason;
 
     const saveSettings = $api.useMutation('patch', '/users/{user_id}/', {
         meta: {
@@ -68,10 +74,7 @@ export default function AccountEditorForm({ target = 'me' }: AccountEditorFormPr
             'get',
             '/users/{user_id}/default-note-template/',
             { params: { path: { user_id: target } } },
-            {
-                enabled: false,
-                meta: { suppressNotification: true },
-            },
+            { enabled: false, retry: false },
         );
 
     const saveNoteTemplate = $api.useMutation(
@@ -113,10 +116,24 @@ export default function AccountEditorForm({ target = 'me' }: AccountEditorFormPr
 
     const openNoteTemplateDialog = async () => {
         const { data: noteTemplate, error } = await refetchNoteTemplate();
-        if (error) return;
+        if (error) {
+            toast.error(parseQueryError(error).detail);
+            return;
+        }
         setNoteTemplateContent(noteTemplate?.template ?? '');
         setIsTemplateOpen(true);
     };
+
+    if (!userSettings && loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load your editor settings"
+                error={loadError}
+                onRetry={refetchSettings}
+                retrying={isSettingsFetching}
+            />
+        );
+    }
 
     return (
         <>

@@ -10,6 +10,7 @@ export interface PendingOAuth {
     action: OAuthAction;
     provider: string;
     returnPath: string;
+    state?: string;
 }
 
 const PENDING_KEY = 'oauth_pending';
@@ -34,9 +35,11 @@ export async function startOAuth(
             : await fetchClient.POST('/auth/oauth/login/start/', { body });
     if (error) throw { response, error };
 
-    const pending: PendingOAuth = { action, provider, returnPath };
-    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     const url = data.authorization_url;
+    const state =
+        new URL(url, window.location.origin).searchParams.get('state') ?? undefined;
+    const pending: PendingOAuth = { action, provider, returnPath, state };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     const apiRoot = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/api\/?$/, '');
     window.location.assign(
         /^https?:\/\//.test(url) || !apiRoot

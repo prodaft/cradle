@@ -73,14 +73,17 @@ It provides an intuitive interface for cybersecurity analysts to:
 
 ### Development Scripts
 
-| Command             | Description                        |
-| ------------------- | ---------------------------------- |
-| `bun run dev`       | Start development server           |
-| `bun run build`     | Build production bundle            |
-| `bun run lint`      | Run ESLint for code quality checks |
-| `bun run typecheck` | Run tsc for typecheck              |
-| `bun run verify`    | Lint and Typecheck                 |
-| `bun run prettier`  | Format code with Prettier          |
+| Command                | Description                                        |
+| ---------------------- | -------------------------------------------------- |
+| `bun run dev`          | Start development server                           |
+| `bun run build`        | Build production bundle                            |
+| `bun run format`       | Format code with Prettier                          |
+| `bun run format:check` | Check formatting without writing changes           |
+| `bun run typecheck`    | Run tsc on `src/` and `vite.config.ts`             |
+| `bun run lint`         | Run ESLint for code quality checks                 |
+| `bun run knip`         | Report unused files, exports and dependencies      |
+| `bun run verify`       | Format check, typecheck, lint and knip             |
+| `bun run generate-api` | Regenerate API types from `../backend/schema.json` |
 
 ### Key Features
 

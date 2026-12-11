@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/combobox';
 import { Spinner } from '@/components/ui/spinner';
 import { useAsRef } from '@/hooks/use-as-ref';
+import { parseQueryError } from '@/lib/api';
 
 export interface ComboboxOption {
     value: string;
@@ -37,9 +38,10 @@ const optionProps = {
     isItemEqualToValue: (a: ComboboxOption, b: ComboboxOption) => a.value === b.value,
 };
 
-// Runs `onSearch` while the popup is open. A failed search counts as no results, and
-// results from a superseded query are dropped. Loading covers the debounce wait too, so
-// the empty message never shows for a query that has not been searched yet.
+// Runs `onSearch` while the popup is open. A failed search shows its error in place of
+// the options, and results from a superseded query are dropped. Loading covers the
+// debounce wait too, so the empty message never shows for a query that has not been
+// searched yet.
 function useOptionSearch(
     onSearch: SearchFn | undefined,
     searchOnOpen: boolean,
@@ -50,6 +52,7 @@ function useOptionSearch(
     const [settled, setSettled] = React.useState<{
         query: string;
         options: ComboboxOption[];
+        error?: string;
     } | null>(null);
     const active = onSearch !== undefined && open && (query !== '' || searchOnOpen);
 
@@ -59,9 +62,16 @@ function useOptionSearch(
         const timer = setTimeout(
             () => {
                 (onSearchRef.current?.(query) ?? Promise.resolve([]))
-                    .catch(() => [])
-                    .then((options) => {
-                        if (!cancelled) setSettled({ query, options });
+                    .then(
+                        (options) => ({ query, options }),
+                        (error: unknown) => ({
+                            query,
+                            options: [],
+                            error: parseQueryError(error).detail,
+                        }),
+                    )
+                    .then((result) => {
+                        if (!cancelled) setSettled(result);
                     });
             },
             query ? SEARCH_DELAY_MS : 0,
@@ -69,22 +79,26 @@ function useOptionSearch(
         return () => {
             cancelled = true;
             clearTimeout(timer);
+            setSettled((prev) => (prev?.error === undefined ? prev : null));
         };
     }, [active, query, onSearchRef]);
 
     return {
         items: active ? (settled?.options ?? []) : [],
         loading: active && settled?.query !== query,
+        error: active ? settled?.error : undefined,
     };
 }
 
 function OptionsPopup({
     anchor,
     loading,
+    error,
     emptyText,
 }: {
     anchor?: React.RefObject<HTMLDivElement | null>;
     loading: boolean;
+    error?: string;
     emptyText: string;
 }) {
     return (
@@ -93,6 +107,10 @@ function OptionsPopup({
                 <div className='flex justify-center py-2'>
                     <Spinner />
                 </div>
+            ) : error ? (
+                <ComboboxEmpty className='text-destructive'>
+                    Search failed: {error}
+                </ComboboxEmpty>
             ) : (
                 <ComboboxEmpty>{emptyText}</ComboboxEmpty>
             )}
@@ -170,6 +188,7 @@ function MultiCombobox({
             <OptionsPopup
                 anchor={anchor}
                 loading={search.loading}
+                error={search.error}
                 // Nothing has been searched yet, so "nothing found" would be wrong.
                 emptyText={
                     onSearch && !searchOnOpen && query === ''
@@ -219,7 +238,11 @@ function SingleCombobox({
                 placeholder={placeholder}
                 showClear={value !== null}
             />
-            <OptionsPopup loading={search.loading} emptyText={emptyText} />
+            <OptionsPopup
+                loading={search.loading}
+                error={search.error}
+                emptyText={emptyText}
+            />
         </Combobox>
     );
 }

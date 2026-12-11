@@ -4,8 +4,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 
-from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from entries.exceptions import EntriesErrorCodes
 from entries.models import Entry
@@ -31,8 +30,8 @@ from ..serializers import AccessEntitySerializer, AccessUserSerializer
             200: TotalPagesPagination().get_paginated_response_serializer(AccessEntitySerializer),
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     )
@@ -73,8 +72,8 @@ class UserAccessList(ListAPIView):
             200: TotalPagesPagination().get_paginated_response_serializer(AccessUserSerializer),
             **get_error_responses(
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     )

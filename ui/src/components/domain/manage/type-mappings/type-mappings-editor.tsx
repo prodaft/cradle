@@ -2,6 +2,7 @@ import { SettingsSaveButton } from '@/components/base/settings-header-actions/se
 import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { Badge } from '@/components/custom/badge';
 import { SelectContent } from '@/components/custom/select';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import PageBar from '@/components/layout/page-bar';
 import PageBarButton from '@/components/layout/page-bar-button';
 import {
@@ -46,7 +47,9 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
+import { useAsRef } from '@/hooks/use-as-ref';
 import { useBulkAction } from '@/hooks/use-bulk-action';
+import { parseQueryError } from '@/lib/api';
 import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
@@ -60,7 +63,7 @@ import {
     Trash2,
     Undo2,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 interface Option {
@@ -236,33 +239,38 @@ const refreshTypes = invalidate(queryKeys.typeMappings.list());
 
 const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
     const [rows, setRows] = useState<MappingRow[]>([]);
+    const rowsRef = useAsRef(rows);
     const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
-    const initializedRef = useRef<string | null>(null);
+    const [isReady, setIsReady] = useState(false);
 
-    const { data: mappingKeys, isLoading: isKeysLoading } = $api.useQuery(
-        'get',
-        '/mappings/{class_name}/keys/',
-        { params: { path: { class_name: id } } },
-        { meta: { showErrorToast: true } },
-    );
-
-    const { data: entryClasses, isLoading: isClassesLoading } = useNdjsonQuery({
-        path: '/entry-classes/stream/',
-        meta: { showErrorToast: true },
+    const keysQuery = $api.useQuery('get', '/mappings/{class_name}/keys/', {
+        params: { path: { class_name: id } },
     });
+    const mappingKeys = keysQuery.data;
 
-    const {
-        data: mappings,
-        isFetchedAfterMount: isMappingsFetched,
-        refetch: refetchMappings,
-    } = $api.useQuery(
+    const classesQuery = useNdjsonQuery({
+        path: '/entry-classes/stream/',
+    });
+    const entryClasses = classesQuery.data;
+
+    const mappingsQuery = $api.useQuery(
         'get',
         '/mappings/{class_name}/',
         { params: { path: { class_name: id } } },
-        { refetchOnMount: 'always', meta: { showErrorToast: true } },
+        { refetchOnMount: 'always' },
     );
+    const {
+        data: mappings,
+        isFetchedAfterMount: isMappingsFetched,
+        isError: isMappingsError,
+        refetch: refetchMappings,
+    } = mappingsQuery;
 
-    const isPageLoading = isKeysLoading || isClassesLoading || !isMappingsFetched;
+    const failedQuery = [keysQuery, classesQuery, mappingsQuery].find(
+        (q) =>
+            (q.data === undefined || (q === mappingsQuery && !isReady)) &&
+            (q.error ?? q.failureReason),
+    );
 
     const columnDefinitions = useMemo<ColumnDefinitions | null>(() => {
         if (!mappingKeys || !entryClasses) return null;
@@ -367,12 +375,13 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
     };
 
     useEffect(() => {
-        if (!columnDefinitions || !mappings || !isMappingsFetched) return;
-        if (initializedRef.current === id) return;
+        if (!columnDefinitions || !mappings || !isMappingsFetched || isMappingsError)
+            return;
+        if (isReady) return;
 
-        initializedRef.current = id;
+        setIsReady(true);
         setRows(buildRowsFromMappings(mappings, columnDefinitions));
-    }, [id, columnDefinitions, mappings, isMappingsFetched]);
+    }, [columnDefinitions, mappings, isMappingsFetched, isMappingsError, isReady]);
 
     const validateCell = (column: string, value: any, rowIndex: number) => {
         if (!columnDefinitions) return null;
@@ -476,8 +485,7 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
         });
     };
 
-    const removeRow = (rowIndex: number) => {
-        const row = rows[rowIndex];
+    const dropRow = (rowIndex: number) => {
         setRows((prevRows) => {
             const filtered = prevRows.filter((_, idx) => idx !== rowIndex);
             if (filtered.length) return filtered;
@@ -495,17 +503,33 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
             });
             return newErrors;
         });
+    };
 
-        if (row?.id) {
-            deleteMapping.mutate(row.id);
+    const removeRow = (rowIndex: number) => {
+        const mappingId = rows[rowIndex]?.id;
+        if (!mappingId) {
+            dropRow(rowIndex);
+            return;
         }
+        deleteMapping
+            .mutateAsync(mappingId)
+            .then(() => {
+                const idx = rowsRef.current.findIndex((r) => r.id === mappingId);
+                if (idx !== -1) dropRow(idx);
+            })
+            .catch(() => undefined);
     };
 
     const discard = async () => {
         if (!columnDefinitions) return;
-        const { data: serverMappings } = await refetchMappings();
-        if (!serverMappings) return;
-        setRows(buildRowsFromMappings(serverMappings, columnDefinitions));
+        const result = await refetchMappings();
+        if (result.isError || !result.data) {
+            toast.error('Could not discard changes', {
+                description: parseQueryError(result.error).detail,
+            });
+            return;
+        }
+        setRows(buildRowsFromMappings(result.data, columnDefinitions));
         setValidationErrors({});
         toast.info('Changes discarded');
     };
@@ -588,7 +612,21 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
         saveAllMappings.mutate(editedIndices);
     };
 
-    if (isPageLoading || !columnDefinitions) {
+    if (failedQuery) {
+        return (
+            <div className='w-full h-full flex flex-col'>
+                <PageBar />
+                <SectionLoadError
+                    title="Couldn't load the mappings"
+                    error={failedQuery.error ?? failedQuery.failureReason}
+                    onRetry={() => failedQuery.refetch()}
+                    retrying={failedQuery.isFetching}
+                />
+            </div>
+        );
+    }
+
+    if (!isReady || !columnDefinitions) {
         return (
             <div className='flex items-center justify-center h-full'>
                 <Spinner className='size-10' />

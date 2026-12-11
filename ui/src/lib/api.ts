@@ -7,6 +7,7 @@
 
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import type { components } from '@services/openapi/schema';
+import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 
 /** RFC 9457 error body, as documented for every API error response. */
 type ApiErrorBody = components['schemas']['ErrorResponse'];
@@ -48,12 +49,33 @@ function isThrownApiError(
     return isRecord(value) && value.response instanceof Response;
 }
 
+const isServiceNotAvailable = (status: number) =>
+    status === 502 || status === 503 || status === 504;
+
+/** For an answer without an error body, such as a proxy's HTML page. */
+function detailForStatus(status: number): string {
+    if (isServiceNotAvailable(status)) {
+        return 'The server is not responding. Try again in a moment.';
+    }
+    if (status >= 500) {
+        return 'Something went wrong on the server. Try again, and contact an administrator if it keeps happening.';
+    }
+    return 'An error occurred';
+}
+
+/** The API's error format for an answer that has none, such as a proxy's HTML error page. */
+export function errorBodyForStatus(status: number): Partial<ApiErrorBody> {
+    const title = isServiceNotAvailable(status) ? 'Service Not Available' : undefined;
+    return { status, code: 'UNKNOWN_ERROR', title, detail: detailForStatus(status) };
+}
+
 function fromBody(body: Partial<ApiErrorBody>, fallbackStatus: number): ParsedAPIError {
     const code = body.code ?? 'UNKNOWN_ERROR';
+    const status = body.status ?? fallbackStatus;
     return {
         code,
-        detail: body.detail || 'An error occurred',
-        status: body.status ?? fallbackStatus,
+        detail: body.detail || detailForStatus(status),
+        status,
         title: body.title || 'Error',
         type: body.type,
         instance: body.instance || 'unknown',
@@ -83,6 +105,22 @@ function clientError(
     };
 }
 
+/** An error whose message is written for the user, so it is shown as is. */
+export class UserFacingError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'UserFacingError';
+    }
+}
+
+/** fetch() rejects with a TypeError whose message differs per browser. */
+const FETCH_FAILURE_MESSAGE =
+    /failed to fetch|networkerror|load failed|network connection was lost|fetch failed|internet connection appears to be offline|could not connect to the server|network error|error in body stream|request timed out|server with the specified hostname could not be found/i;
+
+function isFetchFailure(error: unknown): error is TypeError {
+    return error instanceof TypeError && FETCH_FAILURE_MESSAGE.test(error.message);
+}
+
 /**
  * Parse an error without reading a response body, so it can be used while rendering. For
  * a thrown `{ response }` without a parsed body only the status is known: use
@@ -104,13 +142,16 @@ export function parseQueryError(error: unknown): ParsedAPIError {
     if (error instanceof SessionExpiredException) {
         return clientError('SESSION_EXPIRED', 'Session Expired', error.message, error);
     }
-    if (error instanceof TypeError) {
+    if (isFetchFailure(error)) {
         return clientError(
             'NETWORK_ERROR',
             'Network Error',
             'Unable to connect to the server. Please check your connection.',
             error,
         );
+    }
+    if (error instanceof UserFacingError) {
+        return clientError('UNKNOWN_ERROR', 'Error', error.message, error);
     }
     return clientError(
         'UNKNOWN_ERROR',
@@ -188,18 +229,33 @@ function flattenFieldErrors(errors: unknown): Record<string, string[]> {
     return out;
 }
 
+const snakeToCamel = (key: string) =>
+    key.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+
 /**
- * Get the best display message for an error, including field-level errors when present.
- * Use this for validation errors (e.g. filter params) to show actionable feedback.
+ * Shows a validation error's messages under the form fields they belong to. The API names
+ * fields in snake_case; `fields` lists the form's own names, matched as is or in camelCase.
+ * `prefix` is removed from the API's names first, such as "files." for a settings section.
+ * Returns whether every message found a field, so the caller can leave out its own alert.
  */
-export function getDisplayMessage(parsed: ParsedAPIError): string {
-    const fieldParts = Object.entries(parsed.fieldErrors)
-        .filter(([, msgs]) => Array.isArray(msgs) && msgs.length > 0)
-        .map(([field, msgs]) => `${field}: ${(msgs as string[]).join(', ')}`);
-    if (fieldParts.length > 0) {
-        return `${parsed.detail} ${fieldParts.join('; ')}`;
+export function setFormFieldErrors<T extends FieldValues>(
+    error: unknown,
+    setError: UseFormSetError<T>,
+    fields: readonly Path<T>[],
+    prefix = '',
+): boolean {
+    const parsed = parseQueryError(error);
+    const entries = Object.entries(parsed.fieldErrors);
+    if (!parsed.isValidationError || entries.length === 0) return false;
+    let placedAll = true;
+    for (const [apiKey, messages] of entries) {
+        const key = apiKey.startsWith(prefix) ? apiKey.slice(prefix.length) : null;
+        const field =
+            key !== null && fields.find((f) => f === key || f === snakeToCamel(key));
+        if (field) setError(field, { type: 'server', message: messages.join(' ') });
+        else placedAll = false;
     }
-    return parsed.detail;
+    return placedAll;
 }
 
 /**

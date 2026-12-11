@@ -1,5 +1,6 @@
 import MarkdownEditorDialog from '@/components/base/markdown-editor-dialog/markdown-editor-dialog';
 import { TooltipHint } from '@/components/custom/tooltip';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -12,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
+import { isLoadFailure } from '@/lib/api';
 import { CradleEditor } from '@/lib/editor/enhancements';
 import { logger } from '@/lib/logger';
 import { PencilIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
@@ -85,13 +87,14 @@ const SnippetList = forwardRef<SnippetListRef, SnippetListProps>(
         const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
         const [deletingSnippet, setDeletingSnippet] = useState<Snippet | null>(null);
 
-        const { data: snippets = [], isLoading } = useQuery({
-            queryKey: [SNIPPETS_QUERY_KEY, userId],
-            queryFn: () => fetchOwnerSnippets(userId),
-            meta: {
-                showErrorToast: true,
+        const { data, isLoading, error, failureReason, refetch, isFetching } = useQuery(
+            {
+                queryKey: [SNIPPETS_QUERY_KEY, userId],
+                queryFn: () => fetchOwnerSnippets(userId),
             },
-        });
+        );
+        const snippets = data ?? [];
+        const loadError = error ?? failureReason;
 
         const invalidateEditorSnippets = useCallback(() => {
             CradleEditor.invalidateSnippetsCache();
@@ -207,67 +210,76 @@ const SnippetList = forwardRef<SnippetListRef, SnippetListProps>(
                 )}
 
                 {/* Snippets list */}
-                <ScrollArea className='max-h-40 border border-border'>
-                    {isLoading ? (
-                        <div className='p-3 text-center'>
-                            <Spinner className='size-10' />
-                            <p className='text-sm text-muted-foreground mt-2'>
-                                Loading...
-                            </p>
-                        </div>
-                    ) : snippets.length === 0 ? (
-                        <div className='p-3 text-center text-muted-foreground'>
-                            <p className='text-sm'>No snippets yet</p>
-                        </div>
-                    ) : (
-                        <div className='divide-y divide-border'>
-                            {snippets.map((snippet) => (
-                                <div
-                                    key={snippet.id}
-                                    className='px-3 py-2 flex items-center justify-between'
-                                >
-                                    <div className='font-medium text-sm truncate flex-1 mr-2'>
-                                        {snippet.name}
+                {isLoadFailure(loadError, data) ? (
+                    <SectionLoadError
+                        title="Couldn't load the snippets"
+                        error={loadError}
+                        onRetry={() => void refetch()}
+                        retrying={isFetching}
+                    />
+                ) : (
+                    <ScrollArea className='max-h-40 border border-border'>
+                        {isLoading ? (
+                            <div className='p-3 text-center'>
+                                <Spinner className='size-10' />
+                                <p className='text-sm text-muted-foreground mt-2'>
+                                    Loading...
+                                </p>
+                            </div>
+                        ) : snippets.length === 0 ? (
+                            <div className='p-3 text-center text-muted-foreground'>
+                                <p className='text-sm'>No snippets yet</p>
+                            </div>
+                        ) : (
+                            <div className='divide-y divide-border'>
+                                {snippets.map((snippet) => (
+                                    <div
+                                        key={snippet.id}
+                                        className='px-3 py-2 flex items-center justify-between'
+                                    >
+                                        <div className='font-medium text-sm truncate flex-1 mr-2'>
+                                            {snippet.name}
+                                        </div>
+                                        <div className='flex items-center gap-1'>
+                                            <TooltipHint label='Edit snippet'>
+                                                <Button
+                                                    onClick={(e) =>
+                                                        handleEditSnippet(snippet, e)
+                                                    }
+                                                    variant='ghost'
+                                                    size='icon-sm'
+                                                    className='hover:bg-muted'
+                                                    aria-label='Edit snippet'
+                                                >
+                                                    <PencilIcon
+                                                        className='text-primary'
+                                                        weight='bold'
+                                                    />
+                                                </Button>
+                                            </TooltipHint>
+                                            <TooltipHint label='Delete snippet'>
+                                                <Button
+                                                    onClick={(e) =>
+                                                        handleDeleteSnippet(snippet, e)
+                                                    }
+                                                    variant='ghost'
+                                                    size='icon-sm'
+                                                    className='hover:bg-destructive/10'
+                                                    aria-label='Delete snippet'
+                                                >
+                                                    <TrashIcon
+                                                        className='text-destructive'
+                                                        weight='bold'
+                                                    />
+                                                </Button>
+                                            </TooltipHint>
+                                        </div>
                                     </div>
-                                    <div className='flex items-center gap-1'>
-                                        <TooltipHint label='Edit snippet'>
-                                            <Button
-                                                onClick={(e) =>
-                                                    handleEditSnippet(snippet, e)
-                                                }
-                                                variant='ghost'
-                                                size='icon-sm'
-                                                className='hover:bg-muted'
-                                                aria-label='Edit snippet'
-                                            >
-                                                <PencilIcon
-                                                    className='text-primary'
-                                                    weight='bold'
-                                                />
-                                            </Button>
-                                        </TooltipHint>
-                                        <TooltipHint label='Delete snippet'>
-                                            <Button
-                                                onClick={(e) =>
-                                                    handleDeleteSnippet(snippet, e)
-                                                }
-                                                variant='ghost'
-                                                size='icon-sm'
-                                                className='hover:bg-destructive/10'
-                                                aria-label='Delete snippet'
-                                            >
-                                                <TrashIcon
-                                                    className='text-destructive'
-                                                    weight='bold'
-                                                />
-                                            </Button>
-                                        </TooltipHint>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </ScrollArea>
+                                ))}
+                            </div>
+                        )}
+                    </ScrollArea>
+                )}
                 <MarkdownEditorDialog
                     open={addSnippetDialogOpen}
                     onOpenChange={setAddSnippetDialogOpen}

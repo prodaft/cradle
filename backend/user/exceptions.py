@@ -36,12 +36,12 @@ class UserErrorCodes(ErrorCode):
     )
     TWO_FACTOR_REQUIRED = (
         status.HTTP_401_UNAUTHORIZED,
-        "Two Factor Required",
+        "Two-Factor Required",
         "two-factor-required",
     )
     INVALID_TWO_FACTOR_CODE = (
         status.HTTP_401_UNAUTHORIZED,
-        "Invalid Two Factor Code",
+        "Two-Factor Code Incorrect",
         "invalid-two-factor-code",
     )
     SIGN_IN_FAILED = (
@@ -51,12 +51,12 @@ class UserErrorCodes(ErrorCode):
     )
     TWO_FACTOR_ALREADY_ENABLED = (
         status.HTTP_409_CONFLICT,
-        "Two Factor Already Enabled",
+        "Two-Factor Already Enabled",
         "two-factor-already-enabled",
     )
     TWO_FACTOR_NOT_ENABLED = (
         status.HTTP_409_CONFLICT,
-        "Two Factor Not Enabled",
+        "Two-Factor Not Enabled",
         "two-factor-not-enabled",
     )
     REGISTRATION_UNAVAILABLE = (
@@ -74,6 +74,11 @@ class UserErrorCodes(ErrorCode):
         "Current Password Incorrect",
         "current-password-incorrect",
     )
+    PASSWORD_REQUIRED = (
+        status.HTTP_400_BAD_REQUEST,
+        "Password Required",
+        "password-required",
+    )
     TWO_FACTOR_CODE_INCORRECT = (
         status.HTTP_400_BAD_REQUEST,
         "Two-Factor Code Incorrect",
@@ -88,6 +93,11 @@ class UserErrorCodes(ErrorCode):
         status.HTTP_409_CONFLICT,
         "Email Already Confirmed",
         "email-already-confirmed",
+    )
+    USER_INACTIVE = (
+        status.HTTP_409_CONFLICT,
+        "User Inactive",
+        "user-inactive",
     )
     EXTERNAL_ACCOUNT_IN_USE = (
         status.HTTP_409_CONFLICT,
@@ -118,6 +128,11 @@ class UserErrorCodes(ErrorCode):
         status.HTTP_400_BAD_REQUEST,
         "OAuth Sign In Failed",
         "oauth-sign-in-failed",
+    )
+    OAUTH_CONNECT_FAILED = (
+        status.HTTP_400_BAD_REQUEST,
+        "OAuth Connect Failed",
+        "oauth-connect-failed",
     )
     ACCOUNT_NOT_LINKED = (
         status.HTTP_400_BAD_REQUEST,
@@ -173,7 +188,7 @@ class TwoFactorRequiredException(CradleAPIException):
 
 
 class InvalidTwoFactorCodeException(CradleAPIException):
-    """Exception raised when the two-factor authentication code is invalid."""
+    """Exception raised when the two-factor code given at sign-in is incorrect."""
 
     error_code = UserErrorCodes.INVALID_TWO_FACTOR_CODE
 
@@ -220,6 +235,12 @@ class CurrentPasswordIncorrectException(CradleAPIException):
     error_code = UserErrorCodes.CURRENT_PASSWORD_INCORRECT
 
 
+class PasswordRequiredException(CradleAPIException):
+    """Exception raised when a sensitive action is sent without the password that confirms it."""
+
+    error_code = UserErrorCodes.PASSWORD_REQUIRED
+
+
 class EmailDeliveryUnavailableException(CradleAPIException):
     """Exception raised when an email could not be queued for delivery."""
 
@@ -230,6 +251,12 @@ class EmailAlreadyConfirmedException(CradleAPIException):
     """Exception raised when email is already confirmed."""
 
     error_code = UserErrorCodes.EMAIL_ALREADY_CONFIRMED
+
+
+class UserInactiveException(CradleAPIException):
+    """Exception raised when an admin action needs the account to be active first."""
+
+    error_code = UserErrorCodes.USER_INACTIVE
 
 
 class ExternalAccountInUseException(CradleAPIException):
@@ -266,6 +293,12 @@ class OAuthSignInFailedException(CradleAPIException):
     """Exception raised when the sign-in flow fails (e.g. OAuth provider error)."""
 
     error_code = UserErrorCodes.OAUTH_SIGN_IN_FAILED
+
+
+class OAuthConnectFailedException(CradleAPIException):
+    """Exception raised when an OAuth provider could not be connected to the current user."""
+
+    error_code = UserErrorCodes.OAUTH_CONNECT_FAILED
 
 
 class AccountNotLinkedException(CradleAPIException):

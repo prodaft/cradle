@@ -66,7 +66,7 @@ export const dashboardValidateSearchSchema = validateSearchSchema
     .loose();
 
 const STATUS_LABELS = {
-    fleeting: 'Fleeting (your drafts)',
+    fleeting: 'Drafts',
     published: 'Published (any status)',
     healthy: 'Healthy',
     warning: 'Warning',

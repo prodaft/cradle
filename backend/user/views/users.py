@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search
 from core.throttling import AuthRateThrottle
@@ -40,6 +40,7 @@ from ..exceptions import (
     SessionNotFoundException,
     UserAlreadyExistsException,
     UserErrorCodes,
+    UserInactiveException,
 )
 from ..filters import UserFilter
 from ..lookup import resolve_managed_user, resolve_visible_user
@@ -81,8 +82,8 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(UserRetrieveSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     ),
@@ -93,6 +94,7 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
         responses={
             201: UserRetrieveSerializer,
             **get_error_responses(
+                UserErrorCodes.USERNAME_UNAVAILABLE,
                 UserErrorCodes.USER_ALREADY_EXISTS,
                 include_validation_error=True,
             ),
@@ -163,7 +165,9 @@ class UserList(ListCreateAPIView):
             201: UserRetrieveSerializer,
             **get_error_responses(
                 UserErrorCodes.REGISTRATION_UNAVAILABLE,
+                UserErrorCodes.USERNAME_UNAVAILABLE,
                 UserErrorCodes.USER_ALREADY_EXISTS,
+                UserErrorCodes.INVALID_PASSWORD,
                 include_validation_error=True,
             ),
         },
@@ -206,7 +210,7 @@ class SignupView(APIView):
                 "Ask an administrator to resend it."
             )
         elif not user.is_active:
-            data["detail"] = "Your account must be activated by an administrator before you can log in."
+            data["detail"] = "Your account must be activated by an administrator before you can sign in."
         else:
             data["detail"] = "Account created successfully."
 
@@ -258,6 +262,8 @@ class UserConfigView(APIView):
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
+                UserErrorCodes.USERNAME_UNAVAILABLE,
+                UserErrorCodes.USER_ALREADY_EXISTS,
                 include_validation_error=True,
             ),
         },
@@ -272,6 +278,7 @@ class UserConfigView(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 include_validation_error=True,
             ),
         },
@@ -290,20 +297,18 @@ class UserDetail(APIView):
         edited = resolve_managed_user(editor, user_id, "You do not have permission to edit this user.")
 
         if "password" in request.data:
+            if editor.pk == edited.pk:
+                raise ActionNotAllowedException(
+                    detail="Passwords cannot be changed this way. Use the change password option instead."
+                )
             raise ActionNotAllowedException(
-                detail="Passwords cannot be changed this way. Use the change password option instead."
+                detail="Passwords cannot be changed this way. Use the option to set this user's password instead."
             )
 
-        data = dict(request.data)
-        if data.get("username") == edited.username:
-            data.pop("username", None)
-        if data.get("email") == edited.email:
-            data.pop("email", None)
-
         if editor.is_admin and editor.pk != edited.pk:
-            serializer = UserUpdateSerializer(edited, data=data, partial=True)
+            serializer = UserUpdateSerializer(edited, data=request.data, partial=True)
         else:
-            serializer = UserCreateSerializer(edited, data=data, partial=True)
+            serializer = UserCreateSerializer(edited, data=request.data, partial=True)
 
         was_active = edited.is_active
         serializer.is_valid(raise_exception=True)
@@ -358,6 +363,7 @@ class UserDetail(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 include_validation_error=True,
             ),
         },
@@ -382,6 +388,7 @@ class UserMeDetail(UserDetail):
             200: ChangePasswordResponseSerializer,
             **get_error_responses(
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.INVALID_PASSWORD,
                 include_validation_error=True,
             ),
         },
@@ -421,6 +428,7 @@ class ChangePasswordView(APIView):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 UserErrorCodes.INVALID_PASSWORD,
                 include_validation_error=True,
             ),
@@ -471,6 +479,7 @@ class _AdminUserAction(APIView):
             200: ManagementActionResponseSerializer,
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
+                UserErrorCodes.USER_INACTIVE,
                 UserErrorCodes.EMAIL_DELIVERY_UNAVAILABLE,
             ),
         },
@@ -479,6 +488,10 @@ class _AdminUserAction(APIView):
 class UserPasswordResetEmailView(_AdminUserAction):
     def post(self, request: Request, user_id: UUID) -> Response:
         user = resolve_visible_user(request.user, user_id)
+        if not user.is_active:
+            raise UserInactiveException(
+                detail="This account is inactive, so its password reset link would not work. Activate it first."
+            )
         if not user.send_password_reset():
             raise EmailDeliveryUnavailableException(detail="The email could not be sent. Try again later.")
         return Response({"detail": "Password reset email has been sent."}, status=status.HTTP_200_OK)
@@ -565,6 +578,7 @@ class UserSimulateView(_AdminUserAction):
                 UserErrorCodes.USER_NOT_FOUND,
                 UserErrorCodes.ACTION_NOT_ALLOWED,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 include_validation_error=True,
             ),
         },
@@ -652,7 +666,7 @@ class EmailConfirm(APIView):
         request=PasswordResetRequestSerializer,
         auth=[],
         responses={
-            200: {"description": "Password reset email sent"},
+            200: {"description": "Same answer whether or not an account uses the email"},
             **get_error_responses(include_validation_error=True),
         },
         tags=["auth"],
@@ -676,7 +690,9 @@ class PasswordResetRequest(APIView):
         if user_qs.exists():
             user_qs[0].send_password_reset()
 
-        return Response({"detail": "Password change email sent to your inbox!"}, status=status.HTTP_200_OK)
+        return Response(
+            {"detail": "If an account uses this email, a reset link is on its way."}, status=status.HTTP_200_OK
+        )
 
 
 @extend_schema_view(
@@ -821,8 +837,9 @@ class UserMeDefaultNoteTemplateView(DefaultNoteTemplateView):
             200: TotalPagesPagination().get_paginated_response_serializer(UserSessionSerializer),
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                CoreErrorCodes.INVALID_REQUEST,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     ),
@@ -869,8 +886,9 @@ class UserSessionsListView(APIView):
             ),
             **get_error_responses(
                 UserErrorCodes.USER_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                CoreErrorCodes.INVALID_REQUEST,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     ),

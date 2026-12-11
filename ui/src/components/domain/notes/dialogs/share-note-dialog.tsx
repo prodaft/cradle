@@ -1,6 +1,8 @@
+import { CopyButton } from '@/components/custom/copy-hint';
 import { SelectContent } from '@/components/custom/select';
 import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -12,13 +14,14 @@ import {
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { apiKey, invalidate } from '@/hooks/query/query-keys';
+import { isLoadFailure } from '@/lib/api';
+import { copyText } from '@/lib/clipboard';
 import { formatDateTime } from '@/lib/utils';
-import { CopyIcon, LinkIcon, TrashIcon } from '@phosphor-icons/react';
+import { LinkIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 
 type AccessLevel = components['schemas']['AccessTypeEnum'];
 type ShareLevel = Exclude<AccessLevel, 'none'>;
@@ -67,17 +70,24 @@ export default function ShareNoteDialog({
     const linksQuery = $api.queryOptions('get', '/notes/{note_id}/share-links/', path, {
         enabled,
     });
-    const { data: shares, isPending: sharesPending } = useQuery(sharesQuery);
-    const { data: links, isPending: linksPending } = useQuery(linksQuery);
-
-    const copyLink = async (token: string) => {
-        try {
-            await navigator.clipboard.writeText(shareLinkUrl(noteId, token));
-            toast.success('Link copied');
-        } catch {
-            toast.error('Could not copy the link.');
-        }
-    };
+    const {
+        data: shares,
+        isPending: sharesPending,
+        error: sharesError,
+        failureReason: sharesFailure,
+        refetch: refetchShares,
+        isFetching: sharesFetching,
+    } = useQuery(sharesQuery);
+    const {
+        data: links,
+        isPending: linksPending,
+        error: linksError,
+        failureReason: linksFailure,
+        refetch: refetchLinks,
+        isFetching: linksFetching,
+    } = useQuery(linksQuery);
+    const linksLoadError = linksError ?? linksFailure;
+    const sharesLoadError = sharesError ?? sharesFailure;
 
     const createLink = useMutation({
         mutationFn: async (accessType: ShareLevel) => {
@@ -91,7 +101,7 @@ export default function ShareNoteDialog({
         meta: { invalidateQueries: invalidate(apiKey('/history/')) },
         onSuccess: (link) => {
             void queryClient.invalidateQueries({ queryKey: linksQuery.queryKey });
-            void copyLink(link.token as string);
+            void copyText(shareLinkUrl(noteId, link.token as string), 'Link copied');
         },
     });
 
@@ -145,8 +155,8 @@ export default function ShareNoteDialog({
                     <DialogTitle>Share note</DialogTitle>
                     <DialogDescription>
                         Create a link and send it to the people who should see this
-                        fleeting note. Anyone signed in who opens the link gets its
-                        access. Sharing ends when the note is published.
+                        draft. Anyone signed in who opens the link gets its access.
+                        Sharing ends when the note is published.
                     </DialogDescription>
                 </DialogHeader>
                 <div className='flex items-center gap-2'>
@@ -183,7 +193,14 @@ export default function ShareNoteDialog({
                 </div>
                 <div className='flex flex-col gap-1'>
                     <span className='text-sm font-medium'>Active links</span>
-                    {linksPending ? (
+                    {isLoadFailure(linksLoadError, links) ? (
+                        <SectionLoadError
+                            title="Couldn't load the links"
+                            error={linksLoadError}
+                            onRetry={() => void refetchLinks()}
+                            retrying={linksFetching}
+                        />
+                    ) : linksPending ? (
                         <div className='flex justify-center py-4'>
                             <Spinner />
                         </div>
@@ -205,18 +222,13 @@ export default function ShareNoteDialog({
                                             {formatDateTime(link.created_at)}
                                         </span>
                                     </span>
-                                    <TooltipHint label='Copy link'>
-                                        <Button
-                                            aria-label='Copy link'
-                                            variant='ghost'
-                                            size='icon-sm'
-                                            onClick={() =>
-                                                void copyLink(link.token as string)
-                                            }
-                                        >
-                                            <CopyIcon weight='bold' />
-                                        </Button>
-                                    </TooltipHint>
+                                    <CopyButton
+                                        text={shareLinkUrl(
+                                            noteId,
+                                            link.token as string,
+                                        )}
+                                        label='Copy link'
+                                    />
                                     <TooltipHint label='Revoke link (people who joined keep access)'>
                                         <Button
                                             aria-label='Revoke link'
@@ -237,7 +249,14 @@ export default function ShareNoteDialog({
                 </div>
                 <div className='flex flex-col gap-1'>
                     <span className='text-sm font-medium'>Shared with</span>
-                    {sharesPending ? (
+                    {isLoadFailure(sharesLoadError, shares) ? (
+                        <SectionLoadError
+                            title="Couldn't load who has access"
+                            error={sharesLoadError}
+                            onRetry={() => void refetchShares()}
+                            retrying={sharesFetching}
+                        />
+                    ) : sharesPending ? (
                         <div className='flex justify-center py-4'>
                             <Spinner />
                         </div>

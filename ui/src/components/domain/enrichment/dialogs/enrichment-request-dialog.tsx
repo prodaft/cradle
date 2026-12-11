@@ -1,6 +1,7 @@
 import { Checkbox } from '@/components/custom/checkbox';
 import { MultiCombobox, type ComboboxOption } from '@/components/custom/combobox';
 import { TooltipHint } from '@/components/custom/tooltip';
+import InlineLoadError from '@/components/feedback/inline-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -25,6 +26,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
+import { isLoadFailure } from '@/lib/api';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -60,10 +62,6 @@ interface EnrichmentRequestDialogProps {
     open: boolean;
     /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
-    /** Optional callback to execute on successful request creation */
-    onSuccess?: () => void;
-    /** Optional callback to execute on error */
-    onError?: (error: Error) => void;
     /** Optional list of entity IDs or promise resolving to list of entity IDs */
     entitiesList?: number[] | Promise<Array<{ type: string; value: string }>>;
     /** Optional artifacts text or promise resolving to artifacts text */
@@ -77,7 +75,7 @@ interface EnrichmentRequestDialogProps {
 }
 
 /**
- * EnrichmentRequestDialog component - creates enrichment requests for entities
+ * EnrichmentRequestDialog component - creates an enrichment request for one artifact
  *
  * Allows users to select enrichment techniques and specify artifacts to enrich.
  * Optionally accepts pre-populated entities and artifacts lists as props.
@@ -88,8 +86,6 @@ interface EnrichmentRequestDialogProps {
  * <EnrichmentRequestDialog
  *   open={open}
  *   onOpenChange={setOpen}
- *   onSuccess={() => console.log('Request created')}
- *   onError={(err) => console.error(err)}
  *   entitiesList={[1, 2, 3]}
  *   artifactsList="ip:203.0.113.1"
  * />
@@ -109,8 +105,6 @@ interface EnrichmentRequestDialogProps {
 export default function EnrichmentRequestDialog({
     open,
     onOpenChange,
-    onSuccess,
-    onError,
     entitiesList,
     artifactsList,
     notes,
@@ -132,17 +126,21 @@ export default function EnrichmentRequestDialog({
         artifactInput: '',
     });
 
-    const { data: enrichers, isLoading } = $api.useQuery(
+    const {
+        data: enrichers,
+        isLoading,
+        error: enrichersError,
+        failureReason: enrichersFailure,
+        refetch: refetchEnrichers,
+        isFetching: enrichersFetching,
+    } = $api.useQuery(
         'get',
         '/enrichers/',
         { params: { query: { page_size: 200 } } },
-        {
-            enabled: open,
-            meta: {
-                showErrorToast: true,
-            },
-        },
+        { enabled: open },
     );
+    const enrichersLoadError = enrichersError ?? enrichersFailure;
+    const enrichersFailed = isLoadFailure(enrichersLoadError, enrichers);
 
     const enricherTypes: ComboboxOption[] = (enrichers?.results ?? [])
         .filter((enricher) => enricher.enabled)
@@ -186,13 +184,18 @@ export default function EnrichmentRequestDialog({
         );
     }, [checkedIds, notes]);
 
-    const { data: allEntities } = useNdjsonQuery({
+    const {
+        data: allEntities,
+        error: entitiesError,
+        failureReason: entitiesFailure,
+        refetch: refetchEntities,
+        isFetching: entitiesFetching,
+    } = useNdjsonQuery({
         path: '/entities/stream/',
         enabled: open,
-        meta: {
-            showErrorToast: true,
-        },
     });
+    const entitiesLoadError = entitiesError ?? entitiesFailure;
+    const entitiesFailed = isLoadFailure(entitiesLoadError, allEntities);
 
     useEffect(() => {
         const loadInitialData = async () => {
@@ -262,9 +265,6 @@ export default function EnrichmentRequestDialog({
                 }
             } catch (error) {
                 console.error('Failed to load initial data:', error);
-                if (onError) {
-                    onError(error as Error);
-                }
             } finally {
                 setIsInitialDataLoading(false);
             }
@@ -273,7 +273,7 @@ export default function EnrichmentRequestDialog({
         if (allEntities || artifactsList) {
             loadInitialData();
         }
-    }, [entitiesList, artifactsList, allEntities, onError]);
+    }, [entitiesList, artifactsList, allEntities]);
 
     const updateField = (
         e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -389,15 +389,7 @@ export default function EnrichmentRequestDialog({
                 entities: selectedEntities.map((e) => e.value),
                 notes: Array.from(checkedIds),
             },
-            {
-                onSuccess: () => {
-                    onSuccess?.();
-                    onOpenChange(false);
-                },
-                onError: (error: Error) => {
-                    onError?.(error);
-                },
-            },
+            { onSuccess: () => onOpenChange(false) },
         );
     };
 
@@ -408,8 +400,8 @@ export default function EnrichmentRequestDialog({
                     <DialogHeader>
                         <DialogTitle>Enrichment Request</DialogTitle>
                         <DialogDescription>
-                            Create a new enrichment request to process entities with
-                            selected enrichment techniques.
+                            Run the selected enrichment techniques on one artifact.
+                            Entities set who else can see the request.
                         </DialogDescription>
                     </DialogHeader>
                     {/* Selected Notes List */}
@@ -489,7 +481,7 @@ export default function EnrichmentRequestDialog({
                                 Enrichment Techniques{' '}
                                 <span className='text-destructive'>*</span>
                             </FieldTitle>
-                            {isLoading ? (
+                            {isLoading && !enrichersFailed ? (
                                 <div className='flex items-center gap-2 py-1 text-muted-foreground text-sm'>
                                     <Spinner />
                                     Loading enrichment techniques...
@@ -508,8 +500,20 @@ export default function EnrichmentRequestDialog({
                                 placeholder='Select enrichment techniques...'
                                 disabled={isLoading}
                                 onChange={updateEnrichers}
-                                emptyText='No enrichment techniques found'
+                                emptyText={
+                                    enrichersFailed
+                                        ? "Couldn't load the enrichment techniques"
+                                        : 'No enrichment techniques found'
+                                }
                             />
+                            {enrichersFailed && (
+                                <InlineLoadError
+                                    what='the enrichment techniques'
+                                    error={enrichersLoadError}
+                                    onRetry={() => void refetchEnrichers()}
+                                    retrying={enrichersFetching}
+                                />
+                            )}
                             <FieldDescription id={enrichmentTechniquesDescId}>
                                 Select one or more enrichment techniques to apply
                             </FieldDescription>
@@ -541,10 +545,22 @@ export default function EnrichmentRequestDialog({
                                         placeholder='Select entities for access scope...'
                                         disabled={checkedIds.size > 0}
                                         onChange={updateEntities}
-                                        emptyText='No entities found'
+                                        emptyText={
+                                            entitiesFailed
+                                                ? "Couldn't load the entities"
+                                                : 'No entities found'
+                                        }
                                     />
                                 </div>
                             </TooltipHint>
+                            {entitiesFailed && (
+                                <InlineLoadError
+                                    what='the entities'
+                                    error={entitiesLoadError}
+                                    onRetry={() => void refetchEntities()}
+                                    retrying={entitiesFetching}
+                                />
+                            )}
                             <FieldDescription id={entitiesDescId}>
                                 Leave empty to keep the request visible only to you
                                 (unless you attach entities for shared access).

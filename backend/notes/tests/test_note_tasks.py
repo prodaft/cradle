@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 from ..models import Note
-from ..tasks import note_metadata_process_task
+from ..tasks import apply_note_metadata
 from .utils import NotesTestCase
 
 
@@ -17,12 +17,8 @@ class NoteMetadataTaskTest(NotesTestCase):
             concurrent_change()
             return 0, {"title": "Old"}
 
-        # The task's lock decorator closes DB connections afterwards, which would end the test transaction.
-        with (
-            patch("notes.markdown.to_metadata.infer_metadata", side_effect=infer_metadata),
-            patch("core.decorators.close_old_connections"),
-        ):
-            note_metadata_process_task(self.note.id)
+        with patch("notes.markdown.to_metadata.infer_metadata", side_effect=infer_metadata):
+            apply_note_metadata(self.note.id)
 
     def test_keeps_concurrent_edit(self):
         self.run_task_with(lambda: Note.objects.filter(pk=self.note.pk).update(content="edited"))

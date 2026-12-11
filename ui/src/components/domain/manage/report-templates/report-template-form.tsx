@@ -14,11 +14,12 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { type FieldPath, type UseFormRegister, useForm } from 'react-hook-form';
 import * as z from 'zod';
 import type { ReportTemplateDetail } from './report-template-options';
@@ -43,6 +44,23 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
+
+/** The tab each field is on, in the order the fields appear. */
+const FIELD_SECTIONS = Object.entries({
+    name: 'branding',
+    description: 'branding',
+    organization: 'branding',
+    tagline: 'branding',
+    contact: 'branding',
+    disclaimer: 'branding',
+    font_family: 'typography',
+    stylesheet: 'typography',
+} satisfies Record<keyof FormValues, 'branding' | 'typography'>) as [
+    keyof FormValues,
+    string,
+][];
+
+const FIELD_NAMES = FIELD_SECTIONS.map(([name]) => name);
 
 function toFormValues(template: ReportTemplateDetail): FormValues {
     return {
@@ -117,12 +135,15 @@ interface ReportTemplateFormProps {
     template: ReportTemplateDetail;
     /** The visible tab; the form's sections show on 'branding' and 'typography'. */
     section: string;
+    /** Called to show the tab of the first invalid field when a save fails validation. */
+    onSectionChange: (section: string) => void;
 }
 
 /** Branding texts, font and stylesheet of a template; read-only unless it is a custom one. */
 export default function ReportTemplateForm({
     template,
     section,
+    onSectionChange,
 }: ReportTemplateFormProps) {
     const formId = useId();
     const readOnly = !template.editable;
@@ -130,11 +151,24 @@ export default function ReportTemplateForm({
         register,
         handleSubmit,
         reset,
+        setFocus,
+        setError,
+        getFieldState,
         formState: { errors, isDirty, isSubmitting },
     } = useForm<FormValues>({
         resolver: zodResolver(schema),
         defaultValues: toFormValues(template),
+        shouldFocusError: false,
     });
+    const [pendingFocus, setPendingFocus] = useState<keyof FormValues | null>(null);
+
+    useEffect(() => {
+        if (!pendingFocus) return;
+        const target = FIELD_SECTIONS.find(([name]) => name === pendingFocus);
+        if (target?.[1] !== section) return;
+        setFocus(pendingFocus);
+        setPendingFocus(null);
+    }, [pendingFocus, section, setFocus]);
 
     // A refetch (e.g. after an asset upload) refreshes the values without dropping unsaved edits.
     useEffect(() => {
@@ -163,6 +197,13 @@ export default function ReportTemplateForm({
         },
         onSuccess: (data) => reset(toFormValues(data)),
     });
+
+    const showFirstInvalid = (isInvalid: (name: keyof FormValues) => boolean) => {
+        const first = FIELD_SECTIONS.find(([name]) => isInvalid(name));
+        if (!first) return;
+        setPendingFocus(first[0]);
+        if (first[1] !== section) onSectionChange(first[1]);
+    };
 
     const field = (
         name: FieldPath<FormValues>,
@@ -194,13 +235,17 @@ export default function ReportTemplateForm({
             )}
             <form
                 id={formId}
-                onSubmit={handleSubmit(async (values) => {
-                    try {
-                        await save.mutateAsync(values);
-                    } catch {
-                        // Shown by the mutation's error handling.
-                    }
-                })}
+                onSubmit={handleSubmit(
+                    async (values) => {
+                        try {
+                            await save.mutateAsync(values);
+                        } catch (error) {
+                            setFormFieldErrors(error, setError, FIELD_NAMES);
+                            showFirstInvalid((name) => !!getFieldState(name).error);
+                        }
+                    },
+                    (invalid) => showFirstInvalid((name) => !!invalid[name]),
+                )}
             >
                 <div
                     className={cn(

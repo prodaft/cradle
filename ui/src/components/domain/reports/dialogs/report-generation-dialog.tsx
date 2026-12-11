@@ -165,7 +165,8 @@ export default function ReportGenerationDialog({
             if (error) throw { response, error };
         },
         meta: {
-            successMessage: 'Report generated successfully!',
+            successMessage:
+                "Report generation started. You'll get a notification when it's ready.",
         },
         onSuccess: () => {
             onOpenChange(false);

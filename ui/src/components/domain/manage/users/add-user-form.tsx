@@ -1,6 +1,7 @@
 import { PasswordInput } from '@/components/custom/password-input';
 import { SelectContent } from '@/components/custom/select';
 import { TooltipHint } from '@/components/custom/tooltip';
+import ActionErrorAlert from '@/components/feedback/action-error-alert';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -19,6 +20,7 @@ import {
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { parseQueryError, setFormFieldErrors } from '@/lib/api';
 import { USER_ROLE_OPTIONS } from '@/lib/auth';
 import { generatePassword } from '@/lib/password';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -52,12 +54,14 @@ type FormData = z.infer<typeof addUserSchema>;
 
 export default function AddUserForm({ onAdd }: AddUserFormProps) {
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const {
         register,
         handleSubmit,
         control,
         reset,
         setValue,
+        setError,
         formState: { errors },
     } = useForm<FormData>({
         resolver: zodResolver(addUserSchema) as any,
@@ -93,6 +97,20 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
         meta: {
             suppressNotification: true,
         },
+        onMutate: () => setErrorMessage(null),
+        onError: (error) =>
+            setErrorMessage(
+                setFormFieldErrors(error, setError, [
+                    'username',
+                    'email',
+                    'password',
+                    'role',
+                    'emailConfirmed',
+                    'isActive',
+                ])
+                    ? null
+                    : parseQueryError(error).detail,
+            ),
         onSuccess: (newUser) => {
             reset();
             setIsPasswordVisible(false);
@@ -126,7 +144,7 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                             />
                         </InputGroup>
                         <FieldDescription>
-                            Unique identifier for this user
+                            Used to sign in and shown to other users
                         </FieldDescription>
                         {errors.username && (
                             <FieldError>{errors.username.message}</FieldError>
@@ -149,7 +167,7 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                             />
                         </InputGroup>
                         <FieldDescription>
-                            Used for login and notifications
+                            Used for notifications and password resets
                         </FieldDescription>
                         {errors.email && (
                             <FieldError>{errors.email.message}</FieldError>
@@ -187,9 +205,7 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                                 </TooltipHint>
                             }
                         />
-                        <FieldDescription>
-                            Minimum 8 characters recommended
-                        </FieldDescription>
+                        <FieldDescription>At least 8 characters</FieldDescription>
                         {errors.password && (
                             <FieldError>{errors.password.message}</FieldError>
                         )}
@@ -268,7 +284,7 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                         <FieldContent>
                             <FieldLabel htmlFor='isActive'>Active</FieldLabel>
                             <FieldDescription>
-                                Allow user to login and access the system
+                                Allow the user to sign in
                             </FieldDescription>
                             {errors.isActive && (
                                 <FieldError>{errors.isActive.message}</FieldError>
@@ -290,6 +306,13 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                     </Field>
                 </FieldGroup>
             </div>
+
+            {errorMessage && (
+                <ActionErrorAlert
+                    title='Could not create user'
+                    message={errorMessage}
+                />
+            )}
 
             <DialogFooter className='shrink-0 sm:justify-end'>
                 <DialogClose

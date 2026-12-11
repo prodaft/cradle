@@ -1,7 +1,7 @@
+import { CopyButton } from '@/components/custom/copy-hint';
 import { PasswordInput } from '@/components/custom/password-input';
-import { TooltipHint } from '@/components/custom/tooltip';
 import PasswordConfirmField from '@/components/domain/user/password-confirm-field';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import ActionErrorAlert from '@/components/feedback/action-error-alert';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -23,12 +23,10 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroupButton } from '@/components/ui/input-group';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
-import { CopyIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { parseAPIError } from '@/lib/api';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
-import { toast } from 'sonner';
 
 interface ApiKeyGenerateDialogProps {
     open: boolean;
@@ -71,7 +69,7 @@ export default function ApiKeyGenerateDialog({
         },
         onError: async (err) => {
             const parsed = await parseAPIError(err);
-            setErrorMessage(getDisplayMessage(parsed));
+            setErrorMessage(parsed.detail);
         },
         onSuccess: () => setErrorMessage(null),
     });
@@ -145,19 +143,18 @@ export default function ApiKeyGenerateDialog({
                         )}
                     </DialogHeader>
 
-                    {errorMessage ? (
-                        <Alert variant='destructive'>
-                            <WarningCircleIcon />
-                            <AlertTitle>Could not generate API key</AlertTitle>
-                            <AlertDescription>{errorMessage}</AlertDescription>
-                        </Alert>
-                    ) : null}
-
                     {errorMessage && passwordRequired ? (
                         <PasswordConfirmField
                             value={password}
                             onChange={setPassword}
                             disabled={isPending}
+                        />
+                    ) : null}
+
+                    {errorMessage ? (
+                        <ActionErrorAlert
+                            title='Could not generate API key'
+                            message={errorMessage}
                         />
                     ) : null}
 
@@ -175,25 +172,11 @@ export default function ApiKeyGenerateDialog({
                                 visible={isRevealed}
                                 onVisibleChange={setIsRevealed}
                                 actions={
-                                    <TooltipHint label='Copy API key'>
-                                        <InputGroupButton
-                                            type='button'
-                                            onClick={async () => {
-                                                await navigator.clipboard.writeText(
-                                                    apiKey,
-                                                );
-                                                toast.success(
-                                                    'API key copied to clipboard!',
-                                                );
-                                            }}
-                                            aria-label='Copy API key'
-                                        >
-                                            <CopyIcon
-                                                className='size-4'
-                                                weight='bold'
-                                            />
-                                        </InputGroupButton>
-                                    </TooltipHint>
+                                    <CopyButton
+                                        text={apiKey}
+                                        label='Copy API key'
+                                        render={<InputGroupButton />}
+                                    />
                                 }
                             />
                         </Field>

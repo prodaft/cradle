@@ -6,7 +6,7 @@ import {
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import { SelectContent } from '@/components/custom/select';
-import { Button } from '@/components/ui/button';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
@@ -63,7 +63,8 @@ export default function UserTeamsForm({
     const {
         data: memberships,
         isPending: membershipsPending,
-        isError: membershipsError,
+        isFetching: membershipsFetching,
+        error: membershipsError,
         refetch: refetchMemberships,
     } = $api.useQuery('get', '/users/{user_id}/teams/', {
         params: { path: { user_id: userId } },
@@ -73,7 +74,7 @@ export default function UserTeamsForm({
         data: teamsPage,
         isPending: teamsPending,
         isFetching,
-        isError: teamsError,
+        error: teamsError,
         refetch: refetchTeams,
     } = $api.useQuery(
         'get',
@@ -278,20 +279,18 @@ export default function UserTeamsForm({
         );
     }
 
-    if (membershipsError || teamsError) {
+    const loadError = membershipsError ?? teamsError;
+    if (loadError) {
         return (
-            <div className='flex flex-col items-center justify-center min-h-[200px] gap-3 text-foreground'>
-                <p className='text-sm text-muted-foreground'>Failed to load teams.</p>
-                <Button
-                    type='button'
-                    onClick={() => {
-                        refetchMemberships();
-                        refetchTeams();
-                    }}
-                >
-                    Retry
-                </Button>
-            </div>
+            <SectionLoadError
+                title="Couldn't load teams"
+                error={loadError}
+                onRetry={() => {
+                    if (membershipsError) void refetchMemberships();
+                    if (teamsError) void refetchTeams();
+                }}
+                retrying={membershipsFetching || isFetching}
+            />
         );
     }
 

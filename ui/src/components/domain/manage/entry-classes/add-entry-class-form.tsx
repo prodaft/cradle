@@ -7,6 +7,7 @@ import {
     typeOptions,
 } from '@/components/domain/manage/entry-classes/entry-class-options';
 import { useTeamOptions } from '@/components/domain/manage/entry-classes/use-team-options';
+import ActionErrorAlert from '@/components/feedback/action-error-alert';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -25,6 +26,7 @@ import {
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useNdjsonQuery } from '@/hooks/query';
+import { parseQueryError, setFormFieldErrors } from '@/lib/api';
 import { GoldenRatioColorGenerator } from '@/lib/colors';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
@@ -32,8 +34,8 @@ import { fetchClient } from '@services/openapi/client';
 import { entryTypeEnumValues, type components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useMemo } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useMemo, useState } from 'react';
+import { Controller, useForm, type Path } from 'react-hook-form';
 import * as z from 'zod';
 
 type EntryClass = components['schemas']['EntryClass'];
@@ -77,11 +79,14 @@ type FormData = z.infer<typeof entryClassSchema>;
 export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
     const colorGenerator = useMemo(() => new GoldenRatioColorGenerator(0.5, 0.65), []);
 
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
     const {
         register,
         handleSubmit,
         watch,
         setValue,
+        setError,
         control,
         formState: { errors, isSubmitting },
     } = useForm<FormData>({
@@ -123,6 +128,16 @@ export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
     const isArtifact = watchType?.value === 'artifact';
     const isOptions = watchTypeFormat?.value === 'options';
     const isRegex = watchTypeFormat?.value === 'regex';
+    const shownFields: Path<FormData>[] = [
+        'type',
+        'subtype',
+        'description',
+        'color',
+        ...(isEntity ? (['prefix'] as const) : []),
+        ...(isArtifact && isOptions ? (['options'] as const) : []),
+        ...(isArtifact && isRegex ? (['regex'] as const) : []),
+        ...(isArtifact && !isOptions ? (['generativeRegex'] as const) : []),
+    ];
 
     const generateRandomColor = () => {
         setValue('color', colorGenerator.nextHexColor());
@@ -140,6 +155,13 @@ export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
         meta: {
             suppressNotification: true,
         },
+        onMutate: () => setErrorMessage(null),
+        onError: (error) =>
+            setErrorMessage(
+                setFormFieldErrors(error, setError, shownFields)
+                    ? null
+                    : parseQueryError(error).detail,
+            ),
         onSuccess: (result) => {
             onAdd?.(result);
         },
@@ -169,25 +191,12 @@ export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
         }
     };
 
-    const apiError = createEntryClass.error as
-        { error?: { detail?: string } } | undefined;
-    const errorMessage =
-        apiError?.error?.detail ??
-        (createEntryClass.isError
-            ? 'Failed to create entry class. Please try again.'
-            : null);
-
     return (
         <form
             onSubmit={handleSubmit(onSubmit)}
             className='flex w-full min-h-0 flex-col gap-4'
         >
             <div className='-mx-4 no-scrollbar max-h-[50vh] overflow-y-auto px-4'>
-                {errorMessage && (
-                    <div className='rounded-md bg-destructive/10 text-destructive text-sm p-3 mb-4'>
-                        {errorMessage}
-                    </div>
-                )}
                 <FieldGroup className='gap-4'>
                     <Field data-invalid={Boolean(errors.type)}>
                         <FieldLabel htmlFor='type'>
@@ -544,6 +553,13 @@ export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
                     </div>
                 </div>
             </div>
+
+            {errorMessage && (
+                <ActionErrorAlert
+                    title='Could not create entry class'
+                    message={errorMessage}
+                />
+            )}
 
             <DialogFooter className='shrink-0 sm:justify-end'>
                 <DialogClose

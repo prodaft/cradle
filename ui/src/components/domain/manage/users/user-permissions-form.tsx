@@ -7,7 +7,7 @@ import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import { SelectContent } from '@/components/custom/select';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
-import { Button } from '@/components/ui/button';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
@@ -73,7 +73,7 @@ export default function UserPermissionsForm({
         data: permissions,
         isPending,
         isFetching,
-        isError,
+        error,
         isSuccess,
         refetch,
     } = $api.useQuery(
@@ -322,16 +322,14 @@ export default function UserPermissionsForm({
         );
     }
 
-    if (isError) {
+    if (error) {
         return (
-            <div className='flex flex-col items-center justify-center min-h-[200px] gap-3 text-foreground'>
-                <p className='text-sm text-muted-foreground'>
-                    Failed to load permissions.
-                </p>
-                <Button type='button' onClick={() => refetch()}>
-                    Retry
-                </Button>
-            </div>
+            <SectionLoadError
+                title="Couldn't load permissions"
+                error={error}
+                onRetry={() => void refetch()}
+                retrying={isFetching}
+            />
         );
     }
 

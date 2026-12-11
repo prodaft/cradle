@@ -12,13 +12,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.exceptions import CoreErrorCodes, NotFoundException
 from core.openapi import get_error_responses
 from user.exceptions import UserErrorCodes
 from user.lookup import resolve_visible_user
 from user.models import CradleUser
 
-from ..exceptions import NotesErrorCodes, SnippetNotFoundException
+from ..exceptions import NotesErrorCodes, SnippetNotFoundException, SystemSnippetReadOnlyException
 from ..models import Snippet
 from ..serializers import SnippetSerializer
 
@@ -56,14 +55,14 @@ class _SnippetCollectionView(APIView):
         request=SnippetSerializer,
         responses={
             201: SnippetSerializer,
-            **get_error_responses(CoreErrorCodes.NOT_FOUND, include_validation_error=True),
+            **get_error_responses(NotesErrorCodes.SYSTEM_SNIPPET_READ_ONLY, include_validation_error=True),
         },
     ),
 )
 class SystemSnippetsView(_SnippetCollectionView):
     def owner(self, request: Request, creating: bool, **kwargs) -> None:
         if creating and not cast(CradleUser, request.user).is_admin:
-            raise NotFoundException(detail="That resource could not be found.")
+            raise SystemSnippetReadOnlyException(detail="Only administrators can create system snippets.")
         return None
 
 
@@ -144,14 +143,10 @@ class SnippetDetailView(APIView):
         return snippet
 
     def _check_modify_permissions(self, snippet, request):
-        """Check if user has permission to modify/delete this snippet (404 to avoid revealing)."""
+        """Check if user may modify/delete this snippet; it is already one they can see."""
         current_user = cast(CradleUser, request.user)
-        if current_user.is_admin:
-            return
-        if snippet.owner is None:
-            raise SnippetNotFoundException(detail="That snippet could not be found.")
-        if snippet.owner != current_user:
-            raise SnippetNotFoundException(detail="That snippet could not be found.")
+        if snippet.owner is None and not current_user.is_admin:
+            raise SystemSnippetReadOnlyException(detail="Only administrators can change system snippets.")
 
     @extend_schema(
         summary="Retrieve a snippet",
@@ -175,6 +170,7 @@ class SnippetDetailView(APIView):
             200: SnippetSerializer,
             **get_error_responses(
                 NotesErrorCodes.SNIPPET_NOT_FOUND,
+                NotesErrorCodes.SYSTEM_SNIPPET_READ_ONLY,
                 include_validation_error=True,
             ),
         },
@@ -198,6 +194,7 @@ class SnippetDetailView(APIView):
             200: SnippetSerializer,
             **get_error_responses(
                 NotesErrorCodes.SNIPPET_NOT_FOUND,
+                NotesErrorCodes.SYSTEM_SNIPPET_READ_ONLY,
                 include_validation_error=True,
             ),
         },
@@ -218,7 +215,7 @@ class SnippetDetailView(APIView):
         description="Delete a specific snippet by ID.",
         responses={
             204: OpenApiResponse(description="Snippet deleted successfully"),
-            **get_error_responses(NotesErrorCodes.SNIPPET_NOT_FOUND),
+            **get_error_responses(NotesErrorCodes.SNIPPET_NOT_FOUND, NotesErrorCodes.SYSTEM_SNIPPET_READ_ONLY),
         },
     )
     def delete(self, request: Request, snippet_id: UUID) -> Response:

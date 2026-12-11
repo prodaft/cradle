@@ -1,3 +1,4 @@
+import { CopyButton } from '@/components/custom/copy-hint';
 import PasswordConfirmField from '@/components/domain/user/password-confirm-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,8 +19,8 @@ import {
 } from '@/components/ui/input-group';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
-import { CopyIcon, QrCodeIcon } from '@phosphor-icons/react';
+import { parseAPIError } from '@/lib/api';
+import { QrCodeIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
@@ -105,16 +106,6 @@ export default function TwoFactorSetupDialog({
         }
     }, [configUrl]);
 
-    const copySecret = useCallback(async () => {
-        if (!secret) return;
-        try {
-            await navigator.clipboard.writeText(secret);
-            toast.success('Secret key copied to clipboard');
-        } catch {
-            toast.error('Failed to copy to clipboard');
-        }
-    }, [secret]);
-
     const submit = useCallback(
         async (e: React.SubmitEvent<HTMLFormElement>) => {
             e.preventDefault();
@@ -142,7 +133,7 @@ export default function TwoFactorSetupDialog({
                 onOpenChange(false);
             } catch (err) {
                 const parsed = await parseAPIError(err);
-                toast.error(getDisplayMessage(parsed));
+                toast.error(parsed.detail);
             } finally {
                 setIsSubmitting(false);
             }
@@ -260,13 +251,11 @@ export default function TwoFactorSetupDialog({
                                             readOnly
                                         />
                                         <InputGroupAddon align='inline-end'>
-                                            <InputGroupButton
-                                                type='button'
-                                                onClick={copySecret}
-                                                aria-label='Copy secret key'
-                                            >
-                                                <CopyIcon className='size-4' />
-                                            </InputGroupButton>
+                                            <CopyButton
+                                                text={secret}
+                                                label='Copy secret key'
+                                                render={<InputGroupButton />}
+                                            />
                                         </InputGroupAddon>
                                     </InputGroup>
                                     <FieldDescription>

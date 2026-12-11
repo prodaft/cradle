@@ -224,7 +224,9 @@ class ActionView(APIView):
         """Delete artifacts nothing points at (no relations, notes or aliasing entity)."""
         count = delete_hanging_artifacts()
 
-        return Response({"detail": f"Deleted {count} artifacts."}, status=status.HTTP_200_OK)
+        return Response(
+            {"detail": f"Deleted {count} hanging artifact{'' if count == 1 else 's'}."}, status=status.HTTP_200_OK
+        )
 
 
 ActionView = extend_schema(

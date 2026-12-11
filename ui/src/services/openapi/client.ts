@@ -1,3 +1,4 @@
+import { errorBodyForStatus } from '@/lib/api';
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import createFetchClient from 'openapi-fetch';
 import createClient from 'openapi-react-query';
@@ -77,6 +78,22 @@ fetchClient.use({
         }
 
         return new Request(request, { headers });
+    },
+});
+
+fetchClient.use({
+    onResponse: async ({ response }) => {
+        if (
+            response.status < 400 ||
+            response.headers.get('Content-Type')?.includes('json')
+        ) {
+            return;
+        }
+        return new Response(JSON.stringify(errorBodyForStatus(response.status)), {
+            status: response.status,
+            statusText: response.statusText,
+            headers: { 'Content-Type': 'application/json' },
+        });
     },
 });
 

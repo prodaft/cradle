@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Callable, Generic, Protocol, Type, TypeVar
 
 from django.db import models
+from django.template.defaultfilters import filesizeformat
 from django.utils import timezone
 from pathvalidate import sanitize_filename
 
@@ -98,16 +99,20 @@ def check_upload_quota(user, file_size: int) -> None:
 
     limit = system_settings.files.upload_limit
     if file_size > limit:
-        raise QuotaExceededException(detail=f"File size ({file_size} bytes) exceeds your upload limit ({limit} bytes).")
+        raise QuotaExceededException(
+            detail=f"This file is {_size(file_size)}, which is over your upload limit of {_size(limit)}."
+        )
 
     existing_total = FileReference.objects.filter(user=user).aggregate(total=models.Sum("file_size"))["total"] or 0
     if existing_total + file_size > limit:
         raise QuotaExceededException(
-            detail=f"Upload would exceed your quota. "
-            f"Current usage: {existing_total} bytes, "
-            f"New file: {file_size} bytes, "
-            f"Limit: {limit} bytes."
+            detail=f"This file ({_size(file_size)}) would take you over your upload limit: "
+            f"you have used {_size(existing_total)} of {_size(limit)}."
         )
+
+
+def _size(num_bytes: int) -> str:
+    return filesizeformat(num_bytes).replace("\xa0", " ")
 
 
 @dataclass
@@ -115,13 +120,11 @@ class UploadConfig:
     """Configuration for presigned upload flow.
 
     Attributes:
-        bucket_name: S3 bucket for uploads.
         expiry_seconds: Presigned URL validity (default 5 min).
         allow_concurrent_per_user: If False, one upload per user at a time.
         object_key_generator: Callable(upload_id, file_name, user) -> object key.
     """
 
-    bucket_name: str
     expiry_seconds: int = 5 * 60  # 5 minutes
     allow_concurrent_per_user: bool = False
     object_key_generator: Callable[[uuid.UUID, str, "CradleUser"], str] = lambda upload_id, _file_name, _user: str(
@@ -161,7 +164,7 @@ class PresignedUploadFlow(Generic[T]):
         T: The concrete BasePendingUpload subclass to use.
 
     Example:
-        >>> config = UploadConfig(bucket_name="cradle-files")
+        >>> config = UploadConfig()
         >>> class MyCallbacks:
         ...     def on_finalize_success(self, pending_upload, **kwargs):
         ...         # Create domain model
@@ -182,7 +185,7 @@ class PresignedUploadFlow(Generic[T]):
 
         Args:
             config: Upload configuration.
-            pending_model: Concrete model class for pending uploads.
+            pending_model: Concrete model class for pending uploads; its ``bucket_name`` is the bucket uploaded to.
             callbacks: Domain-specific lifecycle callbacks.
         """
         self.config = config
@@ -190,8 +193,8 @@ class PresignedUploadFlow(Generic[T]):
         self.callbacks = callbacks
 
     def _get_storage(self):
-        """Get storage instance for the configured bucket."""
-        return storage_for_bucket(self.config.bucket_name)
+        """Get storage instance for the pending model's bucket."""
+        return storage_for_bucket(self.pending_model.bucket_name)
 
     def initiate(self, user: "CradleUser", file_name: str, file_size: int) -> dict:
         """Phase 1: Generate presigned URL and create pending upload.
@@ -209,7 +212,7 @@ class PresignedUploadFlow(Generic[T]):
                 - expires_at: When the URL expires.
 
         Raises:
-            AlreadyUploadingException: If user has pending upload and
+            AlreadyUploadingException: If the user has an unexpired pending upload and
                 allow_concurrent_per_user is False.
             InvalidFileSizeException: If file_size is <= 0.
             QuotaExceededException: If the file exceeds the user's upload limit or quota.
@@ -220,10 +223,8 @@ class PresignedUploadFlow(Generic[T]):
         check_upload_quota(user, file_size)
 
         if not self.config.allow_concurrent_per_user:
-            if self.pending_model.objects.filter(user=user).exists():
-                raise AlreadyUploadingException(
-                    detail="You already have an open upload session. Please finalize the previous upload before starting a new one."
-                )
+            if self.pending_model.objects.open().filter(user=user).exists():
+                raise AlreadyUploadingException()
 
         upload_id = uuid.uuid4()
         object_key = self.config.object_key_generator(upload_id, file_name, user)
@@ -253,26 +254,43 @@ class PresignedUploadFlow(Generic[T]):
             pending_upload.delete()
             raise
 
-        from .tasks import cleanup_expired_upload_generic
-
-        try:
-            cleanup_expired_upload_generic.apply_async(
-                args=(
-                    str(pending_upload.id),
-                    f"{self.pending_model._meta.app_label}.{self.pending_model.__name__}",
-                    self.config.bucket_name,
-                ),
-                countdown=self.config.expiry_seconds + 60,
-            )
-        except Exception as e:
-            logger.warning(f"Could not schedule cleanup task: {e}")
-
         return {
             "upload_id": upload_id,
             "presigned_url": presigned_url,
             "object_key": object_key,
             "expires_at": expires_at,
         }
+
+    def cancel(self, upload_id: uuid.UUID, user: "CradleUser") -> None:
+        """Drop an unfinished upload of ``user`` and anything already stored for it.
+
+        Its presigned URL stays valid until it expires, so the object is deleted once more after that.
+
+        Raises:
+            UploadNotFoundException: If the user has no such pending upload.
+        """
+        pending_upload = self.pending_model.objects.filter(id=upload_id, user=user).first()
+        if pending_upload is None or not self.pending_model.objects.filter(pk=pending_upload.pk).delete()[0]:
+            raise UploadNotFoundException(detail="That upload could not be found.")
+        self._drop_claimed_object(pending_upload)
+
+    def _drop_claimed_object(self, pending_upload: T) -> None:
+        """Delete the object of an upload whose record is gone, now and again once its presigned URL has expired."""
+        bucket_name = pending_upload.bucket_name
+        try:
+            delete_object(bucket_name, pending_upload.object_key)
+        except Exception:
+            logger.exception("Could not delete uploaded object %s", pending_upload.object_key)
+
+        from .tasks import delete_late_upload_object
+
+        try:
+            delete_late_upload_object.apply_async(
+                args=(bucket_name, pending_upload.object_key),
+                eta=pending_upload.expires_at + timedelta(seconds=60),
+            )
+        except Exception as e:
+            logger.warning(f"Could not schedule cleanup task: {e}")
 
     def finalize(self, upload_id: uuid.UUID, user: "CradleUser", **kwargs) -> dict:
         """Phase 2: Verify upload exists and finalize.
@@ -295,12 +313,12 @@ class PresignedUploadFlow(Generic[T]):
         except self.pending_model.DoesNotExist:
             raise UploadNotFoundException(detail="That upload could not be found.")
 
-        if not exists(self.config.bucket_name, pending_upload.object_key):
+        if not exists(pending_upload.bucket_name, pending_upload.object_key):
             raise FileNotUploadedException(detail="The file upload did not complete.")
 
         if pending_upload.is_expired:
-            pending_upload.discard(self.config.bucket_name)
-            raise UploadExpiredException(detail="This upload session has expired. Please initiate a new upload.")
+            pending_upload.discard()
+            raise UploadExpiredException(detail="This upload has expired. Start the upload again.")
 
         claimed, _ = self.pending_model.objects.filter(pk=pending_upload.pk).delete()
         if not claimed:
@@ -309,12 +327,5 @@ class PresignedUploadFlow(Generic[T]):
         try:
             return self.callbacks.on_finalize_success(pending_upload, **kwargs)
         except Exception:
-            try:
-                delete_object(self.config.bucket_name, pending_upload.object_key)
-            except Exception as exc:
-                logger.warning(
-                    "Could not delete storage object after failed finalize (upload_id=%s): %s",
-                    upload_id,
-                    exc,
-                )
+            self._drop_claimed_object(pending_upload)
             raise

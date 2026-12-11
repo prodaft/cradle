@@ -31,6 +31,7 @@ class FakeProvider:
     def __init__(self):
         self.codes = {}
         self.token_requests = []
+        self.claims = {}
 
     def authorize(self, authorization_url: str | None, subject: str) -> str:
         """Sign ``subject`` in at ``authorization_url`` and return the code; without a URL, a code with no PKCE."""
@@ -49,7 +50,7 @@ class FakeProvider:
 
     def get(self, url, headers, timeout):
         subject = headers["Authorization"].removeprefix("Bearer ")
-        return MagicMock(ok=True, json=lambda: {"sub": subject})
+        return MagicMock(ok=True, json=lambda: {"sub": subject, **self.claims})
 
 
 @override_settings(OAUTH_PROVIDERS=PROVIDERS, OAUTH_REDIRECT_URI_WHITELIST=["http://localhost:5173"])
@@ -133,6 +134,27 @@ class OAuthFlowTest(OAuthTestCase):
         self.assertIn("access_token", response.cookies)
         self.assertEqual(response.cookies["oauth_flow"].value, "")
 
+    def test_connect_keeps_over_long_provider_claims_within_the_columns(self):
+        long_email = "e" * 64 + "@" + ".".join(["d" * 63] * 3) + ".com"
+        self.provider.claims = {"name": "n" * 600, "email": long_email, "email_verified": True}
+
+        self._link(self.victim, "long-sub")
+
+        identity = ExternalIdentity.objects.get(subject="long-sub")
+        self.assertEqual(identity.display_name, "n" * 255)
+        self.assertEqual((identity.email, identity.email_verified), (None, False))
+
+    def test_connect_refuses_an_issuer_longer_than_the_column(self):
+        self.provider.claims = {"iss": "https://idp.example/" + "x" * 300}
+        browser = self._browser(self.victim)
+        url = self._start(browser, "connect")
+
+        response = self._callback(browser, "connect", self.provider.authorize(url, "sub-1"), url)
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data["code"], "OAUTH_CONNECT_FAILED")
+        self.assertFalse(ExternalIdentity.objects.filter(subject="sub-1").exists())
+
     def test_a_callback_this_browser_did_not_start_is_refused(self):
         """The attack: the victim opens a callback link that carries a code for the attacker's account."""
         attacker_flow = self._start(self._browser(), "login")
@@ -147,7 +169,7 @@ class OAuthFlowTest(OAuthTestCase):
                 response = self._callback(victim, "connect", self.provider.authorize(flow, "attacker-sub"), flow)
 
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.data["code"], "OAUTH_SIGN_IN_FAILED")
+                self.assertEqual(response.data["code"], "OAUTH_CONNECT_FAILED")
                 self.assertFalse(ExternalIdentity.objects.filter(subject="attacker-sub").exists())
                 self.assertEqual(self.provider.token_requests, [])
 
@@ -160,7 +182,7 @@ class OAuthFlowTest(OAuthTestCase):
         response = self._callback(victim, "connect", attacker_code, victim_flow)
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["code"], "OAUTH_SIGN_IN_FAILED")
+        self.assertEqual(response.data["code"], "OAUTH_CONNECT_FAILED")
         self.assertEqual(len(self.provider.token_requests), 1)
         self.assertFalse(ExternalIdentity.objects.exists())
 
@@ -172,7 +194,7 @@ class OAuthFlowTest(OAuthTestCase):
         with self._later(605):
             response = self._callback(browser, "connect", code, url)
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["code"], "OAUTH_SIGN_IN_FAILED")
+        self.assertEqual(response.data["code"], "OAUTH_CONNECT_FAILED")
         self.assertEqual(self.provider.token_requests, [])
 
         with self._later(595):
@@ -194,7 +216,8 @@ class OAuthFlowTest(OAuthTestCase):
                 response = self._callback(browser, finished, self.provider.authorize(url, "victim-sub"), url)
 
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.data["code"], "OAUTH_SIGN_IN_FAILED")
+                expected = "OAUTH_CONNECT_FAILED" if finished == "connect" else "OAUTH_SIGN_IN_FAILED"
+                self.assertEqual(response.data["code"], expected)
                 self.assertFalse(ExternalIdentity.objects.exists())
 
     def test_config_lists_the_providers_a_sign_in_can_start_with(self):

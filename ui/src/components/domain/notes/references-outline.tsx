@@ -12,6 +12,7 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
+import { parseQueryError } from '@/lib/api';
 import { createDashboardLink, SubtypeHierarchy } from '@/lib/dashboard';
 import { LinkSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -71,7 +72,7 @@ function SubtypeEntries({
 }) {
     const [hasOpened, setHasOpened] = useState(false);
 
-    const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError } =
+    const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } =
         $api.useInfiniteQuery(
             'get',
             '/query/',
@@ -110,12 +111,12 @@ function SubtypeEntries({
                     <span className='truncate'>{entry.name}</span>
                 </Button>
             ))}
-            {isError && (
+            {error && (
                 <p className='px-2.5 py-1 text-xs text-destructive'>
-                    Could not load references.
+                    Couldn't load references: {parseQueryError(error).detail}
                 </p>
             )}
-            {!isLoading && !isError && data && entries.length === 0 && (
+            {!isLoading && !error && data && entries.length === 0 && (
                 <p className='px-2.5 py-1 text-xs text-muted-foreground'>
                     No references.
                 </p>

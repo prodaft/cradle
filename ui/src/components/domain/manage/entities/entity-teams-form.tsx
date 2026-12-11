@@ -9,7 +9,7 @@ import { DataTableViewOptions } from '@/components/custom/data-table/data-table-
 import { SelectContent } from '@/components/custom/select';
 import { TooltipHint } from '@/components/custom/tooltip';
 import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
-import { Button } from '@/components/ui/button';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
@@ -50,7 +50,8 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
     const {
         data: grants,
         isPending: grantsPending,
-        isError: grantsError,
+        isFetching: grantsFetching,
+        error: grantsError,
         refetch: refetchGrants,
     } = $api.useQuery('get', '/entities/{entity_id}/access/teams/', {
         params: { path: { entity_id: entityId } },
@@ -60,7 +61,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         data: teamsPage,
         isPending: teamsPending,
         isFetching,
-        isError: teamsError,
+        error: teamsError,
         refetch: refetchTeams,
     } = $api.useQuery(
         'get',
@@ -269,20 +270,18 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         );
     }
 
-    if (grantsError || teamsError) {
+    const loadError = grantsError ?? teamsError;
+    if (loadError) {
         return (
-            <div className='flex flex-col items-center justify-center min-h-[200px] gap-3 text-foreground'>
-                <p className='text-sm text-muted-foreground'>Failed to load teams.</p>
-                <Button
-                    type='button'
-                    onClick={() => {
-                        refetchGrants();
-                        refetchTeams();
-                    }}
-                >
-                    Retry
-                </Button>
-            </div>
+            <SectionLoadError
+                title="Couldn't load teams"
+                error={loadError}
+                onRetry={() => {
+                    if (grantsError) void refetchGrants();
+                    if (teamsError) void refetchTeams();
+                }}
+                retrying={grantsFetching || isFetching}
+            />
         );
     }
 

@@ -15,7 +15,7 @@ import { selectColumn } from '@/components/custom/data-table/data-table-select-c
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, type tableLoadError } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
@@ -29,6 +29,8 @@ type EnrichmentRow = components['schemas']['EnrichmentRequestList'];
 interface EnrichmentTableProps {
     rows: EnrichmentRow[];
     isLoading: boolean;
+    /** From `tableLoadError`, so a failed load is not shown as an empty list. */
+    loadError?: ReturnType<typeof tableLoadError>;
     page: number;
     totalPages: number;
     totalCount?: number;
@@ -44,6 +46,7 @@ interface EnrichmentTableProps {
 export default function EnrichmentTable({
     rows,
     isLoading,
+    loadError,
     page,
     totalPages,
     totalCount,
@@ -174,7 +177,12 @@ export default function EnrichmentTable({
 
     return (
         <div className='flex flex-col space-y-4'>
-            <DataTable table={table} showViewOptions isLoading={isLoading}>
+            <DataTable
+                table={table}
+                {...loadError}
+                showViewOptions
+                isLoading={isLoading}
+            >
                 <div className='flex min-w-0 flex-1 items-center gap-2'>
                     <SearchInput
                         schema={SEARCH_SCHEMA}

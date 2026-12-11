@@ -2,6 +2,7 @@
  * File upload and handling utilities
  */
 
+import { UserFacingError } from '@/lib/api';
 import bytes from 'bytes';
 
 /**
@@ -11,7 +12,7 @@ import bytes from 'bytes';
  * @param file - The file to upload
  * @param onProgress - Optional callback receiving the uploaded fraction (0..1)
  * @returns The response from the upload
- * @throws Error if the file upload fails
+ * @throws UserFacingError if the file upload fails
  */
 export async function uploadFile(
     presignedUrl: string,
@@ -26,17 +27,22 @@ export async function uploadFile(
         headers: {
             'Content-Type': file.type || 'application/octet-stream',
         },
+    }).catch(() => {
+        throw new UserFacingError('Storage upload failed (network error).');
     });
 
     if (!response.ok) {
         const reason = [String(response.status), response.statusText]
             .filter(Boolean)
             .join(' ');
-        throw new Error(`Storage upload failed (${reason}).`);
+        throw new UserFacingError(`Storage upload failed (${reason}).`);
     }
 
     return response;
 }
+
+/** An upload with no progress for this long is given up, so it can't hold up the ones queued after it. */
+const UPLOAD_STALL_MS = 2 * 60 * 1000;
 
 // fetch() has no upload progress events, so progress-reporting uploads go through XHR.
 function uploadFileWithProgress(
@@ -46,11 +52,24 @@ function uploadFileWithProgress(
 ): Promise<Response> {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        let stallTimer = 0;
+        const watchForStall = () => {
+            window.clearTimeout(stallTimer);
+            stallTimer = window.setTimeout(() => xhr.abort(), UPLOAD_STALL_MS);
+        };
         xhr.open('PUT', presignedUrl);
         xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
         xhr.upload.onprogress = (event) => {
+            watchForStall();
             if (event.lengthComputable) onProgress(event.loaded / event.total);
         };
+        xhr.onloadend = () => window.clearTimeout(stallTimer);
+        xhr.onabort = () =>
+            reject(
+                new UserFacingError(
+                    'Storage upload stalled with no progress. Try again.',
+                ),
+            );
         xhr.onload = () => {
             if (xhr.status >= 200 && xhr.status < 300) {
                 onProgress(1);
@@ -60,9 +79,11 @@ function uploadFileWithProgress(
             const reason = [String(xhr.status), xhr.statusText]
                 .filter(Boolean)
                 .join(' ');
-            reject(new Error(`Storage upload failed (${reason}).`));
+            reject(new UserFacingError(`Storage upload failed (${reason}).`));
         };
-        xhr.onerror = () => reject(new Error('Storage upload failed (network error).'));
+        xhr.onerror = () =>
+            reject(new UserFacingError('Storage upload failed (network error).'));
+        watchForStall();
         xhr.send(file);
     });
 }

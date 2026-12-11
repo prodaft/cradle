@@ -5,6 +5,7 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
+import { tableLoadError } from '@/lib/data-table';
 import {
     sortFromUrl,
     sortToOrderBy,
@@ -17,7 +18,6 @@ import type { operations } from '@services/openapi/schema';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import { SEARCH_SCHEMA, validateSearchSchema } from './enrichment-list-search-schema';
 import EnrichmentTable from './enrichment-table';
 
@@ -120,20 +120,10 @@ export default function EnrichmentList({
         ) as ListQuery;
     }, [activePage, pageSize, title, user, status, searchState.sort, entryId]);
 
-    const {
-        data: requestsPage,
-        isLoading,
-        isPaused,
-    } = $api.useQuery(
-        'get',
-        '/enrichments/',
-        { params: { query: listQuery } },
-        {
-            meta: {
-                showErrorToast: true,
-            },
-        },
-    );
+    const requestsQuery = $api.useQuery('get', '/enrichments/', {
+        params: { query: listQuery },
+    });
+    const { data: requestsPage, isLoading, isPaused } = requestsQuery;
 
     const rows = requestsPage?.results ?? [];
     const totalPages = requestsPage?.total_pages ?? 1;
@@ -186,9 +176,9 @@ export default function EnrichmentList({
             if (error) throw { response, error };
         },
         {
-            success: (n) => `Retrying ${pluralize(n, 'enrichment request')}`,
+            success: (n) => `Rerunning ${pluralize(n, 'enrichment request')}`,
             partial: (done, failed) =>
-                `Retrying ${pluralize(done, 'enrichment request')}, ${failed} failed`,
+                `Rerunning ${pluralize(done, 'enrichment request')}, ${failed} failed`,
         },
         {
             meta: {
@@ -257,6 +247,7 @@ export default function EnrichmentList({
                 <EnrichmentTable
                     rows={rows}
                     isLoading={isLoading}
+                    loadError={tableLoadError(requestsQuery)}
                     page={activePage}
                     totalPages={totalPages}
                     totalCount={requestsPage?.count}
@@ -273,9 +264,6 @@ export default function EnrichmentList({
                 <EnrichmentRequestDialog
                     open={isCreateOpen}
                     onOpenChange={setIsCreateOpen}
-                    onSuccess={() => {
-                        toast.success('Enrichment request created successfully');
-                    }}
                 />
             )}
         </div>

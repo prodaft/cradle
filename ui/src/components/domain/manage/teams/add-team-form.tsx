@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
+import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -20,6 +21,7 @@ export default function AddTeamForm({ onAdd }: AddTeamFormProps) {
     const {
         handleSubmit,
         control,
+        setError,
         formState: { isSubmitting },
     } = useForm<TeamFormData>({
         resolver: zodResolver(teamSchema) as any,
@@ -41,8 +43,8 @@ export default function AddTeamForm({ onAdd }: AddTeamFormProps) {
     const onSubmit = async (values: TeamFormData) => {
         try {
             await createTeam.mutateAsync(values);
-        } catch {
-            // errors/toasts handled by mutation meta; keep form responsive
+        } catch (error) {
+            setFormFieldErrors(error, setError, ['name']);
         }
     };
 

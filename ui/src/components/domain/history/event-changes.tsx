@@ -1,4 +1,4 @@
-import { diff_match_patch } from 'diff-match-patch';
+import { DIFF_DELETE, DIFF_INSERT, patchFromText } from 'diff-match-patch-es';
 import { useMemo } from 'react';
 import { RevisionDiff } from '../notes/revision-diff';
 
@@ -24,10 +24,9 @@ export const noteRevisionId = (details: string): string | null => {
 function LegacyPatch({ patchText }: { patchText: string }) {
     const hunks = useMemo(() => {
         try {
-            return new diff_match_patch().patch_fromText(patchText).map((hunk) => ({
+            return patchFromText(patchText).map((hunk) => ({
                 header: String(hunk).split('\n')[0] ?? '',
-                // The library's typings describe a hunk as its constructor.
-                diffs: (hunk as unknown as { diffs: [number, string][] }).diffs,
+                diffs: hunk.diffs,
             }));
         } catch {
             return null;
@@ -54,7 +53,7 @@ function LegacyPatch({ patchText }: { patchText: string }) {
                             // A changed line break is invisible on its own.
                             const shown =
                                 op === 0 ? text : text.replaceAll('\n', '↵\n');
-                            if (op === diff_match_patch.DIFF_INSERT) {
+                            if (op === DIFF_INSERT) {
                                 return (
                                     <ins
                                         key={j}
@@ -64,7 +63,7 @@ function LegacyPatch({ patchText }: { patchText: string }) {
                                     </ins>
                                 );
                             }
-                            if (op === diff_match_patch.DIFF_DELETE) {
+                            if (op === DIFF_DELETE) {
                                 return (
                                     <del
                                         key={j}

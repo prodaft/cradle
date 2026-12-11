@@ -159,6 +159,16 @@ class CoreErrorCodes(ErrorCode):
     )
     BAD_REQUEST = (status.HTTP_400_BAD_REQUEST, "Bad Request", "bad-request")
     NOT_FOUND = (status.HTTP_404_NOT_FOUND, "Not Found", "not-found")
+    METHOD_NOT_ALLOWED = (status.HTTP_405_METHOD_NOT_ALLOWED, "Method Not Allowed", "method-not-allowed")
+    NOT_ACCEPTABLE = (status.HTTP_406_NOT_ACCEPTABLE, "Not Acceptable", "not-acceptable")
+    UNSUPPORTED_MEDIA_TYPE = (
+        status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        "Unsupported Media Type",
+        "unsupported-media-type",
+    )
+    TOO_MANY_REQUESTS = (status.HTTP_429_TOO_MANY_REQUESTS, "Too Many Requests", "too-many-requests")
+    # Sent by nginx (docker/nginx.conf) when the backend cannot be reached; the backend never raises it.
+    SERVICE_UNAVAILABLE = (status.HTTP_503_SERVICE_UNAVAILABLE, "Service Not Available", "service-unavailable")
 
     # Validation
     VALIDATION_ERROR = (

@@ -17,7 +17,11 @@ import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { isLoadFailure } from '@/lib/api';
-import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
+import {
+    type DataTableColumnDef,
+    type DataTableRow,
+    tableLoadError,
+} from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
@@ -169,7 +173,7 @@ export default function DigestDetail() {
     }, [digest?.status, queryClient]);
 
     const relationsSearch = relationsPaging.applied.q;
-    const { data: relationsPage, isFetching: isRelationsFetching } = $api.useQuery(
+    const relationsQuery = $api.useQuery(
         'get',
         '/digests/{digest_id}/relations/',
         {
@@ -186,14 +190,12 @@ export default function DigestDetail() {
             enabled: !!digest && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: isWorking ? WORKING_REFETCH_MS : false,
-            meta: {
-                showErrorToast: true,
-            },
         },
     );
+    const { data: relationsPage, isFetching: isRelationsFetching } = relationsQuery;
 
     const notesSearch = notesPaging.applied.q;
-    const { data: notesPage, isFetching: isNotesFetching } = $api.useQuery(
+    const notesQuery = $api.useQuery(
         'get',
         '/digests/{digest_id}/notes/',
         {
@@ -210,11 +212,9 @@ export default function DigestDetail() {
             enabled: !!digest && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: isWorking ? WORKING_REFETCH_MS : false,
-            meta: {
-                showErrorToast: true,
-            },
         },
     );
+    const { data: notesPage, isFetching: isNotesFetching } = notesQuery;
 
     const warnings = useMemo(() => (digest?.warnings as unknown[]) ?? [], [digest]);
     const errors = useMemo(() => (digest?.errors as unknown[]) ?? [], [digest]);
@@ -500,6 +500,7 @@ export default function DigestDetail() {
                         />
                         <DataTable
                             table={relationsTable}
+                            {...tableLoadError(relationsQuery)}
                             density='compact'
                             isLoading={!relationsPage && isRelationsFetching}
                             onRowClickRow={(row) => row.toggleExpanded()}
@@ -521,6 +522,7 @@ export default function DigestDetail() {
                         />
                         <DataTable
                             table={notesTable}
+                            {...tableLoadError(notesQuery)}
                             density='compact'
                             isLoading={!notesPage && isNotesFetching}
                             onRowClick={(note) =>
@@ -545,7 +547,7 @@ export default function DigestDetail() {
             <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={setIsDeleteOpen}
-                description='Are you sure you want to delete this digest? This action is irreversible.'
+                description='Are you sure you want to delete this digest? The notes imported from it are deleted too. This action is irreversible.'
                 onConfirm={() => deleteDigest.mutate()}
             />
         </div>

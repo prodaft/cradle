@@ -31,7 +31,7 @@ import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import {
@@ -79,7 +79,7 @@ export default function EntitiesList() {
         }),
         [page, pageSize, trimmed],
     );
-    const { data: entitiesPage, isPending } = $api.useQuery(
+    const entitiesQuery = $api.useQuery(
         'get',
         '/query/',
         {
@@ -92,6 +92,7 @@ export default function EntitiesList() {
             },
         },
     );
+    const { data: entitiesPage, isPending } = entitiesQuery;
 
     const rows = (entitiesPage?.results ?? []) as EntityRow[];
 
@@ -325,6 +326,7 @@ export default function EntitiesList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(entitiesQuery)}
                             showViewOptions
                             isLoading={isPending}
                             onRowClick={(item) => openSettings(item.id)}

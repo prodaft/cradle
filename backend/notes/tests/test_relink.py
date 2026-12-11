@@ -2,7 +2,6 @@
 
 from unittest.mock import patch
 
-from celery.result import EagerResult
 from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -16,10 +15,8 @@ from user.tests.utils import session_access_token
 from ..enums import NoteStatus, RelinkOutcome
 from ..models import Note
 from ..pipeline.scheduler import TaskScheduler
-from ..tasks import relink_all_notes_finished_task, relink_all_notes_task, relink_note_task
+from ..tasks import NOTE_PROCESSING_STEPS, relink_all_notes_finished_task, relink_all_notes_task, relink_note_task
 from .utils import NotesTestCase
-
-SUCCEEDED = EagerResult("id", None, "SUCCESS")
 
 
 class RelinkTest(NotesTestCase):
@@ -56,12 +53,23 @@ class RelinkTest(NotesTestCase):
             response = self.client.post(reverse("note_relink_all"), **self.headers)
 
         self.assertEqual(response.status_code, 202, response.content)
+        self.assertTrue(response.json()["detail"].startswith("Relinking 1 note in the background."))
         delay.assert_called_once_with(self.user.id)
+
+    @patch("notes.views.notes.relink_note_task.delay")
+    def test_relinking_a_draft_says_publish_first(self, delay):
+        draft = Note.objects.create(author=self.user, content="draft", fleeting=True)
+
+        response = self.client.post(reverse("note_relink", kwargs={"note_id": draft.id}), **self.headers)
+
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["code"], "NOTE_NOT_PUBLISHED")
+        delay.assert_not_called()
 
     def test_task_rebuilds_from_current_content(self):
         Note.objects.filter(pk=self.note.pk).update(content="edited meanwhile")
 
-        with patch("celery.canvas.Signature.apply", return_value=SUCCEEDED):
+        with patch("notes.tasks.run_note_steps"):
             outcome = relink_note_task(self.note.id, self.user.id)
 
         self.assertEqual(outcome, RelinkOutcome.RELINKED)
@@ -90,7 +98,7 @@ class RelinkTest(NotesTestCase):
         self.assertTrue(Relation.objects.filter(pk=self.relation.pk).exists())
 
     def test_processing_failure_marks_the_note_invalid(self):
-        with patch("celery.canvas.Signature.apply", side_effect=RuntimeError("boom")):
+        with patch("notes.tasks.run_note_steps", side_effect=RuntimeError("boom")):
             outcome = relink_note_task(self.note.id, self.user.id)
 
         self.assertEqual(outcome, RelinkOutcome.FAILED)
@@ -99,19 +107,10 @@ class RelinkTest(NotesTestCase):
         # The admin relinking gets a summary; the note's editor is not told about each failure.
         self.assertFalse(MessageNotification.objects.filter(user=self.user).exists())
 
-    def test_failure_after_an_eager_retry_is_not_swallowed(self):
-        failed = EagerResult("id", RuntimeError("boom"), "FAILURE")
-        with patch("celery.canvas.Signature.apply", return_value=failed):
-            outcome = relink_note_task(self.note.id, self.user.id)
-
-        self.assertEqual(outcome, RelinkOutcome.FAILED)
-        self.note.refresh_from_db()
-        self.assertEqual(self.note.status, NoteStatus.INVALID)
-
     def test_processing_runs_in_the_relink_task(self):
-        # Commit callbacks run as the capture exits, inside the patches, so a queued chain would hit apply_async.
+        # Commit callbacks run as the capture exits, inside the patches, so a queued task would hit apply_async.
         with (
-            patch("celery.canvas.Signature.apply", return_value=SUCCEEDED) as apply,
+            patch("notes.tasks.run_note_steps") as run,
             patch("celery.canvas.Signature.apply_async") as apply_async,
             self.captureOnCommitCallbacks(execute=True),
         ):
@@ -119,7 +118,7 @@ class RelinkTest(NotesTestCase):
 
         self.assertEqual(outcome, RelinkOutcome.RELINKED)
 
-        self.assertEqual(apply.call_count, 7)
+        run.assert_called_once_with(self.note.id, self.user, list(NOTE_PROCESSING_STEPS))
         apply_async.assert_not_called()
 
     def test_fleeting_and_missing_notes_are_skipped(self):

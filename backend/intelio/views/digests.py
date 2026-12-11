@@ -16,12 +16,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search
 from core.utils import apply_ordering
 from file_transfer.serializers import FileUploadInitiateSerializer, FileUploadResponseSerializer
-from file_transfer.storage import DigestStorage
 from file_transfer.uploads import (
     PresignedUploadFlow,
     UploadConfig,
@@ -36,7 +35,6 @@ from file_transfer.uploads.exceptions import (
     UploadNotFoundException,
 )
 from notes.models import Note
-from query.exceptions import QueryErrorCodes
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..constants import INTELIO_RELATION_SEARCH_FIELDS
@@ -59,16 +57,14 @@ from ..serializers import (
     DigestSubclassSerializer,
     DigestUploadFinalizeCreateSerializer,
 )
-from ..tasks import start_digest
 
 NOTE_SEARCH_FIELDS = ("title", "description")
 
 _LIST_ERROR_RESPONSES = {
     **get_error_responses(
         IntelIOErrorCodes.DIGEST_NOT_FOUND,
-        CoreErrorCodes.INVALID_PAGE_SIZE,
-        CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
-        QueryErrorCodes.INVALID_SEARCH_SYNTAX,
+        *PAGINATION_ERRORS,
+        include_validation_error=True,
     ),
 }
 
@@ -111,19 +107,18 @@ class DigestUploadCallbacks:
         )
 
         digest.file.name = pending_upload.object_key
-        digest.save()
+        with transaction.atomic():
+            digest.save()
+            if entities:
+                digest.entities.set(entities)
 
-        if entities:
-            digest.entities.set(entities)
-
-        transaction.on_commit(lambda: start_digest.delay(digest.id))
+        digest.start_processing()
 
         return {"digest": digest}
 
 
 digest_upload_flow = PresignedUploadFlow(
     config=UploadConfig(
-        bucket_name=DigestStorage.bucket_name,
         object_key_generator=_digest_object_key_generator,
         allow_concurrent_per_user=True,
     ),
@@ -153,13 +148,32 @@ class DigestUploadAPIView(APIView):
     def post(self, request: Request) -> Response:
         file_name, file_size = parse_initiate_request(request.data)
 
-        if not request.user.is_admin and PendingDigestUpload.objects.filter(user=request.user).exists():
-            raise AlreadyUploadingException(
-                detail="You already have an open upload session. Please finalize the previous upload before starting a new one."
-            )
+        pending = PendingDigestUpload.objects.open().filter(user=request.user)
+        if not request.user.is_admin and pending.exists():
+            raise AlreadyUploadingException()
 
         response_data = digest_upload_flow.initiate(request.user, sanitize_upload_filename(file_name), file_size)
         return Response(FileUploadResponseSerializer(response_data).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(
+    summary="Cancel digest file upload",
+    description="Drops a digest upload that was started but not finalized, with anything already stored for it.",
+    responses={
+        204: None,
+        **get_error_responses(IntelIOErrorCodes.DIGEST_UPLOAD_NOT_FOUND),
+    },
+    methods=["DELETE"],
+)
+class DigestUploadCancelAPIView(APIView):
+    authentication_classes = API_KEY_AUTHENTICATION_CLASSES
+
+    def delete(self, request: Request, upload_id: uuid.UUID) -> Response:
+        try:
+            digest_upload_flow.cancel(upload_id, request.user)
+        except UploadNotFoundException as exc:
+            raise DigestUploadNotFoundException(detail=exc.detail) from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(
@@ -278,9 +292,9 @@ class DigestSubclassesAPIView(APIView):
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(BaseDigestSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
             ),
         },
     ),
@@ -338,7 +352,7 @@ class DigestAPIView(GenericAPIView):
         with transaction.atomic():
             digest = create_serializer.save(user=request.user)
 
-        transaction.on_commit(lambda: start_digest.delay(digest.id))
+        digest.start_processing()
         location = request.build_absolute_uri(reverse("digest_detail", kwargs={"digest_id": digest.id}))
         return Response(
             self.get_serializer(digest).data,

@@ -4,7 +4,7 @@ from typing import Callable
 
 from django.contrib.auth.password_validation import MinimumLengthValidator
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from ..models import CradleUser
 
@@ -59,7 +59,12 @@ class MinimumUppercaseLettersValidator(MinimumWithConditionValidator):
         super().__init__(
             min_upper,
             lambda c: c.isupper(),
-            _(f"Your password must contain at least {min_upper} uppercase letters."),
+            ngettext(
+                "Your password must contain at least %(count)d uppercase letter.",
+                "Your password must contain at least %(count)d uppercase letters.",
+                min_upper,
+            )
+            % {"count": min_upper},
         )
 
 
@@ -73,7 +78,12 @@ class MinimumLowercaseLettersValidator(MinimumWithConditionValidator):
         super().__init__(
             min_lower,
             lambda c: c.islower(),
-            _(f"Your password must contain at least {min_lower} lowercase letters."),
+            ngettext(
+                "Your password must contain at least %(count)d lowercase letter.",
+                "Your password must contain at least %(count)d lowercase letters.",
+                min_lower,
+            )
+            % {"count": min_lower},
         )
 
 
@@ -87,7 +97,12 @@ class MinimumDigitsValidator(MinimumWithConditionValidator):
         super().__init__(
             min_digits,
             lambda c: c.isdigit(),
-            _(f"Your password must contain at least {min_digits} digits."),
+            ngettext(
+                "Your password must contain at least %(count)d digit.",
+                "Your password must contain at least %(count)d digits.",
+                min_digits,
+            )
+            % {"count": min_digits},
         )
 
 
@@ -104,7 +119,12 @@ class MinimumSpecialCharacterValidator(MinimumWithConditionValidator):
         super().__init__(
             min_special,
             lambda c: c in MinimumSpecialCharacterValidator.SPECIAL_CHARACTERS,
-            _(f"Your password must contain at least {min_special} special characters."),
+            ngettext(
+                "Your password must contain at least %(count)d special character (%(characters)s).",
+                "Your password must contain at least %(count)d special characters (%(characters)s).",
+                min_special,
+            )
+            % {"count": min_special, "characters": MinimumSpecialCharacterValidator.SPECIAL_CHARACTERS},
         )
 
 

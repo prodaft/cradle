@@ -33,6 +33,14 @@ class DigestBadInputTest(TestCase):
                 response = self.client.post(url, body, format="json", **self.headers)
                 self.assertEqual(response.status_code, 400, response.content)
 
+    def test_cancel_unknown_upload_is_digest_upload_not_found(self):
+        url = reverse("digest_upload_cancel", kwargs={"upload_id": "00000000-0000-0000-0000-000000000000"})
+
+        response = self.client.delete(url, **self.headers)
+
+        self.assertEqual(response.status_code, 404, response.content)
+        self.assertEqual(response.json()["code"], "DIGEST_UPLOAD_NOT_FOUND")
+
     def test_date_filters_accept_only_iso_8601(self):
         response = self.client.get(reverse("digest_list"), {"created_at_gte": "03/01/2026 00:00"}, **self.headers)
 
@@ -51,10 +59,9 @@ class DigestBadInputTest(TestCase):
         self.assertIs(serializer.Meta.model, FalconDigest)
         self.assertIs(DigestUploadFinalizeCreateSerializer.Meta.model, BaseDigest)
 
-    @patch("file_transfer.uploads.tasks.cleanup_expired_upload_generic.apply_async")
     @patch("file_transfer.uploads.flows.presign_client")
     @patch("file_transfer.uploads.flows.PresignedUploadFlow._get_storage", return_value=MagicMock(bucket_name="b"))
-    def test_long_file_name_is_truncated(self, _storage, presign, _cleanup):
+    def test_long_file_name_is_truncated(self, _storage, presign):
         presign.return_value.generate_presigned_url.return_value = "http://upload"
 
         response = self.client.post(

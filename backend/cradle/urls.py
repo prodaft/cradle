@@ -3,12 +3,15 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views import defaults
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
 
+from core.exception_handler import SERVER_ERROR_DETAIL, problem_response
+from core.exceptions import CoreErrorCodes
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 api_patterns = [
@@ -54,3 +57,25 @@ urlpatterns = [
     ),
     path(api_prefix, include(api_patterns)),
 ]
+
+
+def _is_api_request(request) -> bool:
+    return request.path_info.startswith(f"/{api_prefix}")
+
+
+def not_found(request, exception):
+    """An unknown API address answers in the API's error format, not with Django's HTML page."""
+    if _is_api_request(request):
+        return problem_response(request, CoreErrorCodes.NOT_FOUND, "This API address does not exist.")
+    return defaults.page_not_found(request, exception)
+
+
+def server_error(request):
+    """A crash outside a DRF view (in middleware, say) answers in the API's error format too."""
+    if _is_api_request(request):
+        return problem_response(request, CoreErrorCodes.INTERNAL_SERVER_ERROR, SERVER_ERROR_DETAIL)
+    return defaults.server_error(request)
+
+
+handler404 = not_found
+handler500 = server_error

@@ -166,7 +166,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
                     if (parsed.code === 'INVALID_TWO_FACTOR_CODE') {
                         return {
                             result: AuthResult.INVALID_CREDENTIALS,
-                            message: parsed.detail || 'Invalid 2FA code',
+                            message: parsed.detail,
                             title: parsed.title,
                         };
                     }

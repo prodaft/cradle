@@ -20,5 +20,5 @@ def get_managed_team(user: CradleUser, team_id: UUID) -> Team:
     """Return the team if ``user`` may see and manage it (admins and the team's leads)."""
     team = get_visible_team(user, team_id)
     if not team.can_manage(user):
-        raise TeamChangeNotAllowedException(detail="Only admins and the team's leads can change this team.")
+        raise TeamChangeNotAllowedException(detail="Only administrators and the team's leads can change this team.")
     return team

@@ -275,6 +275,19 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
         self.save(update_fields=["status"])
         self.cleanup_local_file()
 
+    def start_processing(self) -> None:
+        """Queue the digest's processing once committed; if that fails, end the digest with an error instead."""
+        from ..tasks import start_digest
+
+        def start() -> None:
+            try:
+                start_digest.delay(self.id)
+            except Exception:
+                logger.exception("Could not queue digest %s", self.id)
+                self.mark_error("Processing could not be started. Please upload the digest again.")
+
+        transaction.on_commit(start)
+
     def append_error(self, error):
         self._locked_append("errors", error)
 

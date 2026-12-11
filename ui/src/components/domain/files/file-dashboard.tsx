@@ -1,7 +1,7 @@
 import PageLoader from '@/components/base/page-loader/page-loader';
 import { Badge } from '@/components/custom/badge';
+import { CopyHint } from '@/components/custom/copy-hint';
 import { DataTable } from '@/components/custom/data-table/data-table';
-import { TooltipHint } from '@/components/custom/tooltip';
 import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
@@ -10,7 +10,7 @@ import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
 import { isLoadFailure } from '@/lib/api';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { formatFileSize } from '@/lib/files';
 import { formatDateTime } from '@/lib/utils';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
@@ -19,7 +19,6 @@ import type { components } from '@services/openapi/schema';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { FileText, Share2 } from 'lucide-react';
 import { useEffect } from 'react';
-import { toast } from 'sonner';
 import DashboardLayout from '../dashboard/dashboard-layout';
 import NotesList from '../notes/notes-list';
 import { useFileDownload } from './use-file-download';
@@ -104,7 +103,7 @@ export default function FileDashboard() {
     useEffect(() => {
         setEntriesPage(1);
     }, [id, setEntriesPage]);
-    const { data: entriesPage, isPending: entriesPending } = $api.useQuery(
+    const entriesQuery = $api.useQuery(
         'get',
         '/files/{file_id}/entries/',
         {
@@ -118,6 +117,7 @@ export default function FileDashboard() {
         },
         { enabled: !!file?.id && tab === 'entries' },
     );
+    const { data: entriesPage, isPending: entriesPending } = entriesQuery;
 
     const entriesTable = useServerTable({
         ...entriesPaging,
@@ -127,15 +127,6 @@ export default function FileDashboard() {
         pageCount: Math.max(1, entriesPage?.total_pages ?? 1),
         rowCount: entriesPage?.count,
     });
-
-    const copyToClipboard = async (text: string) => {
-        try {
-            await navigator.clipboard.writeText(text);
-            toast.success('Copied to clipboard');
-        } catch {
-            // Silently fail - user can try again
-        }
-    };
 
     if (failed) {
         return (
@@ -178,14 +169,11 @@ export default function FileDashboard() {
                     {hashes.map(({ label, value }) => (
                         <p key={label} className='text-muted-foreground mt-1'>
                             {label}{' '}
-                            <TooltipHint label='Click to copy'>
-                                <span
-                                    className='font-mono break-all cursor-pointer hover:bg-muted px-1 rounded'
-                                    onClick={() => copyToClipboard(value)}
-                                >
+                            <CopyHint text={value}>
+                                <span className='font-mono break-all cursor-pointer hover:bg-muted px-1 rounded'>
                                     {value}
                                 </span>
-                            </TooltipHint>
+                            </CopyHint>
                         </p>
                     ))}
                 </>
@@ -209,6 +197,7 @@ export default function FileDashboard() {
             {tab === 'entries' && (
                 <DataTable
                     table={entriesTable}
+                    {...tableLoadError(entriesQuery)}
                     isLoading={entriesPending}
                     onRowClick={(entry) =>
                         router.navigate({ to: createDashboardLink(entry) as any })

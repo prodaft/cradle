@@ -9,6 +9,7 @@ from .views.digests import (
     DigestRelationsAPIView,
     DigestSubclassesAPIView,
     DigestUploadAPIView,
+    DigestUploadCancelAPIView,
     DigestUploadFinalizeAPIView,
 )
 from .views.enrichments import (
@@ -39,6 +40,7 @@ urlpatterns = [
     path("digest-types/", DigestSubclassesAPIView.as_view(), name="digest_subclasses"),
     path("digests/", DigestAPIView.as_view(), name="digest_list"),
     path("digests/uploads/", DigestUploadAPIView.as_view(), name="digest_upload"),
+    path("digests/uploads/<uuid:upload_id>/", DigestUploadCancelAPIView.as_view(), name="digest_upload_cancel"),
     path(
         "digests/uploads/<uuid:upload_id>/finalize/",
         DigestUploadFinalizeAPIView.as_view(),

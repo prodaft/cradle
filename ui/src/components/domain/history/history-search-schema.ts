@@ -16,7 +16,7 @@ const EVENT_TYPE_LABELS = {
     edit: 'Edited',
     delete: 'Deleted',
     fetch: 'Opened',
-    login: 'Logged in',
+    login: 'Signed in',
     publish: 'Published',
     unpublish: 'Unpublished',
     share: 'Shared',

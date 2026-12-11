@@ -7,7 +7,7 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { PencilIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -32,7 +32,7 @@ export default function TypeMappingsList() {
     const applied = ((search?.mappings_search ?? '') as string).trim();
     const { goToPage, changePageSize } = useSearchParamPaging('mappings');
 
-    const { data: typesPage, isPending } = $api.useQuery('get', '/mappings/', {
+    const typesQuery = $api.useQuery('get', '/mappings/', {
         params: {
             query: {
                 page,
@@ -41,6 +41,7 @@ export default function TypeMappingsList() {
             },
         },
     });
+    const { data: typesPage, isPending } = typesQuery;
     const rows = useMemo(() => typesPage?.results ?? [], [typesPage]);
 
     const openEditor = useCallback(
@@ -123,6 +124,7 @@ export default function TypeMappingsList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(typesQuery)}
                             showViewOptions
                             isLoading={isPending}
                             emptyMessage={

@@ -34,9 +34,9 @@ export default function RestrictedNote({ noteId }: RestrictedNoteProps) {
                 <EmptyContent>
                     <Button
                         onClick={() => requestAccess.mutate(noteId)}
-                        disabled={requestAccess.isPending || requestAccess.isSuccess}
+                        disabled={requestAccess.isPending || requestAccess.data?.sent}
                     >
-                        {requestAccess.isSuccess
+                        {requestAccess.data?.sent
                             ? 'Access requested'
                             : 'Request access'}
                     </Button>

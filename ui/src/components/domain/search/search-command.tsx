@@ -20,6 +20,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useNdjsonQuery } from '@/hooks/query';
+import { parseQueryError } from '@/lib/api';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQuery } from '@tanstack/react-query';
@@ -109,8 +110,10 @@ export default function SearchDialog({
 
     const {
         data: searchResults,
+        error: searchError,
         isFetching,
         isFetched,
+        refetch: refetchSearch,
     } = useQuery({
         queryKey: ['search', appliedSearch] as const,
         queryFn: async () => {
@@ -147,23 +150,32 @@ export default function SearchDialog({
             return data;
         },
         enabled: isOpen && isReady,
-        meta: { showErrorToast: true },
     });
 
     const rows = searchResults?.results ?? [];
     const totalPages = Math.max(1, searchResults?.total_pages ?? 1);
     const { page, pageSize } = appliedSearch;
 
+    const isDraftApplied =
+        draft === appliedSearch.term &&
+        selectedSubtypes.join('\n') === appliedSearch.subtypes.join('\n');
+    const enterOpens = isDraftApplied && rows.length > 0 && !isFetching;
+    const showSearchError = !isFetching && rows.length === 0 && !!searchError;
+
     const applyOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            setAppliedSearch((prev) => ({
-                ...prev,
-                term: draft,
-                subtypes: selectedSubtypes,
-                page: 1,
-            }));
+        const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+        if (event.key !== 'Enter' || composing || enterOpens) return;
+        event.preventDefault();
+        if (isDraftApplied && searchError) {
+            void refetchSearch();
+            return;
         }
+        setAppliedSearch((prev) => ({
+            ...prev,
+            term: draft,
+            subtypes: selectedSubtypes,
+            page: 1,
+        }));
     };
 
     const openEntry = useCallback(
@@ -210,8 +222,8 @@ export default function SearchDialog({
             >
                 <DialogTitle className='sr-only'>Search entries</DialogTitle>
                 <DialogDescription className='sr-only'>
-                    Search for entities and entries by name. Use filters to narrow by
-                    type. Press Enter to open, Esc to close.
+                    Search entries by name and filter by entry class. Press Enter to
+                    search, Enter again to open the highlighted result, Esc to close.
                 </DialogDescription>
                 <Command shouldFilter={false}>
                     <CommandInput
@@ -263,17 +275,25 @@ export default function SearchDialog({
                                         );
                                     })}
                                 </CommandGroup>
-                            ) : isFetched ? (
+                            ) : isFetched && !showSearchError ? (
                                 <CommandEmpty>No results found.</CommandEmpty>
                             ) : null}
                         </CommandList>
+                        {showSearchError && (
+                            <div
+                                role='alert'
+                                className='py-6 text-center text-xs text-destructive'
+                            >
+                                {parseQueryError(searchError).detail}
+                            </div>
+                        )}
                     </ScrollArea>
 
                     <div className='bg-border -mx-1 h-px shrink-0' role='separator' />
                     <div className='flex shrink-0 items-center justify-between px-3 py-1.5 text-xs text-muted-foreground'>
                         <div className='flex items-center gap-3'>
                             <span>
-                                <Kbd>↵</Kbd> search
+                                <Kbd>↵</Kbd> {enterOpens ? 'open' : 'search'}
                             </span>
                             <span>
                                 <Kbd>esc</Kbd> close

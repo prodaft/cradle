@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
 from core.openapi import (
+    PAGINATION_ERRORS,
     get_error_responses,
     pagination_parameters,
     search_parameter,
@@ -24,7 +25,6 @@ from notes.models import Note
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
 
 from ..exceptions import (
-    ExportFormatNotFoundException,
     NotesNotFoundException,
     PublishErrorCodes,
     ReportAlreadyCompletedException,
@@ -39,7 +39,6 @@ from ..serializers import (
     ReportDetailSerializer,
     ReportListSerializer,
 )
-from ..strategies import PUBLISH_STRATEGIES
 from ..tasks import generate_report
 
 
@@ -74,9 +73,9 @@ from ..tasks import generate_report
                 ReportListSerializer, name="ReportListPaginatedResponse"
             ),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
             ),
         },
     ),
@@ -88,7 +87,6 @@ from ..tasks import generate_report
             201: ReportListSerializer,
             **get_error_responses(
                 PublishErrorCodes.NOTES_NOT_FOUND,
-                PublishErrorCodes.EXPORT_FORMAT_NOT_FOUND,
                 include_validation_error=True,
             ),
         },
@@ -158,9 +156,6 @@ class ReportListAPIView(generics.ListAPIView):
         notes = Note.objects.get_accessible_notes(user).filter(id__in=note_ids)
         if notes.count() != len(set(note_ids)):
             raise NotesNotFoundException(detail="Some of the selected notes could not be found.")
-
-        if (strategy_key or "").lower() not in PUBLISH_STRATEGIES:
-            raise ExportFormatNotFoundException(detail="That export format could not be found.")
 
         with transaction.atomic():
             report = PublishedReport.objects.create(

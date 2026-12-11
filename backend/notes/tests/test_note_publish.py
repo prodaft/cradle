@@ -6,8 +6,11 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from access.enums import AccessType
+from access.models import Access
 from entries.enums import RelationReason
 from entries.models import Entry, Relation
+from management.models import Setting
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
 
@@ -34,7 +37,8 @@ class NotePublishTest(NotesTestCase):
 
         self.assertEqual(first.status_code, 200, first.content)
         self.assertTrue(locked)
-        self.assertEqual(second.status_code, 404)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json()["code"], "NOTE_NOT_FLEETING")
         note.refresh_from_db()
         self.assertFalse(note.fleeting)
 
@@ -51,6 +55,56 @@ class NotePublishTest(NotesTestCase):
 
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(response.json()["code"], "INVALID_REQUEST")
+                self.assertTrue(response.json()["detail"].startswith('Frontmatter "entries.ip": '))
+
+    def test_bad_frontmatter_date_names_the_key(self):
+        client = APIClient()
+        headers = {"HTTP_COOKIE": f"access_token={session_access_token(self.user)}"}
+        content = '---\nentries:\n  ip:\n    1.1.1.1: "31-02-2026"\n---\nbody'
+        note = Note.objects.create(author=self.user, content=content, fleeting=True)
+
+        response = client.post(reverse("note_publish", kwargs={"note_id": note.id}), **headers)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["code"], "INVALID_DATE_FORMAT")
+        self.assertEqual(
+            response.json()["detail"],
+            'Frontmatter "entries.ip": enter a date as DD-MM-YYYY, or a date and time as HH:mm DD-MM-YYYY.',
+        )
+
+    def test_empty_note_is_asked_for_content(self):
+        client = APIClient()
+        headers = {"HTTP_COOKIE": f"access_token={session_access_token(self.user)}"}
+        note = Note.objects.create(author=self.user, title="Only a title", content="", fleeting=True)
+
+        response = client.post(reverse("note_publish", kwargs={"note_id": note.id}), **headers)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["detail"], "Add some content before publishing the note.")
+
+    def test_read_only_entities_are_named_but_unreadable_ones_are_not(self):
+        client = APIClient()
+        headers = {"HTTP_COOKIE": f"access_token={session_access_token(self.user)}"}
+        readable = Entry.objects.create(name="readable", entry_class=self.entryclass1)
+        Access.objects.create(user=self.user, entity=readable, access_type=AccessType.READ)
+        Entry.objects.create(name="hidden", entry_class=self.entryclass1)
+        with self.captureOnCommitCallbacks(execute=True):
+            Setting.objects.update_or_create(key="notes.min_entries", defaults={"value": 0})
+            Setting.objects.update_or_create(key="notes.min_entities", defaults={"value": 0})
+        cases = {
+            "[[case:readable]]": "You need read-write access to link this entity: [[case:readable]].",
+            "[[case:readable]] [[case:hidden]]": "You do not have read-write access to some of the linked entities.",
+        }
+        for content, detail in cases.items():
+            with self.subTest(content=content):
+                note = Note.objects.create(author=self.user, content=content, fleeting=True)
+
+                response = client.post(reverse("note_publish", kwargs={"note_id": note.id}), **headers)
+
+                self.assertEqual(response.status_code, 403, response.content)
+                self.assertEqual(response.json()["code"], "NO_ACCESS_TO_ENTRIES")
+                self.assertEqual(response.json()["detail"], detail)
+                self.assertNotIn("hidden", response.json()["detail"])
 
 
 class NoteUnpublishTest(NotesTestCase):
@@ -79,7 +133,8 @@ class NoteUnpublishTest(NotesTestCase):
         second = self.client.post(self.url, **self.headers)
 
         self.assertEqual(first.status_code, 200, first.content)
-        self.assertEqual(second.status_code, 404)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json()["code"], "NOTE_NOT_PUBLISHED")
         self.note.refresh_from_db()
         self.assertTrue(self.note.fleeting)
         self.assertEqual(self.note.status, NoteStatus.HEALTHY)
@@ -97,7 +152,8 @@ class NoteUnpublishTest(NotesTestCase):
 
         response = self.client.post(self.url, **headers)
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "NOTE_AUTHOR_ONLY")
         self.note.refresh_from_db()
         self.assertFalse(self.note.fleeting)
 

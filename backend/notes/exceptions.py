@@ -85,8 +85,8 @@ class NotesErrorCodes(ErrorCode):
         "entries-not-found",
     )
     NO_ACCESS_TO_ENTRIES = (
-        status.HTTP_404_NOT_FOUND,
-        "Entries Not Found",
+        status.HTTP_403_FORBIDDEN,
+        "No Access to Entries",
         "no-access-to-entries",
     )
     INVALID_REFERENCE_COUNT = (
@@ -98,6 +98,11 @@ class NotesErrorCodes(ErrorCode):
         status.HTTP_403_FORBIDDEN,
         "Cannot Edit Note",
         "cannot-edit-note",
+    )
+    NOTE_AUTHOR_ONLY = (
+        status.HTTP_403_FORBIDDEN,
+        "Note Author Only",
+        "note-author-only",
     )
     NOTE_EDIT_CONFLICT = (
         status.HTTP_409_CONFLICT,
@@ -113,6 +118,16 @@ class NotesErrorCodes(ErrorCode):
         status.HTTP_409_CONFLICT,
         "Note Not Fleeting",
         "note-not-fleeting",
+    )
+    NOTE_NOT_PUBLISHED = (
+        status.HTTP_409_CONFLICT,
+        "Note Not Published",
+        "note-not-published",
+    )
+    SHARE_NOT_FOUND = (
+        status.HTTP_404_NOT_FOUND,
+        "Share Not Found",
+        "share-not-found",
     )
     SHARE_LINK_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
@@ -134,6 +149,11 @@ class NotesErrorCodes(ErrorCode):
         "Snippet Not Found",
         "snippet-not-found",
     )
+    SYSTEM_SNIPPET_READ_ONLY = (
+        status.HTTP_403_FORBIDDEN,
+        "System Snippet Read Only",
+        "system-snippet-read-only",
+    )
 
 
 class NoteIsEmptyException(CradleAPIException):
@@ -143,7 +163,7 @@ class NoteIsEmptyException(CradleAPIException):
 
     def __init__(self, detail=None, error_code=None):
         if detail is None:
-            detail = "Add a title or content before saving the note."
+            detail = "Add some content before publishing the note."
         super().__init__(detail=detail, error_code=error_code)
 
 
@@ -153,7 +173,7 @@ class MaxLengthExceededException(CradleAPIException):
     error_code = NotesErrorCodes.MAX_LENGTH_EXCEEDED
 
     def __init__(self, field: str, max_length: int, *args, **kwargs) -> None:
-        detail = f'"{field}" cannot be longer than {max_length} characters.'
+        detail = f"The note {field} cannot be longer than {max_length} characters."
         super().__init__(detail=detail, *args, **kwargs)
 
 
@@ -176,8 +196,9 @@ class InvalidDateFormatException(CradleAPIException):
 
     error_code = NotesErrorCodes.INVALID_DATE_FORMAT
 
-    def __init__(self, _invalid_value: str, *args, **kwargs) -> None:
-        detail = "Enter a date as DD-MM-YYYY, or a date and time as HH:mm DD-MM-YYYY."
+    def __init__(self, _invalid_value: str, *args, where: str = "", **kwargs) -> None:
+        detail = "a date as DD-MM-YYYY, or a date and time as HH:mm DD-MM-YYYY."
+        detail = f"{where}: enter {detail}" if where else f"Enter {detail}"
         super().__init__(detail=detail, *args, **kwargs)
 
 
@@ -211,24 +232,35 @@ class EntryClassesNotFoundException(CradleAPIException):
 
 
 class EntriesNotFoundException(CradleAPIException):
-    """Exception raised when referenced entries don't exist or user lacks permission."""
+    """Exception raised when linked entities don't exist (artifacts are created as needed)."""
 
     error_code = NotesErrorCodes.ENTRIES_NOT_FOUND
 
     def __init__(self, links: Iterable[_LinkLike], *args, **kwargs) -> None:
         assert len(links) > 0
         names = ", ".join(f"[[{link.key}:{link.value}]]" for link in links)
-        super().__init__(detail=f"This linked entry does not exist: {names}.", *args, **kwargs)
+        subject = "This linked entity does not exist" if len(links) == 1 else "These linked entities do not exist"
+        super().__init__(detail=f"{subject}: {names}.", *args, **kwargs)
 
 
 class NoAccessToEntriesException(CradleAPIException):
-    """Exception raised when user doesn't have access to entries (404 to avoid revealing)."""
+    """Exception raised when the user lacks read-write access to linked entities.
+
+    The entities are named only when the user can read all of them, so the error does not reveal names they
+    cannot see.
+    """
 
     error_code = NotesErrorCodes.NO_ACCESS_TO_ENTRIES
 
-    def __init__(self, entries: Iterable[Entry], *args, **kwargs) -> None:
+    def __init__(self, entries: Iterable[Entry], *args, readable: bool = False, **kwargs) -> None:
         assert len(entries) > 0
-        super().__init__(detail="Some of the linked entries could not be found.", *args, **kwargs)
+        if readable:
+            names = ", ".join(f"[[{entry.entry_class.subtype}:{entry.name}]]" for entry in entries)
+            subject = "this entity" if len(entries) == 1 else "these entities"
+            detail = f"You need read-write access to link {subject}: {names}."
+        else:
+            detail = "You do not have read-write access to some of the linked entities."
+        super().__init__(detail=detail, *args, **kwargs)
 
 
 class InvalidReferenceCountException(CradleAPIException):
@@ -246,6 +278,12 @@ class CannotEditNoteException(CradleAPIException):
     """Exception raised when user cannot edit a note."""
 
     error_code = NotesErrorCodes.CANNOT_EDIT_NOTE
+
+
+class NoteAuthorOnlyException(CradleAPIException):
+    """Exception raised when someone other than the author tries an action only the author may take."""
+
+    error_code = NotesErrorCodes.NOTE_AUTHOR_ONLY
 
 
 class NoteEditConflictException(CradleAPIException):
@@ -272,8 +310,20 @@ class NoteNotFleetingException(CradleAPIException):
 
     def __init__(self, detail=None, error_code=None):
         if detail is None:
-            detail = "Only fleeting notes can be shared. Published notes follow the access of their entities."
+            detail = "Only draft notes can be shared. Published notes follow the access of their entities."
         super().__init__(detail=detail, error_code=error_code)
+
+
+class NoteNotPublishedException(CradleAPIException):
+    """Exception raised when an action needs a published note but the note is fleeting."""
+
+    error_code = NotesErrorCodes.NOTE_NOT_PUBLISHED
+
+
+class ShareNotFoundException(CradleAPIException):
+    """Exception raised when a fleeting note is not shared with the given user."""
+
+    error_code = NotesErrorCodes.SHARE_NOT_FOUND
 
 
 class ShareLinkNotFoundException(CradleAPIException):
@@ -302,3 +352,9 @@ class SnippetNotFoundException(CradleAPIException):
     """Exception raised when a snippet is not found."""
 
     error_code = NotesErrorCodes.SNIPPET_NOT_FOUND
+
+
+class SystemSnippetReadOnlyException(CradleAPIException):
+    """Exception raised when a non-admin tries to create, change or delete a system snippet."""
+
+    error_code = NotesErrorCodes.SYSTEM_SNIPPET_READ_ONLY

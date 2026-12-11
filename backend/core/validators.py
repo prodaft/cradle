@@ -34,7 +34,7 @@ def validate_page_param(
     """
     page = validate_int_param(value, param_name=param_name, default=default)
     if page < 1:
-        raise InvalidPageException(detail=f'Query parameter "{param_name}" must be at least 1.')
+        raise InvalidPageException(detail=f'Page "{page}" does not exist.')
     return page
 
 

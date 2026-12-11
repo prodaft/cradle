@@ -135,18 +135,17 @@ export function RevisionDiff({
 
     const loadError = error ?? failureReason;
     if (isLoadFailure(loadError, data)) {
-        const { status } = parseQueryError(loadError);
+        const { status, detail } = parseQueryError(loadError);
         if (status === 403 || status === 404) {
             return (
                 <span className='text-xs text-muted-foreground'>
-                    These changes can't be shown: the note was deleted or you can't read
-                    it.
+                    These changes can't be shown: {detail}
                 </span>
             );
         }
         return (
-            <div className='flex items-center gap-1 text-xs text-muted-foreground'>
-                These changes couldn't be loaded.
+            <div className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+                These changes couldn't be loaded: {detail}
                 <Button
                     variant='link'
                     size='xs'

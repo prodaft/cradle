@@ -19,6 +19,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { InputGroupButton } from '@/components/ui/input-group';
+import { setFormFieldErrors } from '@/lib/api';
 import { generatePassword } from '@/lib/password';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DiceSixIcon } from '@phosphor-icons/react';
@@ -119,6 +120,7 @@ export default function SetUserPasswordDialog({
             successMessage:
                 'Password updated. The user has been signed out everywhere.',
         },
+        onError: (error) => setFormFieldErrors(error, form.setError, ['newPassword']),
         onSuccess: () => {
             form.reset();
             if (onSuccess) {
@@ -156,7 +158,7 @@ export default function SetUserPasswordDialog({
                         <DialogTitle>Change Password</DialogTitle>
                         <DialogDescription>
                             Change the password for this user. The user will need to use
-                            this password to log in, and all of their sessions will be
+                            this password to sign in, and all of their sessions will be
                             signed out.
                         </DialogDescription>
                     </DialogHeader>

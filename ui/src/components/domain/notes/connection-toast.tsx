@@ -1,4 +1,5 @@
 import { Spinner } from '@/components/ui/spinner';
+import { pluralize } from '@/lib/utils';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -9,7 +10,7 @@ const CONNECTION_NOTICES: Record<
     { title: string; description?: string }
 > = {
     unreachable: {
-        title: "Can't reach the server",
+        title: "Can't reach the server.",
         description: 'Editing is unavailable until it connects.',
     },
     paused: {
@@ -17,7 +18,7 @@ const CONNECTION_NOTICES: Record<
         description:
             'Don’t reload or close this tab. Your changes will save when we get the connection back.',
     },
-    offline: { title: 'Lost Connection' },
+    offline: { title: 'Connection lost.' },
 };
 
 function useSecondsUntil(at: number | null): number | null {
@@ -63,7 +64,9 @@ export function ConnectionToast({
         ) : (
             <>
                 <strong>{title}</strong>{' '}
-                {seconds ? `Reconnecting in ${seconds} secs.` : 'Reconnecting…'}
+                {seconds
+                    ? `Reconnecting in ${pluralize(seconds, 'second')}.`
+                    : 'Reconnecting…'}
             </>
         );
         toast.warning(message, {

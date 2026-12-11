@@ -167,7 +167,7 @@ class AccessGrantedMail(TemplatedMail):
 
 
 class NewUserNotificationMail(TemplatedMail):
-    """Notifies admins when a new user registers and awaits activation."""
+    """Notifies admins when a new user registers, asking them to activate the account if it is not active yet."""
 
     def __init__(self, user, new_user) -> None:
         self.user = user
@@ -178,7 +178,7 @@ class NewUserNotificationMail(TemplatedMail):
             "activate_url": activate_url,
         }
         super().__init__(
-            subject="CRADLE - New User Awaiting Activation",
+            subject="CRADLE - New User Registered" if new_user.is_active else "CRADLE - New User Awaiting Activation",
             template_name="mail/new_user_notification.html",
             params=params,
         )

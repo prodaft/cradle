@@ -8,14 +8,46 @@ automatic OpenAPI documentation.
 import logging
 
 from django.conf import settings
+from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.text import capfirst
+from rest_framework.exceptions import ParseError, Throttled
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 from rest_framework.views import exception_handler
 
-from .exceptions import CoreErrorCodes, CradleAPIException
+from .exceptions import CoreErrorCodes, CradleAPIException, ErrorCode
 
 logger = logging.getLogger(__name__)
+
+SERVER_ERROR_DETAIL = (
+    "Something went wrong on the server. Try again, and contact an administrator if it keeps happening."
+)
+_VALIDATION_ERROR_DETAIL = "Some values could not be accepted."
+_MISSING_VALUE_CODES = frozenset({"required", "blank", "null"})
+_MAX_VALIDATION_PROBLEMS = 3
+_JSON_PARSE_ERROR_PREFIX = "JSON parse error - "
+
+
+def problem_payload(error_code: ErrorCode, detail: str, request=None) -> dict:
+    """RFC 9457 body for ``error_code``."""
+    payload = {
+        "type": error_code.type_uri,
+        "title": error_code.title,
+        "status": error_code.status_code,
+        "code": error_code.code,
+        "detail": detail,
+        "timestamp": timezone.now().isoformat(),
+    }
+    if request:
+        payload["instance"] = request.path
+    return payload
+
+
+def problem_response(request, error_code: ErrorCode, detail: str) -> JsonResponse:
+    """RFC 9457 response for Django's own error handlers, which run outside DRF."""
+    return JsonResponse(problem_payload(error_code, detail, request), status=error_code.status_code)
 
 
 def custom_exception_handler(exc, context):
@@ -55,16 +87,7 @@ def custom_exception_handler(exc, context):
             },
         )
         err = CoreErrorCodes.INTERNAL_SERVER_ERROR
-        payload = {
-            "type": err.type_uri,
-            "title": err.title,
-            "status": err.status_code,
-            "code": err.code,
-            "detail": str(exc) if settings.DEBUG else err.title,
-            "timestamp": timezone.now().isoformat(),
-        }
-        if request:
-            payload["instance"] = request.path
+        payload = problem_payload(err, str(exc) if settings.DEBUG else SERVER_ERROR_DETAIL, request)
         return Response(payload, status=err.status_code)
 
     request = context.get("request")
@@ -93,7 +116,7 @@ def custom_exception_handler(exc, context):
                 "type": CoreErrorCodes.VALIDATION_ERROR.type_uri,
                 "title": CoreErrorCodes.VALIDATION_ERROR.title,
                 "code": CoreErrorCodes.VALIDATION_ERROR.code,
-                "detail": "Some values could not be accepted.",
+                "detail": _validation_detail(exc.detail),
                 "errors": response.data,
             }
         )
@@ -107,7 +130,7 @@ def custom_exception_handler(exc, context):
                 "type": error_code.type_uri,
                 "title": error_code.title,
                 "code": error_code.code,
-                "detail": _get_detail_from_response(response.data),
+                "detail": _status_error_detail(exc, response.data),
             }
         )
 
@@ -138,6 +161,10 @@ _STATUS_TO_ERROR_CODE = {
     401: CoreErrorCodes.UNAUTHENTICATED,
     403: CoreErrorCodes.PERMISSION_DENIED,
     404: CoreErrorCodes.NOT_FOUND,
+    405: CoreErrorCodes.METHOD_NOT_ALLOWED,
+    406: CoreErrorCodes.NOT_ACCEPTABLE,
+    415: CoreErrorCodes.UNSUPPORTED_MEDIA_TYPE,
+    429: CoreErrorCodes.TOO_MANY_REQUESTS,
 }
 
 
@@ -146,6 +173,69 @@ def _get_error_code_for_status(status_code: int):
     if status_code >= 500:
         return CoreErrorCodes.INTERNAL_SERVER_ERROR
     return _STATUS_TO_ERROR_CODE.get(status_code, CoreErrorCodes.BAD_REQUEST)
+
+
+def _validation_detail(detail) -> str:
+    """One sentence per field, naming it by its label, so the message reads on its own."""
+    problems = [_validation_sentence(path, messages) for path, messages in _validation_problems(detail, ())]
+    if not problems:
+        return _VALIDATION_ERROR_DETAIL
+    shown = " ".join(problems[:_MAX_VALIDATION_PROBLEMS])
+    hidden = len(problems) - _MAX_VALIDATION_PROBLEMS
+    return f"{shown} ({hidden} more)" if hidden > 0 else shown
+
+
+def _validation_problems(detail, path: tuple):
+    """Each field's path with its messages; list items of nested serializers get their index in the path."""
+    if isinstance(detail, dict):
+        for key, value in detail.items():
+            yield from _validation_problems(value, (*path, key))
+    elif isinstance(detail, list):
+        if messages := [item for item in detail if not isinstance(item, (dict, list))]:
+            yield path, messages
+        for index, item in enumerate(detail):
+            if isinstance(item, (dict, list)):
+                yield from _validation_problems(item, (*path, index))
+    elif detail is not None:
+        yield path, [detail]
+
+
+def _validation_sentence(path: tuple, messages: list) -> str:
+    label = _field_label(path)
+    text = " ".join(str(message) for message in messages)
+    if not label:
+        return text
+    if all(getattr(message, "code", None) in _MISSING_VALUE_CODES for message in messages):
+        return f"{label} is required."
+    return f"{label}: {text}"
+
+
+def _field_label(path: tuple) -> str:
+    """``("relations", 0, "src_id")`` -> ``"Relations 1 src id"``; ``"files.upload_limit"`` -> ``"Files upload limit"``."""
+    parts = []
+    for segment in path:
+        if isinstance(segment, int):
+            parts.append(str(segment + 1))
+        elif segment != api_settings.NON_FIELD_ERRORS_KEY:
+            parts.extend(name.replace("_", " ").strip() for name in str(segment).split("."))
+    return capfirst(" ".join(part for part in parts if part))
+
+
+def _status_error_detail(exc, data) -> str:
+    if isinstance(exc, Throttled):
+        return _throttled_detail(exc)
+    detail = _get_detail_from_response(data)
+    if isinstance(exc, ParseError) and detail.startswith(_JSON_PARSE_ERROR_PREFIX):
+        return f"The request body is not valid JSON: {detail.removeprefix(_JSON_PARSE_ERROR_PREFIX)}."
+    return detail
+
+
+def _throttled_detail(exc: Throttled) -> str:
+    """Say how long to wait; DRF has already rounded ``wait`` up to whole seconds."""
+    if exc.wait is None:
+        return "Too many requests. Try again later."
+    seconds = max(1, exc.wait)
+    return f"Too many requests. Try again in {seconds} second{'' if seconds == 1 else 's'}."
 
 
 def _get_detail_from_response(data):

@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { setFormFieldErrors, UserFacingError } from '@/lib/api';
 import { formatFileSize, uploadFile } from '@/lib/files';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -119,7 +120,7 @@ export default function UploadDigestDialog({
         mutationFn: async (values: FormValues) => {
             const file = values.files[0];
             if (!file) {
-                throw new Error('No file selected');
+                throw new UserFacingError('No file selected.');
             }
 
             const {
@@ -134,24 +135,32 @@ export default function UploadDigestDialog({
             });
             if (initError) throw { response: initResponse, error: initError };
 
-            await uploadFile(init.presigned_url, file);
-
-            const entities = (values.associatedEntry || []).map((e) => e.value);
             const uploadId = init.upload_id;
+            try {
+                await uploadFile(init.presigned_url, file);
 
-            const { data, error, response } = await fetchClient.POST(
-                '/digests/uploads/{upload_id}/finalize/',
-                {
-                    params: { path: { upload_id: uploadId } },
-                    body: {
-                        title: values.title,
-                        digest_type: values.dataType!.value,
-                        entity_ids: entities.length > 0 ? entities : undefined,
+                const entities = (values.associatedEntry || []).map((e) => e.value);
+                const { data, error, response } = await fetchClient.POST(
+                    '/digests/uploads/{upload_id}/finalize/',
+                    {
+                        params: { path: { upload_id: uploadId } },
+                        body: {
+                            title: values.title,
+                            digest_type: values.dataType!.value,
+                            entity_ids: entities.length > 0 ? entities : undefined,
+                        },
                     },
-                },
-            );
-            if (error) throw { response, error };
-            return data;
+                );
+                if (error) throw { response, error };
+                return data;
+            } catch (error) {
+                await fetchClient
+                    .DELETE('/digests/uploads/{upload_id}/', {
+                        params: { path: { upload_id: uploadId } },
+                    })
+                    .catch(() => undefined);
+                throw error;
+            }
         },
         meta: {
             invalidateQueries: invalidate(queryKeys.digests.lists()),
@@ -164,8 +173,8 @@ export default function UploadDigestDialog({
             await uploadDigest.mutateAsync(values);
             onUpload?.();
             onOpenChange(false);
-        } catch {
-            // error handling is expected to be handled by react-query meta/toast layer
+        } catch (error) {
+            setFormFieldErrors(error, form.setError, ['title']);
         }
     };
 
@@ -396,7 +405,6 @@ export default function UploadDigestDialog({
                             }}
                         />
 
-                        {/* Associated Entries Selector */}
                         <Controller
                             name='associatedEntry'
                             control={form.control}
@@ -408,12 +416,12 @@ export default function UploadDigestDialog({
                                     fieldState.invalid && fieldState.isTouched;
                                 return (
                                     <Field data-invalid={isInvalid}>
-                                        <FieldLabel htmlFor='associated-entries'>
-                                            Associated Entries
+                                        <FieldLabel htmlFor='associated-entities'>
+                                            Associated Entities
                                         </FieldLabel>
                                         <MultiCombobox
                                             inputProps={{
-                                                id: 'associated-entries',
+                                                id: 'associated-entities',
                                                 'aria-invalid': isInvalid,
                                             }}
                                             value={(associatedEntries ?? []).map(
@@ -424,12 +432,12 @@ export default function UploadDigestDialog({
                                             )}
                                             placeholder={
                                                 dataType?.inferEntities
-                                                    ? 'Select entries (auto-inferred)'
-                                                    : 'Select entries'
+                                                    ? 'Select entities (auto-inferred)'
+                                                    : 'Select entities'
                                             }
                                             disabled={Boolean(dataType?.inferEntities)}
                                             onSearch={async (query) => {
-                                                const { data, error } =
+                                                const { data, error, response } =
                                                     await fetchClient.GET('/query/', {
                                                         params: {
                                                             query: {
@@ -438,7 +446,7 @@ export default function UploadDigestDialog({
                                                             },
                                                         },
                                                     });
-                                                if (error) return [];
+                                                if (error) throw { response, error };
                                                 const results = data?.results;
                                                 if (results) {
                                                     return results.map((entry) => ({
@@ -456,7 +464,7 @@ export default function UploadDigestDialog({
                                                     })),
                                                 );
                                             }}
-                                            emptyText='No entries found'
+                                            emptyText='No entities found'
                                         />
                                         {isInvalid && (
                                             <FieldError
@@ -467,7 +475,7 @@ export default function UploadDigestDialog({
                                                                 ?.message === 'string'
                                                                 ? fieldState.error
                                                                       .message
-                                                                : 'Invalid associated entries',
+                                                                : 'Invalid associated entities',
                                                     },
                                                 ]}
                                             />

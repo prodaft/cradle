@@ -39,6 +39,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys, useNdjsonQuery } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
 import { GoldenRatioColorGenerator } from '@/lib/colors';
 import { SelectOption } from '@/types/models';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -159,6 +160,7 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
         reset,
         watch,
         setValue,
+        setError,
         control,
         formState: { isDirty },
     } = useForm<EntryClassFormValues>({
@@ -229,6 +231,17 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                 ...queryKeys.entryLists().map((queryKey) => ({ queryKey })),
             ],
         },
+        onError: (error) =>
+            setFormFieldErrors(error, setError, [
+                'type',
+                'subtype',
+                'description',
+                'prefix',
+                'color',
+                'regex',
+                'options',
+                'generativeRegex',
+            ]),
         onSuccess: (result) => {
             onSaved?.(result);
         },

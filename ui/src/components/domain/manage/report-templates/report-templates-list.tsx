@@ -23,7 +23,7 @@ import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
 import {
@@ -70,7 +70,7 @@ export default function ReportTemplatesList() {
         applied,
     ]);
 
-    const { data: templatesPage, isPending } = $api.useQuery(
+    const templatesQuery = $api.useQuery(
         'get',
         '/reports/templates/',
         {
@@ -84,6 +84,7 @@ export default function ReportTemplatesList() {
         },
         { refetchOnWindowFocus: false },
     );
+    const { data: templatesPage, isPending } = templatesQuery;
     const rows = useMemo(() => templatesPage?.results ?? [], [templatesPage]);
     const selected = useMemo(
         () => rows.filter((row) => rowSelection[row.id]),
@@ -258,13 +259,14 @@ export default function ReportTemplatesList() {
                             }}
                         >
                             <Plus />
-                            New Template
+                            Add Template
                         </Button>
                     }
                 />
                 <div className='px-4 flex-1 flex flex-col'>
                     <DataTable
                         table={table}
+                        {...tableLoadError(templatesQuery)}
                         isLoading={isPending}
                         onRowClick={(item) => openTemplate(item.id)}
                         getRowHref={(item) => reportTemplatePath(item.id)}

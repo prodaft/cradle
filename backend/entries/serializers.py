@@ -6,12 +6,14 @@ from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.plumbing import ResolvedComponent
 from drf_spectacular.utils import Direction, extend_schema_field
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from core.exceptions import PermissionDeniedException
 from teams.exceptions import TeamNotFoundException
 from teams.models import Team
 from teams.serializers import TeamSummarySerializer
 
+from .constants import ENTRY_CLASS_NAME_TAKEN
 from .enums import EntryClassFormat, EntryType
 from .exceptions import (
     AdminOnlyEntityCreateException,
@@ -317,6 +319,11 @@ class EntryClassSerializer(serializers.ModelSerializer):
             "created_at",
             "is_team",
         ]
+        extra_kwargs = {
+            "subtype": {
+                "validators": [UniqueValidator(queryset=EntryClass.objects.all(), message=ENTRY_CLASS_NAME_TAKEN)]
+            },
+        }
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping) and isinstance(data.get("subtype"), str):
@@ -508,10 +515,14 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
             raise EntryClassRequiredException()
 
         internal = super().to_internal_value(data)
-        try:
-            internal["entry_class"] = EntryClass.objects.get(type=EntryType.ENTITY, subtype=data["subtype"])
-        except EntryClass.DoesNotExist:
+        entry_class = EntryClass.objects.filter(subtype=data["subtype"]).first()
+        if entry_class is None:
             raise EntryClassNotFoundException()
+        if entry_class.type != EntryType.ENTITY:
+            raise EntryTypeMismatchException(
+                detail=f'"{entry_class.subtype}" is an artifact class. Entities need an entity class.'
+            )
+        internal["entry_class"] = entry_class
         return internal
 
     def validate(self, data):
@@ -535,9 +546,6 @@ class EntitySerializer(FlattenEntryClassMixin, serializers.ModelSerializer):
         """
         entry_class = data.get("entry_class", self.instance.entry_class if self.instance else None)
         name = data.get("name", self.instance.name if self.instance else None)
-
-        if entry_class.type != EntryType.ENTITY:
-            raise EntryTypeMismatchException(detail="This entry is not an entity.")
 
         if not name:
             raise serializers.ValidationError({"name": "Enter a name."})

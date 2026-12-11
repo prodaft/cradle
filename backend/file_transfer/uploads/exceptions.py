@@ -73,6 +73,11 @@ class AlreadyUploadingException(CradleAPIException):
 
     error_code = UploadErrorCodes.ALREADY_UPLOADING
 
+    def __init__(self, detail=None, error_code=None):
+        if detail is None:
+            detail = "Another upload of yours is still in progress. Wait for it to finish, then try again."
+        super().__init__(detail=detail, error_code=error_code)
+
 
 class InvalidFileNameException(CradleAPIException):
     """Exception raised when file name is invalid or missing."""

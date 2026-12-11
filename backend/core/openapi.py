@@ -14,7 +14,8 @@ from .exceptions import CoreErrorCodes
 class CradleAutoSchema(AutoSchema):
     """DRF Spectacular schema that derives tags from app label and trims api_ prefix from operation IDs.
 
-    It also documents the common 401/403/500 error responses on every operation (see ``_get_response_bodies``).
+    It also documents the common 401/403/500 error responses on every operation, and 429 on throttled ones (see
+    ``_get_response_bodies``).
     """
 
     def get_tags(self):
@@ -38,13 +39,16 @@ class CradleAutoSchema(AutoSchema):
         return operation_id
 
     def _get_response_bodies(self, direction="response"):
-        """Add the common 401/403/500 error responses to every operation.
+        """Add the common 401/403/500 error responses to every operation, and 429 to throttled ones.
 
         A status the view already documents keeps its own examples; the common
         examples are appended to it rather than replacing it. Views that cannot
         produce these errors opt out with ``include_common_error_responses = False``.
         """
         responses = super()._get_response_bodies(direction)
+        if getattr(self.view, "throttle_classes", None) and "429" not in responses:
+            throttled = get_error_responses(CoreErrorCodes.TOO_MANY_REQUESTS)[429]
+            responses["429"] = self._get_response_for_code(throttled, "429", direction=direction)
         if not getattr(self.view, "include_common_error_responses", True):
             return responses
 
@@ -97,13 +101,13 @@ def _validation_error_example():
         "type": code.type_uri,
         "title": code.title,
         "status": 400,
-        "detail": "Some values could not be accepted.",
+        "detail": "Username is required. Email: Enter a valid email address.",
         "instance": "/api/example",
         "timestamp": "2025-11-08T14:32:10.123456Z",
         "code": code.code,
         "errors": {
-            "Page number": ["This may not be less than 1."],
-            "Email": ["Enter a valid email address."],
+            "username": ["This field may not be blank."],
+            "email": ["Enter a valid email address."],
         },
     }
 
@@ -218,3 +222,7 @@ def pagination_parameters(*, page_size=10, max_page_size=200):
             default=page_size,
         ),
     ]
+
+
+PAGINATION_ERRORS = (CoreErrorCodes.INVALID_PAGE, CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE)
+"""The 400 errors of a paginated endpoint, to pass to ``get_error_responses`` with ``pagination_parameters``."""

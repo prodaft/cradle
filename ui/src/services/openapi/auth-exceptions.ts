@@ -19,7 +19,7 @@ export class AuthTokenException extends Error {
  * was rejected by the server (expired, revoked, or invalid).
  */
 export class SessionExpiredException extends Error {
-    constructor(message = 'Your session has expired. Please log in again.') {
+    constructor(message = 'Your session has expired. Please sign in again.') {
         super(message);
         this.name = 'SessionExpiredException';
     }

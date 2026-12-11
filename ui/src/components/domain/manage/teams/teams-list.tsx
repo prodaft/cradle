@@ -30,7 +30,7 @@ import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import {
@@ -67,7 +67,7 @@ export default function TeamsList() {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
-    const { data: teamsPage, isPending } = $api.useQuery('get', '/teams/', {
+    const teamsQuery = $api.useQuery('get', '/teams/', {
         params: {
             query: {
                 page,
@@ -76,6 +76,7 @@ export default function TeamsList() {
             },
         },
     });
+    const { data: teamsPage, isPending } = teamsQuery;
 
     const rows = (teamsPage?.results ?? []) as TeamRow[];
 
@@ -281,6 +282,7 @@ export default function TeamsList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(teamsQuery)}
                             showViewOptions
                             isLoading={isPending}
                             emptyMessage={

@@ -16,6 +16,7 @@ import {
     FieldGroup,
     FieldLabel,
 } from '@/components/ui/field';
+import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
@@ -74,7 +75,10 @@ export default function ChangePasswordDialog({
         meta: {
             successMessage: 'Password changed successfully',
         },
+        onError: (error) =>
+            setFormFieldErrors(error, form.setError, ['oldPassword', 'newPassword']),
         onSuccess: () => {
+            form.reset();
             onOpenChange(false);
         },
     });
@@ -96,9 +100,9 @@ export default function ChangePasswordDialog({
     };
 
     return (
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-            <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className='sm:max-w-md'>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className='sm:max-w-md'>
+                <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4'>
                     <DialogHeader>
                         <DialogTitle>Change Password</DialogTitle>
                         <DialogDescription>
@@ -206,8 +210,8 @@ export default function ChangePasswordDialog({
                             {changePassword.isPending ? 'Updating...' : 'Change'}
                         </Button>
                     </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </form>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

@@ -17,8 +17,12 @@ import { cradleJsonTheme } from '@/config/json-view';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
-import { isLoadFailure } from '@/lib/api';
-import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
+import { isLoadFailure, parseQueryError } from '@/lib/api';
+import {
+    type DataTableColumnDef,
+    type DataTableRow,
+    tableLoadError,
+} from '@/lib/data-table';
 import { type SearchSchema } from '@/lib/search-query/search-schema';
 import { formatDateTime } from '@/lib/utils';
 import {
@@ -194,7 +198,7 @@ export default function EnrichmentResults() {
             if (error) throw { response, error };
         },
         meta: {
-            successMessage: 'Retrying the enrichment request',
+            successMessage: 'Rerunning the enrichment request',
             invalidateQueries: invalidate(
                 queryKeys.enrichment.requests.lists(),
                 queryKeys.enrichment.requests.details(),
@@ -261,7 +265,7 @@ export default function EnrichmentResults() {
         };
     }, [enrichers, enricherSlugs, search]);
 
-    const { data: relationsPage, isFetching: isRelationsFetching } = $api.useQuery(
+    const relationsPageQuery = $api.useQuery(
         'get',
         '/enrichments/{enrichment_id}/relations/',
         {
@@ -274,11 +278,9 @@ export default function EnrichmentResults() {
             enabled: !!request && !failed,
             placeholderData: keepPreviousData,
             refetchInterval: running ? RUNNING_REFETCH_MS : false,
-            meta: {
-                showErrorToast: true,
-            },
         },
     );
+    const { data: relationsPage, isFetching: isRelationsFetching } = relationsPageQuery;
 
     const enricherLabel = useCallback(
         (type: string) =>
@@ -397,7 +399,7 @@ export default function EnrichmentResults() {
         try {
             const all: EnrichmentRelation[] = [];
             for (let next = 1, total = 1; next <= total; next++) {
-                const { data, error } = await fetchClient.GET(
+                const { data, error, response } = await fetchClient.GET(
                     '/enrichments/{enrichment_id}/relations/',
                     {
                         params: {
@@ -410,7 +412,7 @@ export default function EnrichmentResults() {
                         },
                     },
                 );
-                if (error || !data) throw error;
+                if (error || !data) throw { response, error };
                 all.push(...(data.results ?? []));
                 total = data.total_pages ?? 1;
             }
@@ -440,8 +442,11 @@ export default function EnrichmentResults() {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
             toast.dismiss(toastId);
-        } catch {
-            toast.error('Could not export the enrichment results.', { id: toastId });
+        } catch (error) {
+            toast.error('Could not export the enrichment results.', {
+                id: toastId,
+                description: parseQueryError(error).detail,
+            });
         } finally {
             setIsExporting(false);
         }
@@ -585,6 +590,7 @@ export default function EnrichmentResults() {
                         </div>
                         <DataTable
                             table={table}
+                            {...tableLoadError(relationsPageQuery)}
                             density='compact'
                             isLoading={!relationsPage && isRelationsFetching}
                             onRowClickRow={(row) => row.toggleExpanded()}

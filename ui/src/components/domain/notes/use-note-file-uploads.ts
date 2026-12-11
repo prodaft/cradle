@@ -1,4 +1,4 @@
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { parseAPIError } from '@/lib/api';
 import { uploadFile } from '@/lib/files';
 import type { FileReferenceWithNote } from '@/types/models';
 import { fetchClient } from '@services/openapi/client';
@@ -15,8 +15,8 @@ import { toast } from 'sonner';
 export interface PendingUpload {
     id: string;
     file: File;
-    /** `processing` covers finalizing once the bytes are in storage. */
-    status: 'uploading' | 'processing' | 'error';
+    /** `queued` waits for the uploads before it; `processing` covers finalizing once the bytes are in storage. */
+    status: 'queued' | 'uploading' | 'processing' | 'error';
     /** Uploaded percentage, 0..100. */
     progress: number;
     error?: string;
@@ -28,6 +28,17 @@ const DETAIL_POLL_ATTEMPTS = 15;
 const DETAIL_POLL_INTERVAL_MS = 1000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The API allows one open upload per user, so the uploads of every note view share one queue.
+let uploadQueue: Promise<void> = Promise.resolve();
+
+/** Free the user's upload slot after a failed upload; it would otherwise stay taken until it expires. */
+const cancelUpload = (uploadId: string) =>
+    fetchClient
+        .DELETE('/files/uploads/{upload_id}/', {
+            params: { path: { upload_id: uploadId } },
+        })
+        .catch(() => undefined);
 
 /**
  * Uploads files to a note (presigned URL → storage → finalize) and tracks the ones
@@ -86,6 +97,7 @@ export function useNoteFileUploads(
     const run = useCallback(
         async (id: string, file: File) => {
             patch(id, { status: 'uploading', progress: 0, error: undefined });
+            let uploadId: string | undefined;
             try {
                 const {
                     data: uploadData,
@@ -95,6 +107,7 @@ export function useNoteFileUploads(
                     body: { file_name: file.name, file_size: file.size },
                 });
                 if (uploadError) throw { response: uploadResp, error: uploadError };
+                uploadId = uploadData.upload_id;
 
                 await uploadFile(uploadData.presigned_url, file, (fraction) =>
                     patch(id, { progress: fraction * 100 }),
@@ -111,6 +124,7 @@ export function useNoteFileUploads(
                 });
                 if (finalizeError)
                     throw { response: finalizeResp, error: finalizeError };
+                uploadId = undefined;
 
                 if (noteIdRef.current !== noteId) return;
                 setUploads((prev) => prev.filter((upload) => upload.id !== id));
@@ -126,14 +140,20 @@ export function useNoteFileUploads(
                 ]);
                 void loadDetails(finalizeData.file_id);
             } catch (error) {
-                const parsed = await parseAPIError(error);
-                if (noteIdRef.current !== noteId) return;
-                const message = getDisplayMessage(parsed);
-                patch(id, { status: 'error', error: message });
+                if (uploadId) await cancelUpload(uploadId);
+                const message = (await parseAPIError(error)).detail;
                 toast.error(`Couldn't upload ${file.name}: ${message}`);
+                patch(id, { status: 'error', error: message });
             }
         },
         [noteId, patch, setFiles, loadDetails],
+    );
+
+    const enqueue = useCallback(
+        (id: string, file: File) => {
+            uploadQueue = uploadQueue.then(() => run(id, file)).catch(() => undefined);
+        },
+        [run],
     );
 
     const upload = useCallback(
@@ -141,18 +161,21 @@ export function useNoteFileUploads(
             const added = files.map<PendingUpload>((file) => ({
                 id: crypto.randomUUID(),
                 file,
-                status: 'uploading',
+                status: 'queued',
                 progress: 0,
             }));
             setUploads((prev) => [...prev, ...added]);
-            for (const entry of added) void run(entry.id, entry.file);
+            for (const entry of added) enqueue(entry.id, entry.file);
         },
-        [run],
+        [enqueue],
     );
 
     const retry = useCallback(
-        (pending: PendingUpload) => void run(pending.id, pending.file),
-        [run],
+        (pending: PendingUpload) => {
+            patch(pending.id, { status: 'queued', progress: 0, error: undefined });
+            enqueue(pending.id, pending.file);
+        },
+        [enqueue, patch],
     );
 
     const dismiss = useCallback((id: string) => {

@@ -150,10 +150,10 @@ export default function ReportTemplatePage() {
                 tabs={TABS}
                 tab={tab}
                 onTabChange={changeTab}
-                contentClassName='flex flex-col gap-6'
+                contentClassName='gap-6'
             >
                 {!template.editable && (
-                    <Alert>
+                    <Alert role='note'>
                         <InfoIcon weight='bold' />
                         <AlertTitle>Read-only template</AlertTitle>
                         <AlertDescription>
@@ -168,6 +168,7 @@ export default function ReportTemplatePage() {
                     key={template.id}
                     template={template}
                     section={tab}
+                    onSectionChange={changeTab}
                 />
                 {tab === 'assets' && <ReportTemplateAssets template={template} />}
                 {tab === 'preview' && (

@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from history.enums import EventType
 from history.models import HistoryEvent
@@ -64,8 +64,8 @@ def get_visible_revision(note: Note, user: CradleUser, revision_id: UUID | str) 
             200: TotalPagesPagination().get_paginated_response_serializer(NoteRevisionSerializer),
             **get_error_responses(
                 NotesErrorCodes.NOTE_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     )
@@ -163,7 +163,14 @@ class NoteRevisionDiff(APIView):
         request=None,
         responses={
             200: NoteRetrieveSerializer,
-            **get_error_responses(*REVISION_ERRORS, NotesErrorCodes.CANNOT_EDIT_NOTE, include_validation_error=True),
+            **get_error_responses(
+                *REVISION_ERRORS,
+                NotesErrorCodes.CANNOT_EDIT_NOTE,
+                NotesErrorCodes.NO_ACCESS_TO_ENTRIES,
+                NotesErrorCodes.INVALID_DATE_FORMAT,
+                CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
+            ),
         },
     )
 )

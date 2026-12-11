@@ -8,7 +8,8 @@ from rest_framework.test import APIClient
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
 
-from ..models import Entry
+from ..enums import EntryType
+from ..models import Entry, EntryClass
 from .utils import EntriesTestCase
 
 
@@ -42,6 +43,14 @@ class GetEntityListTest(EntityListTestCase):
         response = self.client.get(reverse("entity_list"), **self.headers_normal)
 
         self.assertEqual(response.status_code, 403)
+
+    def test_page_out_of_range_is_invalid_page(self):
+        for page in ("999", "0", "x"):
+            with self.subTest(page=page):
+                response = self.client.get(reverse("entity_list"), {"page": page}, **self.headers_admin)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["code"], "INVALID_PAGE")
+                self.assertEqual(response.json()["detail"], f'Page "{page}" does not exist.')
 
     def test_get_entities_not_authenticated(self):
         response = self.client.get(reverse("entity_list"))
@@ -136,6 +145,21 @@ class PostEntityListTest(EntityListTestCase):
 
         with self.assertRaises(Entry.DoesNotExist):
             Entry.entities.get(name="entity1")
+
+    def test_entry_class_problems_are_named(self):
+        artifact_class = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="ip")
+        cases = {
+            "": ("ENTRY_CLASS_REQUIRED", 400),
+            "nope": ("ENTRY_CLASS_NOT_FOUND", 404),
+            artifact_class.subtype: ("ENTRY_TYPE_MISMATCH", 400),
+        }
+        for subtype, (code, status_code) in cases.items():
+            with self.subTest(subtype=subtype):
+                response = self.client.post(
+                    reverse("entity_list"), {"name": "x", "subtype": subtype}, format="json", **self.headers_admin
+                )
+                self.assertEqual(response.status_code, status_code, response.content)
+                self.assertEqual(response.json()["code"], code)
 
     def test_create_entity_authenticated_not_admin(self):
         entity_json = {

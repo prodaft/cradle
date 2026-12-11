@@ -13,8 +13,8 @@ from rest_framework.views import APIView
 
 from access.enums import AccessType
 from access.models import Access
-from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_error_responses, pagination_parameters
+from core.exceptions import PermissionDeniedException
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from teams.exceptions import TeamErrorCodes
 from user.permissions import EntityDetailPermission, EntityListPermission
@@ -41,8 +41,7 @@ from ..tasks import refresh_edges_materialized_view
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EntryResponseSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
             ),
         },
     ),
@@ -57,10 +56,16 @@ from ..tasks import refresh_edges_materialized_view
         responses={
             201: EntitySerializer,
             **get_error_responses(
+                EntriesErrorCodes.ENTRY_CLASS_REQUIRED,
+                EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_TYPE_MISMATCH,
                 EntriesErrorCodes.DUPLICATE_ENTITY,
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_CREATE,
                 EntriesErrorCodes.ENTRY_CLASS_TEAM_RESTRICTED,
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
+                EntriesErrorCodes.INVALID_ALIAS_TARGET,
+                EntriesErrorCodes.INVALID_ENTRY,
+                EntriesErrorCodes.ENTITY_LIMIT_EXCEEDED,
                 TeamErrorCodes.TEAM_NOT_FOUND,
                 include_validation_error=True,
             ),
@@ -132,7 +137,14 @@ class EntityList(ListCreateAPIView):
             200: EntitySerializer,
             **get_error_responses(
                 EntriesErrorCodes.ENTITY_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_TYPE_MISMATCH,
+                EntriesErrorCodes.DUPLICATE_ENTITY,
+                EntriesErrorCodes.ENTRY_CLASS_TEAM_RESTRICTED,
+                EntriesErrorCodes.INVALID_ALIAS_TARGET,
                 EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
+                EntriesErrorCodes.INVALID_ENTRY,
+                EntriesErrorCodes.ENTITY_LIMIT_EXCEEDED,
                 include_validation_error=True,
             ),
         },

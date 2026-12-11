@@ -7,7 +7,7 @@ import { Field, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/f
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { parseAPIError } from '@/lib/api';
 import { startOAuth } from '@/lib/oauth';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
@@ -74,7 +74,7 @@ export default function Login() {
             await startOAuth('login', provider, getRedirectPath(from));
         } catch (error) {
             const parsed = await parseAPIError(error);
-            setFormError(getDisplayMessage(parsed));
+            setFormError(parsed.detail);
             setFormErrorTitle(parsed.title);
         }
     };
@@ -108,16 +108,16 @@ export default function Login() {
             } else if (result.result === 'requires_2fa') {
                 setIsTwoFactorRequired(true);
             } else {
-                setFormError(result.message || 'Login failed');
+                setFormError(result.message || 'Sign-in failed');
                 setFormErrorTitle(result.title);
             }
         } catch (error) {
             try {
                 const parsed = await parseAPIError(error);
-                setFormError(getDisplayMessage(parsed));
+                setFormError(parsed.detail);
                 setFormErrorTitle(parsed.title);
             } catch {
-                setFormError('Login failed');
+                setFormError('Sign-in failed');
             }
         } finally {
             setIsSubmitting(false);

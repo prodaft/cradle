@@ -6,7 +6,11 @@ import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef, type DataTableRow } from '@/lib/data-table';
+import {
+    type DataTableColumnDef,
+    type DataTableRow,
+    tableLoadError,
+} from '@/lib/data-table';
 import { EMPTY_SEARCH_STATE } from '@/lib/search-query/search-schema';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import {
@@ -180,12 +184,8 @@ export default function HistoryTable({
         [page, pageSize, contentType, objectId, username, searchState],
     );
 
-    const { data, isLoading, isPaused } = $api.useQuery(
-        'get',
-        '/history/',
-        { params: { query } },
-        { meta: { showErrorToast: true } },
-    );
+    const historyQuery = $api.useQuery('get', '/history/', { params: { query } });
+    const { data, isLoading, isPaused } = historyQuery;
 
     const rows = useMemo(() => {
         const results = data?.results ?? [];
@@ -428,6 +428,7 @@ export default function HistoryTable({
             {isPaused && <OfflineIndicator />}
             <DataTable
                 table={table}
+                {...tableLoadError(historyQuery)}
                 isLoading={isLoading}
                 loadingPlaceholder={
                     <TableSkeleton

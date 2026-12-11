@@ -24,7 +24,7 @@ class StepUpAuthTest(UserTestCase):
             **self.headers,
         )
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INCORRECT")
+        self.assertEqual(response.data["code"], "PASSWORD_REQUIRED")
 
     def test_delete_own_account_wrong_password(self):
         response = self.client.delete(
@@ -54,7 +54,7 @@ class StepUpAuthTest(UserTestCase):
             **self.headers,
         )
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INCORRECT")
+        self.assertEqual(response.data["code"], "PASSWORD_REQUIRED")
 
     def test_fake_api_key_header_does_not_skip_step_up(self):
         for method, url in (
@@ -65,7 +65,7 @@ class StepUpAuthTest(UserTestCase):
                 url, data=json.dumps({}), content_type="application/json", HTTP_API_KEY="fake", **self.headers
             )
             self.assertEqual(response.status_code, 400)
-            self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INCORRECT")
+            self.assertEqual(response.data["code"], "PASSWORD_REQUIRED")
         self.assertTrue(CradleUser.objects.filter(pk=self.user.pk).exists())
 
     def test_real_api_key_cannot_delete_own_account(self):
@@ -99,7 +99,7 @@ class StepUpAuthTest(UserTestCase):
             **self.headers,
         )
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INCORRECT")
+        self.assertEqual(response.data["code"], "PASSWORD_REQUIRED")
 
     def test_enable_2fa_with_password(self):
         response = self.client.post(
@@ -117,10 +117,12 @@ class TwoFactorCodeWhileSignedInTest(UserTestCase):
 
     def test_wrong_code_is_400(self):
         user = CradleUser.objects.create_user(username="tfa", password="tfaR1#1234112", email="t@b.c")
-        TOTPDevice.objects.create(user=user, name="default", confirmed=True)
+        device = TOTPDevice.objects.create(user=user, name="default", confirmed=False)
         headers = {"HTTP_COOKIE": f"access_token={session_access_token(user)}"}
 
-        for name in ("user_2fa_verify", "user_2fa_disable"):
+        for name, confirmed in (("user_2fa_verify", False), ("user_2fa_disable", True)):
+            device.confirmed = confirmed
+            device.save(update_fields=["confirmed"])
             with self.subTest(name=name):
                 response = self.client.post(
                     reverse(name),
@@ -169,3 +171,15 @@ class TwoFactorFlowTest(UserTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(self.user.two_factor_enabled)
         self.assertEqual(self._login().status_code, 200)
+
+    def test_verify_says_why_it_cannot_enable(self):
+        response = self._post("user_2fa_verify", {"otp": "123456"})
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["code"], "TWO_FACTOR_NOT_ENABLED")
+
+        self._post("user_2fa_enable", {"password": self.password})
+        self.assertEqual(self._post("user_2fa_verify", {"otp": self._otp()}).status_code, 200)
+
+        response = self._post("user_2fa_verify", {"otp": self._otp()})
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["code"], "TWO_FACTOR_ALREADY_ENABLED")

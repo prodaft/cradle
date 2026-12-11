@@ -1,7 +1,7 @@
 """Celery task decorators for distributed locking and debouncing.
 
-Provides distributed_lock (Redis lock around a task) and debounce_task
-(debounce Celery task execution within a time window).
+Provides redis_lock (a Redis lock to hold with ``with``), distributed_lock (that lock around a task) and
+debounce_task (debounce Celery task execution within a time window).
 """
 
 import functools
@@ -13,6 +13,18 @@ import redis
 from celery import current_task
 from django.conf import settings
 from django.db import close_old_connections
+
+
+def redis_lock(lock_name, timeout=3600, expire=7200):
+    """The Redis lock ``lock_name``, the one ``distributed_lock`` takes; ``with`` holds it for the block.
+
+    Args:
+        lock_name: Name of the lock.
+        timeout: Seconds to wait for the lock; ``with`` then raises ``redis.exceptions.LockError``.
+        expire: Seconds after which a held lock expires, so a crashed worker cannot hold it forever.
+    """
+    # The "lock:" prefix matches the keys of the python-redis-lock package used before.
+    return redis.Redis.from_url(settings.REDIS_URL).lock(f"lock:{lock_name}", timeout=expire, blocking_timeout=timeout)
 
 
 def distributed_lock(lock_name_template, timeout=3600, retry_countdown=60, expire=7200, max_retries=3):
@@ -33,10 +45,8 @@ def distributed_lock(lock_name_template, timeout=3600, retry_countdown=60, expir
         def wrapper(*args, **kwargs):
             try:
                 lock_name = lock_name_template.format(**signature.bind_partial(*args, **kwargs).arguments)
-                redis_client = redis.Redis.from_url(settings.REDIS_URL)
-                # The "lock:" prefix matches the keys of the python-redis-lock package used before.
-                lock = redis_client.lock(f"lock:{lock_name}", timeout=expire)
-                if lock.acquire(blocking_timeout=timeout):
+                lock = redis_lock(lock_name, timeout, expire)
+                if lock.acquire():
                     try:
                         return task_func(*args, **kwargs)
                     finally:

@@ -1,3 +1,4 @@
+import { parseAPIError } from '@/lib/api';
 import { pluralize } from '@/lib/utils';
 import { type UseMutationOptions, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -21,7 +22,8 @@ type BulkOptions = Omit<
 
 /**
  * Run one request per item and report the outcome in a single toast (`messages.success`, or
- * `messages.partial` when only some went through). `onSuccess` receives which ids went through.
+ * `messages.partial` with the reasons when only some went through). `onSuccess` receives
+ * which ids went through.
  *
  * When every item fails, the mutation fails with the first error, so the app's global
  * mutation error handling applies (its message toast, or the expired-session redirect).
@@ -38,15 +40,21 @@ export function useBulkAction(
             const results = await Promise.allSettled(ids.map(runOne));
             const done = ids.filter((_, i) => results[i]!.status === 'fulfilled');
             const failed = ids.filter((_, i) => results[i]!.status === 'rejected');
+            const rejections = results.filter(
+                (r): r is PromiseRejectedResult => r.status === 'rejected',
+            );
 
             if (failed.length === 0) {
                 toast.success(messages.success(done.length));
             } else if (done.length === 0) {
-                throw results.find(
-                    (r): r is PromiseRejectedResult => r.status === 'rejected',
-                )!.reason;
+                throw rejections[0]!.reason;
             } else {
-                toast.warning(messages.partial(done.length, failed.length));
+                const reasons = await Promise.all(
+                    rejections.map(async (r) => (await parseAPIError(r.reason)).detail),
+                );
+                toast.warning(messages.partial(done.length, failed.length), {
+                    description: [...new Set(reasons)].join(' '),
+                });
             }
             return { done, failed };
         },

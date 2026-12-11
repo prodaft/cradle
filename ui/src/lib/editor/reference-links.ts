@@ -1,3 +1,5 @@
+import { parseAPIError } from '@/lib/api';
+import { COPIED_FOR_MS, copyText as copyToClipboard } from '@/lib/clipboard';
 import {
     pluginReplaceSpansLineBreak,
     revealSelection,
@@ -24,6 +26,7 @@ import {
 import { SyntaxNode } from '@lezer/common';
 import type { InlineContext, MarkdownConfig } from '@lezer/markdown';
 import type { components } from '@services/openapi/schema';
+import { toast } from 'sonner';
 
 type FileDownload = components['schemas']['FileDownload'];
 type FileReferenceWithNote = components['schemas']['FileReferenceWithNote'];
@@ -67,6 +70,7 @@ function createIcon(paths: string[], className = 'size-3.5 shrink-0'): SVGSVGEle
 
 const WARNING_ICON = ['M12 3 2 20h20z', 'M12 10v4', 'M12 17h.01'];
 const COPY_ICON = ['M9 9h11v11H9z', 'M5 15V5h10'];
+const CHECK_ICON = ['M20 6 9 17l-5-5'];
 const DOWNLOAD_ICON = ['M12 4v11', 'm7 10 5 5 5-5', 'M5 20h14'];
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
@@ -89,8 +93,9 @@ function openFile(
         .then(({ presigned_url }) => {
             window.open(presigned_url, '_blank', 'noopener,noreferrer');
         })
-        .catch(() => {
-            console.error('Failed to resolve download link for file:', file.id);
+        .catch(async (error: unknown) => {
+            const reason = (await parseAPIError(error)).detail;
+            toast.error(`Couldn't open ${file.name || 'the file'}: ${reason}`);
         });
 }
 
@@ -260,8 +265,8 @@ class ReferenceImageWidget extends WidgetType implements CopyableWidget {
                     ReferenceImageWidget.urlCache.set(fileId, presigned_url);
                     img.src = presigned_url;
                 })
-                .catch(() => {
-                    img.alt = `Failed to load: ${this.text}`;
+                .catch(async (error: unknown) => {
+                    img.alt = `Couldn't load ${this.text}: ${(await parseAPIError(error)).detail}`;
                     console.error('Failed to resolve image URL for file:', fileId);
                 });
         }
@@ -628,21 +633,47 @@ function buildFileCard(
     );
     if (file.sha256) {
         const sha256 = file.sha256;
+        const label = 'Copy SHA-256';
         const copy = createElement(
             'button',
-            'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground',
+            'relative inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground',
         );
         copy.type = 'button';
-        copy.title = 'Copy SHA-256';
-        copy.setAttribute('aria-label', 'Copy SHA-256');
+        copy.title = label;
+        copy.setAttribute('aria-label', label);
         copy.append(createIcon(COPY_ICON));
+        const status = createElement('span', 'sr-only');
+        status.setAttribute('role', 'status');
+        const bubble = createElement(
+            'span',
+            'pointer-events-none absolute right-0 bottom-full mb-1 bg-foreground px-3 py-1.5 text-xs text-background',
+            'Copied',
+        );
+        bubble.append(
+            createElement(
+                'span',
+                'absolute right-[7px] -bottom-2.5 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 bg-foreground',
+            ),
+        );
+        let reset: ReturnType<typeof setTimeout> | undefined;
         copy.addEventListener('click', () => {
-            void navigator.clipboard.writeText(sha256).then(() => {
-                copy.title = 'Copied';
-                copy.classList.add('text-primary');
+            void copyToClipboard(sha256, null).then((copied) => {
+                if (!copied) return;
+                clearTimeout(reset);
+                copy.removeAttribute('title');
+                copy.replaceChildren(
+                    createIcon(CHECK_ICON, 'size-3.5 shrink-0 text-success'),
+                    bubble,
+                );
+                status.textContent = 'Copied';
+                reset = setTimeout(() => {
+                    copy.title = label;
+                    copy.replaceChildren(createIcon(COPY_ICON));
+                    status.textContent = '';
+                }, COPIED_FOR_MS);
             });
         });
-        hashRow.append(copy);
+        hashRow.append(copy, status);
     }
     details.append(hashRow);
 

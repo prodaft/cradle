@@ -1,4 +1,6 @@
-"""Access level choices for entity permissions."""
+"""Access levels for entity permissions, and what an access request did."""
+
+from enum import Enum, auto
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -22,3 +24,12 @@ def highest_access(*access_types: str | None) -> AccessType:
         if access_type and ACCESS_RANK[AccessType(access_type)] > ACCESS_RANK[best]:
             best = AccessType(access_type)
     return best
+
+
+class AccessRequestOutcome(Enum):
+    """What an access request did."""
+
+    SENT = auto()
+    HAS_ACCESS = auto()
+    ALREADY_REQUESTED = auto()
+    NO_GRANTERS = auto()

@@ -14,10 +14,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import { getSuccessMessage, parseAPIError, setFormFieldErrors } from '@/lib/api';
 import { startOAuth } from '@/lib/oauth';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, InfoIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
@@ -98,10 +98,20 @@ export default function Signup() {
             suppressNotification: true, // We use Alert for form feedback
         },
         onError: async (error) => {
+            if (
+                setFormFieldErrors(error, form.setError, [
+                    'username',
+                    'email',
+                    'password',
+                ])
+            ) {
+                setAlert((prev) => ({ ...prev, show: false }));
+                return;
+            }
             const parsed = await parseAPIError(error);
             setAlert({
                 show: true,
-                message: getDisplayMessage(parsed),
+                message: parsed.detail,
                 color: 'red',
                 title: parsed.title,
             });
@@ -162,7 +172,7 @@ export default function Signup() {
             const parsed = await parseAPIError(error);
             setAlert({
                 show: true,
-                message: getDisplayMessage(parsed),
+                message: parsed.detail,
                 color: 'red',
                 title: parsed.title,
             });
@@ -199,12 +209,11 @@ export default function Signup() {
                         description='Enter your details to create an account.'
                     />
                     {isRegistrationClosed && (
-                        <Alert>
-                            <WarningCircleIcon weight='bold' />
-                            <AlertTitle>Notice</AlertTitle>
+                        <Alert role='note'>
+                            <InfoIcon weight='bold' />
+                            <AlertTitle>Registration is disabled</AlertTitle>
                             <AlertDescription>
-                                Registration is disabled. Use single sign-on or contact
-                                an administrator.
+                                Use single sign-on or contact an administrator.
                             </AlertDescription>
                         </Alert>
                     )}
@@ -312,7 +321,11 @@ export default function Signup() {
                                     : 'default'
                             }
                         >
-                            <WarningCircleIcon weight='bold' />
+                            {alert.color === 'green' ? (
+                                <CheckCircleIcon weight='bold' />
+                            ) : (
+                                <WarningCircleIcon weight='bold' />
+                            )}
                             <AlertTitle>
                                 {alert.color === 'red' || alert.color === 'error'
                                     ? alert.title || 'Error'

@@ -203,8 +203,40 @@ class RestrictedNoteSearchTest(NotesTestCase):
 
     def test_request_access_for_readable_note_sends_nothing(self):
         self.enable()
-        self.assertEqual(self.request_access(self.open_note.id).status_code, 201)
+        response = self.request_access(self.open_note.id)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["detail"], "You can already read this note.")
         self.assertFalse(AccessRequestNotification.objects.exists())
+
+    def test_request_access_for_note_without_entities_says_author_only(self):
+        self.enable()
+        no_entities = Note.objects.create(content="# Lonely", title="Lonely", author=self.author, fleeting=False)
+        response = self.request_access(no_entities.id)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["detail"], "Only the author can read this note.")
+        self.assertFalse(AccessRequestNotification.objects.exists())
+
+    def test_repeated_request_answers_like_the_first_and_sends_nothing(self):
+        self.enable()
+        self.closed_note.entries.add(Entry.objects.create(name="Other closed case", entry_class=self.entryclass1))
+        self.assertEqual(self.request_access(self.closed_note.id).status_code, 201)
+        sent = AccessRequestNotification.objects.count()
+
+        response = self.request_access(self.closed_note.id)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["detail"], "Access request sent.")
+        self.assertEqual(AccessRequestNotification.objects.count(), sent)
+
+    def test_entity_requests_after_a_note_request_do_not_reveal_its_entities(self):
+        self.enable()
+        other_case = Entry.objects.create(name="Unrelated case", entry_class=self.entryclass1)
+        self.assertEqual(self.request_access(self.closed_note.id).status_code, 201)
+
+        for entity in (self.case_closed, other_case):
+            with self.subTest(entity=entity.name):
+                response = self.client.post(reverse("request_access", kwargs={"entity_id": entity.id}))
+                self.assertEqual((response.status_code, response.data["detail"]), (201, "Access request sent."))
 
     def test_request_access_unavailable_when_setting_off_or_draft(self):
         self.assertEqual(self.request_access(self.closed_note.id).status_code, 404)

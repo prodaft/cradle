@@ -16,15 +16,19 @@ import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNdjsonQuery } from '@/hooks/query';
+import { apiKey, useNdjsonQuery } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
+import { readAccessRequestAnswer } from '@/lib/access-requests';
+import { parseQueryError } from '@/lib/api';
+import { copyText } from '@/lib/clipboard';
 import { createDashboardLink } from '@/lib/dashboard';
 import {
     type DataTableColumnDef,
     type DataTableFeatures,
     type DataTableRow,
+    tableLoadError,
 } from '@/lib/data-table';
 import type {
     QualifierSpec,
@@ -40,7 +44,7 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import {
     type Cell,
@@ -48,7 +52,6 @@ import {
     type ExpandedState,
 } from '@tanstack/react-table';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 type RelationEntry = components['schemas']['EntryWithDepth'];
 
@@ -69,7 +72,11 @@ function ExpandedRowContent({
 
     const isExpandable = result.id !== undefined && result.id !== srcId;
 
-    const { data: paths, isLoading } = $api.useQuery(
+    const {
+        data: paths,
+        isLoading,
+        error,
+    } = $api.useQuery(
         'get',
         '/knowledge-graph/paths/',
         {
@@ -215,9 +222,13 @@ function ExpandedRowContent({
                             </div>
                         )}
                     </>
+                ) : error ? (
+                    <div className='text-sm text-destructive text-center p-4'>
+                        Couldn't load the path: {parseQueryError(error).detail}
+                    </div>
                 ) : (
                     <div className='text-sm text-muted-foreground text-center p-4'>
-                        No path found or error loading path.
+                        No path found.
                     </div>
                 )}
             </div>
@@ -324,16 +335,22 @@ export default function Relations({ obj }: RelationsProps) {
 
     const router = useRouter();
 
+    const queryClient = useQueryClient();
     const requestAccess = useMutation({
-        mutationFn: async (entities: string[]) => {
-            const { error, response } = await fetchClient.POST(
-                '/entities/access/requests/',
-                { body: { entity_ids: entities.map(Number) } },
-            );
-            if (error) throw { response, error };
-        },
-        meta: {
-            successMessage: 'Access request submitted successfully',
+        mutationFn: async (entities: string[]) =>
+            readAccessRequestAnswer(
+                await fetchClient.POST('/entities/access/requests/', {
+                    body: { entity_ids: entities.map(Number) },
+                }),
+            ),
+        onSuccess: (answer) => {
+            if (answer.sent) return;
+            for (const path of [
+                '/knowledge-graph/inaccessible/',
+                '/knowledge-graph/neighbors/',
+            ] as const) {
+                void queryClient.invalidateQueries({ queryKey: apiKey(path) });
+            }
         },
     });
 
@@ -373,7 +390,7 @@ export default function Relations({ obj }: RelationsProps) {
         return { q: appliedSearch || undefined, values, dates: {} };
     }, [appliedSearch, types, depthValue]);
 
-    const { data: neighbors, isLoading } = $api.useQuery(
+    const neighborsQuery = $api.useQuery(
         'get',
         '/knowledge-graph/neighbors/',
         {
@@ -388,8 +405,9 @@ export default function Relations({ obj }: RelationsProps) {
                 },
             },
         },
-        { enabled: !!obj.id, meta: { showErrorToast: true } },
+        { enabled: !!obj.id },
     );
+    const { data: neighbors, isLoading } = neighborsQuery;
 
     const hasNextPage = neighbors?.has_next ?? false;
 
@@ -565,16 +583,10 @@ export default function Relations({ obj }: RelationsProps) {
             csvContent += `"${entryClass}","${name}"\n`;
         });
 
-        navigator.clipboard
-            .writeText(csvContent)
-            .then(() => {
-                toast.success(
-                    `Copied ${pluralize(selection.length, 'relation')} to clipboard`,
-                );
-            })
-            .catch(() => {
-                toast.error('Failed to copy to clipboard');
-            });
+        void copyText(
+            csvContent,
+            `Copied ${pluralize(selection.length, 'relation')} as CSV`,
+        );
     }, [table]);
 
     const clearSelection = useCallback(() => {
@@ -646,17 +658,18 @@ export default function Relations({ obj }: RelationsProps) {
                         onClick={() =>
                             requestAccess.mutate(inaccessibleIds.map(String))
                         }
-                        disabled={requestAccess.isPending || requestAccess.isSuccess}
+                        disabled={requestAccess.isPending || requestAccess.data?.sent}
                     >
-                        {requestAccess.isSuccess
-                            ? 'Access Requested'
-                            : 'Request Access'}
+                        {requestAccess.data?.sent
+                            ? 'Access requested'
+                            : 'Request access'}
                     </Button>
                 </AlertComponent>
             )}
 
             <DataTable
                 table={table}
+                {...tableLoadError(neighborsQuery)}
                 isLoading={isLoading}
                 loadingPlaceholder={
                     <TableSkeleton showToolbar={false} rows={8} columns={5} />
@@ -685,7 +698,7 @@ export default function Relations({ obj }: RelationsProps) {
                                 disabled={isLoading || selectedCount === 0}
                             >
                                 <CopyIcon weight='bold' />
-                                Copy to CSV
+                                Copy as CSV
                             </ActionBarItem>
                         </ActionBarGroup>
                         <ActionBarSeparator />

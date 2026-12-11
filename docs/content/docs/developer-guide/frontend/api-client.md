@@ -5,12 +5,14 @@ draft = false
 weight = 4
 +++
 
-The UI consumes the backend API through generated models and service helpers.
+The UI consumes the backend API through generated types and a typed client.
 
-## Generated models
-- OpenAPI models are generated into `src/services/cradle/models`.
+## Generated types
+- `bun run generate-api` generates the API types into `src/services/openapi/schema.ts`.
 - Types are used throughout hooks and components.
 
 ## Usage patterns
-- Use hooks in `src/hooks/api` for request handling.
+- Read data with `$api.useQuery` from `src/services/openapi/client.ts`; for writes
+  and one-off requests, call `fetchClient` (usually inside `useMutation`).
+- Query keys and invalidation helpers live in `src/hooks/query`.
 - Prefer typed model responses for UI state.

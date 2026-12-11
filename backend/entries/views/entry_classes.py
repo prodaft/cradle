@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_bool_param
 from user.models import CradleUser
@@ -24,11 +24,10 @@ from user.permissions import EntryClassDetailPermission, EntryClassListPermissio
 
 from ..constants import INTERNAL_SUBTYPES
 from ..exceptions import (
-    AdminOnlyEntryClassDeleteException,
     AdminOnlyEntryTypeChangeException,
     AdminOnlyViewCountException,
-    CannotDeleteAliasEntryClassException,
-    CannotEditAliasEntryClassException,
+    CannotDeleteBuiltInEntryClassException,
+    CannotEditBuiltInEntryClassException,
     EntriesErrorCodes,
     EntryClassNotFoundException,
 )
@@ -66,9 +65,9 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
             200: TotalPagesPagination().get_paginated_response_serializer(EntryClassSerializerCount),
             **get_error_responses(
                 EntriesErrorCodes.ADMIN_ONLY_VIEW_COUNT,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
             ),
         },
     ),
@@ -78,7 +77,12 @@ def _get_entry_class_or_404(subtype: str) -> EntryClass:
         request=EntryClassSerializer,
         responses={
             201: EntryClassSerializer,
-            **get_error_responses(include_validation_error=True),
+            **get_error_responses(
+                EntriesErrorCodes.INVALID_ENTRY_HIERARCHY,
+                EntriesErrorCodes.INVALID_ENTRY_CLASS_SETTINGS,
+                EntriesErrorCodes.INVALID_PATTERN,
+                include_validation_error=True,
+            ),
         },
     ),
 )
@@ -97,7 +101,7 @@ class EntryClassList(ListCreateAPIView):
 
         if validate_bool_param(self.request.query_params.get("show_count"), "show_count"):
             if not self.request.user.is_admin:
-                raise AdminOnlyViewCountException(detail="Only administrators can view the entry class count.")
+                raise AdminOnlyViewCountException(detail="Only administrators can view entry counts.")
             qs = qs.annotate(entry_count=Count("entries"))
         return qs
 
@@ -120,6 +124,9 @@ class EntryClassList(ListCreateAPIView):
         }
 
 
+_BUILT_IN_SUBTYPES = ", ".join(sorted(INTERNAL_SUBTYPES))
+
+
 @extend_schema_view(
     get=extend_schema(
         summary="Get entry class details",
@@ -133,26 +140,29 @@ class EntryClassList(ListCreateAPIView):
     ),
     delete=extend_schema(
         summary="Delete entry class",
-        description="Deletes an entry class. Only available to admin users. Cannot delete the 'alias' entry class.",
+        description="Deletes an entry class. Only available to admin users. Built-in entry classes "
+        f"({_BUILT_IN_SUBTYPES}) cannot be deleted.",
         responses={
             204: {"description": "Entry class successfully deleted"},
             **get_error_responses(
-                EntriesErrorCodes.CANNOT_DELETE_ALIAS_ENTRY_CLASS,
-                EntriesErrorCodes.ADMIN_ONLY_ENTRY_CLASS_DELETE,
+                EntriesErrorCodes.CANNOT_DELETE_BUILT_IN_ENTRY_CLASS,
                 EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
             ),
         },
     ),
     put=extend_schema(
         summary="Update entry class",
-        description="Updates an existing entry class. Cannot edit the 'alias' entry class.",
+        description=f"Updates an existing entry class. Built-in entry classes ({_BUILT_IN_SUBTYPES}) cannot be edited.",
         request=EntryClassSerializer,
         responses={
             200: EntryClassSerializer,
             **get_error_responses(
-                EntriesErrorCodes.CANNOT_EDIT_ALIAS_ENTRY_CLASS,
+                EntriesErrorCodes.CANNOT_EDIT_BUILT_IN_ENTRY_CLASS,
                 EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
                 EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_CHANGE,
+                EntriesErrorCodes.INVALID_ENTRY_HIERARCHY,
+                EntriesErrorCodes.INVALID_ENTRY_CLASS_SETTINGS,
+                EntriesErrorCodes.INVALID_PATTERN,
                 include_validation_error=True,
             ),
         },
@@ -170,10 +180,9 @@ class EntryClassDetail(APIView):
 
     def delete(self, request: Request, class_subtype: str) -> Response:
         if class_subtype in INTERNAL_SUBTYPES:
-            raise CannotDeleteAliasEntryClassException(detail="This entry class is an alias and cannot be deleted.")
-
-        if not request.user.is_admin:
-            raise AdminOnlyEntryClassDeleteException(detail="Only administrators can delete entry classes.")
+            raise CannotDeleteBuiltInEntryClassException(
+                detail=f'"{class_subtype}" is a built-in entry class and cannot be deleted.'
+            )
 
         entry_class = _get_entry_class_or_404(class_subtype)
         entry_class.rename(None, request.user.id)
@@ -181,9 +190,11 @@ class EntryClassDetail(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def put(self, request: Request, class_subtype: str) -> Response:
-        """Update entry class; cannot edit alias class."""
+        """Update entry class; built-in entry classes cannot be edited."""
         if class_subtype in INTERNAL_SUBTYPES:
-            raise CannotEditAliasEntryClassException(detail="This entry class is an alias and cannot be edited.")
+            raise CannotEditBuiltInEntryClassException(
+                detail=f'"{class_subtype}" is a built-in entry class and cannot be edited.'
+            )
 
         user = cast(CradleUser, request.user)
         entry_class = _get_entry_class_or_404(class_subtype)

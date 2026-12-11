@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query/query-keys';
+import { copyText } from '@/lib/clipboard';
 import {
     buildReferenceTag,
     findFileReferences,
@@ -43,6 +44,7 @@ import {
     FileTextIcon,
     FileZipIcon,
     FingerprintIcon,
+    HourglassIcon,
     ImageIcon,
     MagnifyingGlassIcon,
     PulseIcon,
@@ -360,7 +362,6 @@ function FileRow({
     const kind = KIND_ICON[getFileKind(file.mime_type, file.name)];
     const KindIcon = kind.icon;
     const isReferenced = references.length > 0;
-    const copy = (text: string) => void navigator.clipboard.writeText(text);
 
     return (
         <div
@@ -470,14 +471,22 @@ function FileRow({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align='end'>
                         <DropdownMenuItem
-                            onClick={() => copy(buildMarkdownReference(file))}
+                            onClick={() =>
+                                void copyText(
+                                    buildMarkdownReference(file),
+                                    'Reference copied',
+                                )
+                            }
                         >
                             <ClipboardTextIcon weight='bold' />
                             Copy reference
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             disabled={!file.sha256}
-                            onClick={() => file.sha256 && copy(file.sha256)}
+                            onClick={() =>
+                                file.sha256 &&
+                                void copyText(file.sha256, 'SHA-256 copied')
+                            }
                         >
                             <FingerprintIcon weight='bold' />
                             {file.sha256 ? 'Copy SHA-256' : 'SHA-256 pending…'}
@@ -519,6 +528,13 @@ function UploadRow({ upload, onRetry, onDismiss }: UploadRowProps) {
             )}
             title={failed ? `${file.name}: ${error ?? 'Upload failed'}` : undefined}
         >
+            {status === 'queued' && (
+                <HourglassIcon
+                    className='size-4 shrink-0 text-muted-foreground'
+                    weight='bold'
+                    aria-hidden='true'
+                />
+            )}
             {status === 'uploading' && <Spinner className='shrink-0' />}
             {status === 'processing' && (
                 <FingerprintIcon
@@ -544,9 +560,11 @@ function UploadRow({ upload, onRetry, onDismiss }: UploadRowProps) {
             </span>
             {!failed && (
                 <span className='shrink-0 font-mono text-[0.6875rem] text-muted-foreground'>
-                    {status === 'uploading'
-                        ? `${Math.round(progress)}%`
-                        : 'finalizing…'}
+                    {status === 'queued'
+                        ? 'waiting…'
+                        : status === 'uploading'
+                          ? `${Math.round(progress)}%`
+                          : 'finalizing…'}
                 </span>
             )}
             {failed && (

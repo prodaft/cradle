@@ -5,11 +5,11 @@ from collections import Counter
 
 from celery import chord, shared_task
 from django.contrib.contenttypes.models import ContentType
-from django.db import close_old_connections, transaction
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from core.decorators import distributed_lock
+from core.decorators import distributed_lock, redis_lock
 from core.exceptions import CradleAPIException
 from entries.constants import SUBTYPE_ALIAS, SUBTYPE_FILE, SUBTYPE_NOTE
 from entries.enums import EntryType, RelationReason
@@ -24,16 +24,14 @@ from .models import Note
 
 logger = logging.getLogger(__name__)
 
-# ``reason_context`` of the relations link_files_task creates, so a re-run can replace them.
+# ``reason_context`` of the relations link_note_files creates, so a re-run can replace them.
 FILE_RELATION_CONTEXT = "file"
 
 # Failures that a retry cannot fix: the note marks itself INVALID, or it was deleted while queued.
 _PERMANENT_FAILURES = (EntriesNotFoundException, EntryClassesNotFoundException, Note.DoesNotExist)
 
 
-@shared_task
-@distributed_lock("smartlinker_note_{note_id}", timeout=1800)
-def smart_linker_task(note_id, user_id=None):
+def link_note_entities(note_id, user=None):
     """Create NOTE relations for graph materialization.
 
     - A canonical ``note`` artifact entry (name = note UUID) is ensured and linked on the note.
@@ -43,86 +41,70 @@ def smart_linker_task(note_id, user_id=None):
     - If the note references **no entities**, no NOTE relations are created (artifact-artifact
       NOTE edges from the legacy reference-tree combinator are intentionally not materialized).
     """
-    from entries.tasks import refresh_edges_materialized_view
-
     note = Note.objects.get(id=note_id)
 
-    try:
-        note_ct = ContentType.objects.get_for_model(Note)
-        Relation.objects.filter(
-            content_type=note_ct,
-            object_id=note.pk,
-            reason=RelationReason.NOTE,
-        ).delete()
+    note_ct = ContentType.objects.get_for_model(Note)
+    Relation.objects.filter(
+        content_type=note_ct,
+        object_id=note.pk,
+        reason=RelationReason.NOTE,
+    ).delete()
 
-        note_entry = Entry.objects.internal(SUBTYPE_NOTE, str(note.id))
-        note.entries.add(note_entry)
+    note_entry = Entry.objects.internal(SUBTYPE_NOTE, str(note.id))
+    note.entries.add(note_entry)
 
-        entries_list = list(note.entries.all().select_related("entry_class"))
-        entities = [e for e in entries_list if e.entry_class.type == EntryType.ENTITY]
-        artifacts_other = [
-            e for e in entries_list if e.entry_class.type == EntryType.ARTIFACT and e.id != note_entry.id
-        ]
+    entries_list = list(note.entries.all().select_related("entry_class"))
+    entities = [e for e in entries_list if e.entry_class.type == EntryType.ENTITY]
+    artifacts_other = [e for e in entries_list if e.entry_class.type == EntryType.ARTIFACT and e.id != note_entry.id]
 
-        now = timezone.now()
-        to_create: list[Relation] = []
-        seen_pairs: set[tuple[int, int]] = set()
+    now = timezone.now()
+    to_create: list[Relation] = []
+    seen_pairs: set[tuple[int, int]] = set()
 
-        def append_note_rel(a: Entry, b: Entry) -> None:
-            e1, e2 = (a, b) if a.id < b.id else (b, a)
-            key = (e1.id, e2.id)
-            if key in seen_pairs:
-                return
-            seen_pairs.add(key)
-            to_create.append(
-                Relation(
-                    e1=e1,
-                    e2=e2,
-                    content_object=note,
-                    access_vector=note.access_vector,
-                    virtual=False,
-                    reason=RelationReason.NOTE,
-                    created_at=now,
-                )
+    def append_note_rel(a: Entry, b: Entry) -> None:
+        e1, e2 = (a, b) if a.id < b.id else (b, a)
+        key = (e1.id, e2.id)
+        if key in seen_pairs:
+            return
+        seen_pairs.add(key)
+        to_create.append(
+            Relation(
+                e1=e1,
+                e2=e2,
+                content_object=note,
+                access_vector=note.access_vector,
+                virtual=False,
+                reason=RelationReason.NOTE,
+                created_at=now,
             )
+        )
 
-        for art in artifacts_other:
-            for ent in entities:
-                append_note_rel(art, ent)
-
+    for art in artifacts_other:
         for ent in entities:
-            append_note_rel(note_entry, ent)
+            append_note_rel(art, ent)
 
-        if not entities:
-            logger.info(
-                "smart_linker_task note %s: no entity references; skipping NOTE relation materialization "
-                "(no hub-entity or artifact-entity NOTE edges)",
-                note_id,
-            )
+    for ent in entities:
+        append_note_rel(note_entry, ent)
 
-        if to_create:
-            Relation.objects.bulk_create(to_create)
+    if not entities:
+        logger.info(
+            "Note %s links no entities; skipping NOTE relation materialization "
+            "(no hub-entity or artifact-entity NOTE edges)",
+            note_id,
+        )
 
-        note.linked_at = timezone.now()
-        note.write_fields("linked_at")
+    if to_create:
+        Relation.objects.bulk_create(to_create)
 
-    finally:
-        close_old_connections()
-        refresh_edges_materialized_view.apply_async()
-
-    return note_id
+    note.linked_at = timezone.now()
+    note.write_fields("linked_at")
 
 
-@shared_task
-@distributed_lock("link_files_note_{note_id}", timeout=1800)
-def link_files_task(note_id):
+def link_note_files(note_id, user=None) -> bool:
     """Link a note's files and their hashes to the note's entities, replacing the links of an earlier run.
 
-    Args:
-        note_id: ID of the Note object to process.
+    Returns whether any relation was removed or added.
     """
-    from entries.tasks import refresh_edges_materialized_view
-
     note = Note.objects.get(id=note_id)
 
     md5_subclass = system_settings.files.md5_subtype
@@ -165,29 +147,28 @@ def link_files_task(note_id):
     with transaction.atomic():
         deleted, _ = note.relations.filter(reason=RelationReason.NOTE, reason_context=FILE_RELATION_CONTEXT).delete()
         Relation.objects.bulk_create(relations)
-    if deleted or relations:
-        refresh_edges_materialized_view.apply_async()
+    return bool(deleted or relations)
 
+
+@shared_task
+@distributed_lock("process_note_{note_id}", timeout=1800)
+def link_files_task(note_id):
+    """Relink a note's files after one is added, processed or deleted, outside a processing run of the note."""
+    from entries.tasks import refresh_edges_materialized_view
+
+    if link_note_files(note_id):
+        refresh_edges_materialized_view.apply_async()
     return note_id
 
 
-@shared_task(
-    autoretry_for=(Exception,),
-    dont_autoretry_for=_PERMANENT_FAILURES,
-    retry_backoff=30,
-    retry_backoff_max=60,
-    max_retries=1,
-)
-def entry_class_creation_task(note_id, user_id=None):
+def create_entry_classes(note_id, user=None):
     """Create missing entry classes referenced by a note.
 
     Args:
         note_id: ID of the Note object to process.
-        user_id: ID of the user performing the action (optional, for logging).
+        user: The user performing the action (optional, for logging).
     """
     note = Note.objects.get(id=note_id)
-    if user_id:
-        user = CradleUser.objects.get(id=user_id)
 
     EntryClass.objects.internal(SUBTYPE_NOTE)
     EntryClass.objects.internal(SUBTYPE_FILE)
@@ -203,7 +184,7 @@ def entry_class_creation_task(note_id, user_id=None):
                 nonexistent_subtypes.add(subtype)
             else:
                 entry = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype=subtype)
-                if user_id:
+                if user:
                     entry.log_create(user)
 
         if nonexistent_subtypes:
@@ -214,15 +195,7 @@ def entry_class_creation_task(note_id, user_id=None):
         raise e
 
 
-@shared_task(
-    autoretry_for=(Exception,),
-    dont_autoretry_for=_PERMANENT_FAILURES,
-    retry_backoff=30,
-    retry_backoff_max=300,
-    max_retries=3,
-)
-@distributed_lock("entry_population_note_{note_id}", timeout=1800)
-def entry_population_task(note_id, user_id=None):
+def populate_entries(note_id, user=None):
     """Create missing entries for a note from its reference tree.
 
     The note is read under a row lock in the same transaction that relinks it, so a save that commits meanwhile
@@ -230,12 +203,9 @@ def entry_population_task(note_id, user_id=None):
 
     Args:
         note_id: ID of the Note object to process.
-        user_id: ID of the user performing the action (optional, for logging).
+        user: The user performing the action (optional, for logging).
     """
     from entries.tasks import scan_for_children
-
-    if user_id:
-        user = CradleUser.objects.get(id=user_id)
 
     try:
         with transaction.atomic():
@@ -319,7 +289,7 @@ def entry_population_task(note_id, user_id=None):
             childscan = [e.id for e in objs if e.entry_class_id in ec_with_children]
 
             for entry in objs:
-                if user_id:
+                if user:
                     entry.save()
                     entry.log_create(user)
 
@@ -331,26 +301,16 @@ def entry_population_task(note_id, user_id=None):
         raise e
 
 
-@shared_task(
-    autoretry_for=(Exception,),
-    dont_autoretry_for=_PERMANENT_FAILURES,
-    retry_backoff=30,
-    retry_backoff_max=300,
-    max_retries=3,
-)
-def connect_aliases(note_id, user_id=None):
+def connect_note_aliases(note_id, user=None):
     """Create alias entries and relations from note reference tree.
 
     Args:
         note_id: ID of the Note object to process.
-        user_id: ID of the user performing the action (optional, for logging).
+        user: The user performing the action (optional, for logging).
     """
-    from entries.tasks import refresh_edges_materialized_view
-
     alias_class = EntryClass.objects.internal(SUBTYPE_ALIAS)
 
     note = Note.objects.get(id=note_id)
-    user = CradleUser.objects.get(id=user_id) if user_id else None
     aliases = {}
 
     for r in note.reference_tree.all_links():
@@ -406,8 +366,6 @@ def connect_aliases(note_id, user_id=None):
         note.relations.filter(reason=RelationReason.ALIAS).delete()
         Relation.objects.bulk_create(relations)
 
-    refresh_edges_materialized_view.apply_async()
-
 
 @shared_task
 @distributed_lock("propagate_acvec_{note_id}", timeout=3600)
@@ -451,12 +409,9 @@ def relink_note_task(note_id, user_id):
                     return RelinkOutcome.INVALID
             note.relations.all().delete()
             scheduler.run_pipeline(note, update_acvec=False, queue_tasks=False)
-        # Process the note here instead of queuing it, so this task finishing means it is relinked. One task at a
-        # time: chain.apply() waits on results, which Celery forbids inside a task.
-        for task in scheduler.tasks_to_run:
-            result = task.apply(throw=True)
-            if result.failed():  # an automatic retry run eagerly fails without raising
-                raise result.result
+        # Process the note here instead of queuing it, so this task finishing means it is relinked.
+        with redis_lock(f"process_note_{note_id}", timeout=1800):
+            run_note_steps(note_id, user, scheduler.steps_to_run)
     except Exception:
         # Before commit the relations are kept; a processing task failing afterwards leaves the note invalid.
         logger.exception("Relinking note %s failed", note_id)
@@ -497,7 +452,7 @@ def relink_all_notes_finished_task(outcomes, user_id):
 
 @shared_task
 def note_processing_failed_task(note_id, notify=True):
-    """Error callback for the processing chain: a note must not stay PROCESSING after a task gave up.
+    """Error callback of process_note_task: a note must not stay PROCESSING after its processing gave up.
 
     With ``notify``, whoever saved the note last is told, since they may have left the editor by the time processing
     fails. Relinking passes False: the admin who started it gets a summary instead.
@@ -514,18 +469,14 @@ def note_processing_failed_task(note_id, notify=True):
             )
 
 
-@shared_task
-@distributed_lock("finalize_note_{note_id}", timeout=1800)
-def note_finalize_task(note_id):
+def finalize_note(note_id, user=None):
     """Mark note as healthy when processing is complete."""
     note = Note.objects.get(id=note_id)
     if note.status == NoteStatus.PROCESSING:
         note.write_status(NoteStatus.HEALTHY)
 
 
-@shared_task
-@distributed_lock("metadata_process_{note_id}", timeout=1800)
-def note_metadata_process_task(note_id):
+def apply_note_metadata(note_id, user=None):
     """Extract and apply metadata (title, description) from note frontmatter."""
     note = Note.objects.get(id=note_id)
 
@@ -535,3 +486,46 @@ def note_metadata_process_task(note_id):
         fields += Note.STATUS_FIELDS
 
     note.write_fields(*fields)
+
+
+# Processing steps by name; TaskScheduler picks and orders them (see notes/pipeline/steps.py).
+NOTE_PROCESSING_STEPS = {
+    step.__name__: step
+    for step in (
+        create_entry_classes,
+        populate_entries,
+        link_note_entities,
+        link_note_files,
+        apply_note_metadata,
+        connect_note_aliases,
+        finalize_note,
+    )
+}
+
+
+def run_note_steps(note_id, user, steps):
+    """Run the named processing steps on a note in order, then refresh the graph built from its relations."""
+    from entries.tasks import refresh_edges_materialized_view
+
+    try:
+        for step in steps:
+            NOTE_PROCESSING_STEPS[step](note_id, user)
+    finally:
+        refresh_edges_materialized_view.apply_async()
+
+
+@shared_task(
+    autoretry_for=(Exception,),
+    dont_autoretry_for=_PERMANENT_FAILURES,
+    retry_backoff=30,
+    retry_backoff_max=300,
+    max_retries=3,
+)
+@distributed_lock("process_note_{note_id}", timeout=1800)
+def process_note_task(note_id, user_id, steps):
+    """Process a saved note: run its steps in one task, so the save waits for the queue once.
+
+    Each step replaces what an earlier run of it created, so a retry runs them all again.
+    """
+    user = CradleUser.objects.filter(id=user_id).first() if user_id else None
+    run_note_steps(note_id, user, steps)

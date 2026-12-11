@@ -1,6 +1,8 @@
 import PageLoader from '@/components/base/page-loader/page-loader';
 import { Badge } from '@/components/custom/badge';
 import { TooltipHint } from '@/components/custom/tooltip';
+import InlineLoadError from '@/components/feedback/inline-load-error';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Empty,
@@ -13,6 +15,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { queryKeys } from '@/hooks/query';
+import { isLoadFailure, isRetryableError } from '@/lib/api';
 import { BellRingingIcon, XIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,8 +61,13 @@ export default function NotificationsPanel({
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage,
+        isFetchNextPageError,
         isLoading,
         dataUpdatedAt,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
     } = $api.useInfiniteQuery(
         'get',
         '/notifications/',
@@ -80,9 +88,6 @@ export default function NotificationsPanel({
                 return undefined;
             },
             initialPageParam: 1,
-            meta: {
-                showErrorToast: true,
-            },
         },
     );
 
@@ -115,6 +120,10 @@ export default function NotificationsPanel({
         }
     }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+    // A 4xx (e.g. a page gone since the list shrank) needs the pages reloaded.
+    const retryNextPage = () =>
+        void (isRetryableError(error) ? fetchNextPage() : refetch());
+
     useEffect(() => {
         const lastItem = virtualItems[virtualItems.length - 1];
         if (!lastItem) return;
@@ -122,16 +131,26 @@ export default function NotificationsPanel({
         if (
             lastItem.index >= notifications.length - 1 &&
             hasNextPage &&
-            !isFetchingNextPage
+            !isFetching &&
+            !isFetchNextPageError
         ) {
             loadMore();
         }
-    }, [virtualItems, notifications.length, hasNextPage, isFetchingNextPage, loadMore]);
+    }, [
+        virtualItems,
+        notifications.length,
+        hasNextPage,
+        isFetching,
+        isFetchNextPageError,
+        loadMore,
+    ]);
 
     useEffect(() => {
         getScrollElement()?.scrollTo({ top: 0 });
     }, [filter, getScrollElement]);
 
+    const loadError = error ?? failureReason;
+    const failed = isLoadFailure(loadError, notificationPages);
     const isInitialLoad = isLoading && notifications.length === 0;
     const isEmpty = !isInitialLoad && notifications.length === 0;
 
@@ -188,7 +207,16 @@ export default function NotificationsPanel({
             </div>
 
             {/* Body */}
-            {isInitialLoad ? (
+            {failed ? (
+                <div className='flex-1 min-h-0 flex items-center justify-center p-4'>
+                    <SectionLoadError
+                        title="Couldn't load notifications"
+                        error={loadError}
+                        onRetry={() => void refetch()}
+                        retrying={isFetching}
+                    />
+                </div>
+            ) : isInitialLoad ? (
                 <div className='flex-1 min-h-0 flex items-center justify-center p-3'>
                     <PageLoader fill='container' />
                 </div>
@@ -248,6 +276,12 @@ export default function NotificationsPanel({
                                                 <div className='flex justify-center p-4'>
                                                     {isFetchingNextPage ? (
                                                         <Spinner className='size-6' />
+                                                    ) : isFetchNextPageError ? (
+                                                        <InlineLoadError
+                                                            what='more notifications'
+                                                            error={error}
+                                                            onRetry={retryNextPage}
+                                                        />
                                                     ) : (
                                                         <span className='text-xs text-muted-foreground'>
                                                             Load more...

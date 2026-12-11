@@ -20,14 +20,15 @@ from django.utils import timezone
 from django_lifecycle import AFTER_UPDATE, LifecycleModel, hook
 from django_lifecycle.conditions import WhenFieldHasChanged
 from django_lifecycle.mixins import LifecycleModelMixin
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from core.fields import BitStringField
 from history.models import LoggableModelMixin
 
+from .constants import ENTRY_CLASS_NAME_TAKEN
 from .enums import EntryClassFormat, EntryType, RelationReason
 from .exceptions import (
     EntityLimitExceededException,
-    EntryClassRequiredException,
     InvalidEntryClassSettingsException,
     InvalidEntryException,
     InvalidEntryHierarchyException,
@@ -155,14 +156,13 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
             if new_subtype == old_subtype:
                 return self
             if not new_subtype:
-                raise EntryClassRequiredException(detail="Entry class name is required.")
+                raise DRFValidationError({"subtype": ["This field may not be blank."]})
             if EntryClass.objects.filter(subtype=new_subtype).exists():
-                raise InvalidEntryClassSettingsException(detail="An entry class with this name already exists.")
+                raise DRFValidationError({"subtype": [ENTRY_CLASS_NAME_TAKEN]})
 
-        notes = []
-        for e in self.entries.all():
-            notes.extend(e.notes.all())
-        unique_note_ids = list({note.id for note in notes})
+        unique_note_ids = list(
+            self.entries.filter(notes__isnull=False).order_by().values_list("notes", flat=True).distinct()
+        )
 
         with transaction.atomic():
             renamed = None
@@ -230,7 +230,7 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
         self.subtype = self.normalize_subtype(self.subtype)
 
         if conflict := self.does_entryclass_violate_hierarchy():
-            raise InvalidEntryHierarchyException(conflict.subtype)
+            raise InvalidEntryHierarchyException(self.subtype, conflict.subtype)
 
         if self.type == EntryType.ARTIFACT:
             if self.regex and self.options:

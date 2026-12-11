@@ -7,9 +7,11 @@ for page_size validation and max_page_size enforcement.
 
 from drf_spectacular.utils import inline_serializer
 from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from .exceptions import InvalidPageException
 from .validators import validate_page_size
 
 
@@ -20,6 +22,7 @@ class PageSizeValidationMixin:
     """
 
     page_size_query_param = "page_size"
+    invalid_page_message = 'Page "{page_number}" does not exist.'
 
     def __init__(self, *args, page_size=10, max_page_size=200, **kwargs):
         """Initialize pagination with page size limits.
@@ -31,6 +34,13 @@ class PageSizeValidationMixin:
         self.page_size = page_size
         self.max_page_size = max_page_size
         super().__init__(*args, **kwargs)
+
+    def paginate_queryset(self, queryset, request, view=None):
+        """Paginate as usual, but answer a page that does not exist with 400 INVALID_PAGE instead of 404."""
+        try:
+            return super().paginate_queryset(queryset, request, view)
+        except NotFound as exc:
+            raise InvalidPageException(detail=exc.detail) from exc
 
     def get_page_size(self, request):
         """Return validated page size from request or default."""

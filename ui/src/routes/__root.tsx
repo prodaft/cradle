@@ -46,7 +46,15 @@ function RootComponent() {
                     storageKey='ui-theme'
                     scriptProps={{ type: 'application/json' }}
                 >
-                    <Toaster />
+                    <Toaster
+                        toastOptions={{
+                            classNames: {
+                                toast: 'cn-toast',
+                                title: 'whitespace-pre-line',
+                                description: 'whitespace-pre-line',
+                            },
+                        }}
+                    />
                     <TooltipProvider>
                         <div id='root-content'>
                             <ExternalLinkConfirmProvider>

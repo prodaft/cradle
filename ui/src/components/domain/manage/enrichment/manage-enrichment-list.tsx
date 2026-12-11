@@ -20,7 +20,7 @@ import { useBulkAction } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
 import { CheckCircleIcon, PencilIcon, ProhibitIcon } from '@phosphor-icons/react';
@@ -67,7 +67,7 @@ export default function ManageEnrichmentList() {
         applied,
     ]);
 
-    const { data: enrichersPage, isPending } = $api.useQuery('get', '/enrichers/', {
+    const enrichersQuery = $api.useQuery('get', '/enrichers/', {
         params: {
             query: {
                 page,
@@ -76,6 +76,7 @@ export default function ManageEnrichmentList() {
             },
         },
     });
+    const { data: enrichersPage, isPending } = enrichersQuery;
     const rows = useMemo(() => enrichersPage?.results ?? [], [enrichersPage]);
     const selected = useMemo(
         () => rows.filter((row) => rowSelection[row.class_name]),
@@ -216,6 +217,7 @@ export default function ManageEnrichmentList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(enrichersQuery)}
                             showViewOptions
                             isLoading={isPending}
                             emptyMessage={

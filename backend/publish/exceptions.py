@@ -9,11 +9,6 @@ class PublishErrorCodes(ErrorCode):
     """Error codes for publish operations."""
 
     NOTES_NOT_FOUND = (status.HTTP_404_NOT_FOUND, "Notes Not Found", "notes-not-found")
-    EXPORT_FORMAT_NOT_FOUND = (
-        status.HTTP_404_NOT_FOUND,
-        "Export Format Not Found",
-        "export-format-not-found",
-    )
     REPORT_NOT_FOUND = (
         status.HTTP_404_NOT_FOUND,
         "Report Not Found",
@@ -55,12 +50,6 @@ class NotesNotFoundException(CradleAPIException):
     """Exception raised when one or more notes are not found."""
 
     error_code = PublishErrorCodes.NOTES_NOT_FOUND
-
-
-class ExportFormatNotFoundException(CradleAPIException):
-    """Exception raised when the requested export format is not found."""
-
-    error_code = PublishErrorCodes.EXPORT_FORMAT_NOT_FOUND
 
 
 class ReportNotFoundException(CradleAPIException):
@@ -106,7 +95,6 @@ class ReportTemplateAssetNotFoundException(CradleAPIException):
 
 
 __all__ = [
-    "ExportFormatNotFoundException",
     "NotesNotFoundException",
     "PublishErrorCodes",
     "ReportAlreadyCompletedException",

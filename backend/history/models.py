@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models.fields.reverse_related import ManyToOneRel, OneToOneRel
 
 from .enums import EventType
+from .managers import HistoryEventQuerySet
 
 
 class HistoryEvent(models.Model):
@@ -61,6 +62,8 @@ class HistoryEvent(models.Model):
         auto_now_add=True,
         help_text="When the event was recorded.",
     )
+
+    objects = HistoryEventQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at"]

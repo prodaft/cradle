@@ -13,7 +13,6 @@ After building the app, a `dist` folder is generated with bundled files.
 ### Root overview
 
 - `public`: static assets and the service worker.
-- `scripts`: build helpers such as OpenAPI import fixes.
 - `src`: application source code.
 - `index.html`: the page shell. It loads `src/main.tsx` and sets the theme before the first paint.
 - `.env`: environment variables (see Vite docs).

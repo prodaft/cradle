@@ -13,8 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import filter_matching
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
@@ -158,7 +157,8 @@ class _AdminWritesMixin:
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(ReportTemplateSummarySerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE, include_validation_error=True
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
             ),
         },
     ),

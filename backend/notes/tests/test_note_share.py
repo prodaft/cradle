@@ -91,6 +91,7 @@ class NoteShareTest(NotesTestCase):
 
         self.assertEqual(edited.status_code, 200, edited.content)
         self.assertEqual(deleted.status_code, 403)
+        self.assertEqual(deleted.json()["code"], "NOTE_AUTHOR_ONLY")
         self.assertTrue(Note.objects.filter(id=self.note.id).exists())
 
     def test_joining_never_lowers_access(self):
@@ -179,6 +180,7 @@ class NoteShareTest(NotesTestCase):
         response = self.update_share(third, "read")
 
         self.assertEqual(response.status_code, 404, response.content)
+        self.assertEqual(response.json()["code"], "SHARE_NOT_FOUND")
         self.assertFalse(self.note.has_read_access(third))
 
     def test_only_the_author_manages_sharing(self):
@@ -192,6 +194,7 @@ class NoteShareTest(NotesTestCase):
         changed = self.update_share(self.other, "none", as_user=self.other)
 
         self.assertEqual([r.status_code for r in (created, links, listing, changed)], [403, 403, 403, 403])
+        self.assertEqual({r.json()["code"] for r in (created, links, listing, changed)}, {"NOTE_AUTHOR_ONLY"})
 
     def test_strangers_get_not_found(self):
         response = self.client.get(

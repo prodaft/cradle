@@ -36,8 +36,6 @@ interface SettingsPageLayoutProps {
     section?: { title: ReactNode; description: ReactNode };
     /** Extra classes for the tab content container. */
     contentClassName?: string;
-    /** Wrap the page in a full-size container (default true). */
-    fill?: boolean;
     children: ReactNode;
 }
 
@@ -57,7 +55,6 @@ export function SettingsPageLayout({
     onTabChange,
     section,
     contentClassName,
-    fill = true,
     children,
 }: SettingsPageLayoutProps) {
     const page = (
@@ -94,10 +91,15 @@ export function SettingsPageLayout({
                         </TabsList>
                     </Tabs>
                 )}
-                <div className='flex w-full overflow-y-hidden p-1'>
+                <div className='flex w-full flex-1 overflow-y-hidden p-1'>
                     <div className='flex flex-1 flex-col'>
                         <ScrollArea className='faded-bottom h-full w-full pb-12'>
-                            <CardContent className={cn('px-0', contentClassName)}>
+                            <CardContent
+                                className={cn(
+                                    'flex min-h-full flex-col px-0',
+                                    contentClassName,
+                                )}
+                            >
                                 {section && (
                                     <>
                                         <div className='flex-none mb-4'>
@@ -124,19 +126,15 @@ export function SettingsPageLayout({
         </main>
     );
 
-    const barAndPage = (
-        <>
-            <PageBar sticky>
-                {actions}
-                <SettingsHeaderActionsTarget />
-            </PageBar>
-            {page}
-        </>
-    );
-
     return (
         <SettingsHeaderActionsProvider>
-            {fill ? <div className='w-full min-h-full'>{barAndPage}</div> : barAndPage}
+            <div className='flex min-h-full flex-col'>
+                <PageBar sticky>
+                    {actions}
+                    <SettingsHeaderActionsTarget />
+                </PageBar>
+                {page}
+            </div>
         </SettingsHeaderActionsProvider>
     );
 }

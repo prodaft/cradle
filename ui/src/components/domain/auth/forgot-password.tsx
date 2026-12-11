@@ -12,9 +12,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import { getSuccessMessage, parseAPIError, setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
@@ -52,10 +52,14 @@ export default function ForgotPassword() {
             suppressNotification: true,
         },
         onError: async (error) => {
+            if (setFormFieldErrors(error, form.setError, ['email'])) {
+                setFormAlert((prev) => ({ ...prev, show: false }));
+                return;
+            }
             const parsed = await parseAPIError(error);
             setFormAlert({
                 show: true,
-                message: getDisplayMessage(parsed),
+                message: parsed.detail,
                 color: 'red',
                 title: parsed.title,
             });
@@ -139,7 +143,11 @@ export default function ForgotPassword() {
                                     : 'default'
                             }
                         >
-                            <WarningCircleIcon weight='bold' />
+                            {formAlert.color === 'green' ? (
+                                <CheckCircleIcon weight='bold' />
+                            ) : (
+                                <WarningCircleIcon weight='bold' />
+                            )}
                             <AlertTitle>
                                 {formAlert.color === 'red' ||
                                 formAlert.color === 'error'

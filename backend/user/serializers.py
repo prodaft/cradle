@@ -6,11 +6,15 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import password_validation
+from django.contrib.auth.backends import AllowAllUsersModelBackend
+from django.contrib.auth.models import update_last_login
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.authentication import AuthUser
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import Token
 
 from .exceptions import (
@@ -25,11 +29,17 @@ from .utils.link_tokens import LinkTokenStatus, email_confirmation_tokens
 from .utils.oauth import oauth_methods
 from .utils.validators import password_validator
 
+USERNAME_HELP = "Unique username, used to sign in"
+EMAIL_HELP = "Used for notifications and password resets"
+IS_ACTIVE_HELP = "Whether the user can sign in"
+
 
 class UserCreateSerializer(serializers.ModelSerializer):
     """Serializer for user creation (signup). Validates username, email, password."""
 
-    email = serializers.EmailField(required=True, help_text="User email address")
+    email = serializers.EmailField(
+        required=True, max_length=CradleUser._meta.get_field("email").max_length, help_text=EMAIL_HELP
+    )
 
     class Meta:
         model = CradleUser
@@ -40,12 +50,25 @@ class UserCreateSerializer(serializers.ModelSerializer):
             "vim_mode",
         ]
         extra_kwargs: Dict[str, Dict[str, List]] = {
-            "username": {"validators": [], "help_text": "Unique username for login"},
+            "username": {"validators": [], "help_text": USERNAME_HELP},
             "password": {"help_text": "User password (min 12 chars, upper, lower, digit, special)"},
         }
 
+    allows_identity_change = False
+
+    def validate_username(self, value: str) -> str:
+        """Check the characters of a new username; keep a user's current one (a self-rename is refused in ``validate``).
+
+        ``extra_kwargs`` drop the field's validators for the 409 on a taken username; this restores the character check.
+        """
+        if self.instance is None or (self.allows_identity_change and value != self.instance.username):
+            CradleUser.username_validator(value)
+        return value
+
     def validate(self, data: Any, nocheck_pw: bool = False) -> Any:
-        """Check duplicate username (409), validate password (400), then superclass.
+        """Refuse identity changes (403), check duplicate username/email (409), validate password (400).
+
+        The refusal comes first, so a self-edit cannot learn which usernames or emails are taken.
 
         Args:
             data: Dictionary containing the attributes of the User entry.
@@ -54,19 +77,22 @@ class UserCreateSerializer(serializers.ModelSerializer):
             The validated data.
 
         Raises:
+            ActionNotAllowedException: If a self-edit changes the username or email (403).
             UsernameUnavailableException: If username already exists (409).
             UserAlreadyExistsException: If email already exists (409).
             InvalidPasswordException: If password fails validation (400).
         """
-        if "username" in data:
-            user_exists: bool = CradleUser.objects.filter(username=data["username"]).exists()
+        if self.instance is not None and not self.allows_identity_change:
+            if data.get("username", self.instance.username) != self.instance.username:
+                raise ActionNotAllowedException(detail="You cannot change your username.")
+            if data.get("email", self.instance.email) != self.instance.email:
+                raise ActionNotAllowedException(detail="You cannot change your email.")
 
-            if user_exists:
-                raise UsernameUnavailableException(detail="That username is already taken.")
-
-        if "email" in data:
-            if CradleUser.objects.filter(email=data["email"]).exists():
-                raise UserAlreadyExistsException(detail="A user with this email already exists.")
+        others = CradleUser.objects.all() if self.instance is None else CradleUser.objects.exclude(pk=self.instance.pk)
+        if "username" in data and others.filter(username=data["username"]).exists():
+            raise UsernameUnavailableException(detail="That username is already taken.")
+        if "email" in data and others.filter(email=data["email"]).exists():
+            raise UserAlreadyExistsException(detail="A user with this email already exists.")
 
         if "password" in data and not nocheck_pw:
             try:
@@ -90,13 +116,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         )
 
     def update(self, instance: CradleUser, validated_data: dict[str, Any]):
-        """Update vim_mode only. Username and email cannot be changed."""
-        if validated_data.get("username", instance.username) != instance.username:
-            raise ActionNotAllowedException(detail="You cannot change your username.")
-
-        if validated_data.get("email", instance.email) != instance.email:
-            raise ActionNotAllowedException(detail="You cannot change your email.")
-
+        """Update vim_mode only. ``validate`` refuses username and email changes."""
         instance.vim_mode = validated_data.get("vim_mode", instance.vim_mode)
         instance.save()
 
@@ -105,6 +125,8 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 class UserCreateSerializerAdmin(UserCreateSerializer):
     """Admin serializer for user creation/update. Skips password validation, allows role/status fields."""
+
+    allows_identity_change = True
 
     class Meta:
         model = CradleUser
@@ -118,8 +140,9 @@ class UserCreateSerializerAdmin(UserCreateSerializer):
             "is_active",
         ]
         extra_kwargs: Dict[str, Dict[str, List]] = {
-            "username": {"validators": [], "help_text": "Unique username for login"},
+            "username": {"validators": [], "help_text": USERNAME_HELP},
             "password": {"help_text": "User password (admin can skip validation)"},
+            "is_active": {"help_text": IS_ACTIVE_HELP},
         }
 
     def validate(self, data: Any) -> Any:
@@ -138,8 +161,12 @@ class UserCreateSerializerAdmin(UserCreateSerializer):
 class UserUpdateSerializer(UserCreateSerializerAdmin):
     """Schema for PATCH user; all fields optional. Passwords are not accepted here."""
 
-    email = serializers.EmailField(required=False)
-    username = serializers.CharField(required=False)
+    email = serializers.EmailField(
+        required=False, max_length=CradleUser._meta.get_field("email").max_length, help_text=EMAIL_HELP
+    )
+    username = serializers.CharField(
+        required=False, max_length=CradleUser._meta.get_field("username").max_length, help_text=USERNAME_HELP
+    )
 
     class Meta(UserCreateSerializerAdmin.Meta):
         fields = [f for f in UserCreateSerializerAdmin.Meta.fields if f != "password"]
@@ -187,7 +214,12 @@ class UserRetrieveSerializer(serializers.ModelSerializer):
             "last_active_at",
         ]
         read_only_fields = ["date_joined", "last_active_at"]
-        extra_kwargs = {"date_joined": {"help_text": "When the account was created"}}
+        extra_kwargs = {
+            "username": {"help_text": USERNAME_HELP},
+            "email": {"help_text": EMAIL_HELP},
+            "is_active": {"help_text": IS_ACTIVE_HELP},
+            "date_joined": {"help_text": "When the account was created"},
+        }
 
     def get_has_password(self, obj) -> bool:
         """Return True if the user has a local password (vs OAuth-only)."""
@@ -285,6 +317,26 @@ class TokenObtainSerializer(TokenObtainPairSerializer):
         allow_blank=True,
         help_text="6-digit TOTP code from authenticator app (required if 2FA is enabled)",
     )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
+        """Check the credentials, then say why a correct password cannot sign in yet.
+
+        Inactive users are let through the backend so the password is checked once, as for everyone else; the
+        account state is only revealed to someone who knows the password.
+        """
+        self.user = AllowAllUsersModelBackend().authenticate(
+            self.context.get("request"),
+            username=attrs[self.username_field],
+            password=attrs["password"],
+        )
+        if self.user is None:
+            raise AuthenticationFailed(self.error_messages["no_active_account"], "no_active_account")
+        self.user.check_can_sign_in()
+
+        refresh = self.get_token(self.user)
+        if jwt_settings.UPDATE_LAST_LOGIN:
+            update_last_login(None, self.user)
+        return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
     @classmethod
     def get_token(cls, user: AuthUser) -> Token:

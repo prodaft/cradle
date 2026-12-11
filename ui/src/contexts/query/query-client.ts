@@ -3,12 +3,7 @@
  * All cross-cutting behavior lives here: toasts, session-expired, invalidation
  */
 
-import {
-    getDisplayMessage,
-    getSuccessMessage,
-    isRetryableError,
-    parseAPIError,
-} from '@/lib/api';
+import { getSuccessMessage, isRetryableError, parseAPIError } from '@/lib/api';
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import {
     MutationCache,
@@ -26,7 +21,6 @@ type AppMeta = {
 
     // mutations
     successMessage?: string;
-    errorMessage?: string;
     suppressNotification?: boolean;
     invalidateQueries?: InvalidateTarget[];
 
@@ -45,7 +39,7 @@ export function resetSessionExpiredGate() {
     sessionExpiredHandled = false;
 }
 
-function triggerSessionExpiredOnce() {
+export function triggerSessionExpiredOnce() {
     if (sessionExpiredHandled) return;
     sessionExpiredHandled = true;
 
@@ -121,12 +115,9 @@ export const queryClient = new QueryClient({
 
                     // Queries: opt-in toast (prevents refetch spam)
                     if (meta.showErrorToast) {
-                        toast.error(
-                            meta.errorMessage ?? getDisplayMessage(res.parsed),
-                            {
-                                duration: meta.duration ?? 5000,
-                            },
-                        );
+                        toast.error(res.parsed.detail, {
+                            duration: meta.duration ?? 5000,
+                        });
                     }
                 } catch {
                     toast.error('An error occurred');
@@ -161,12 +152,9 @@ export const queryClient = new QueryClient({
                     if (res.ignore) return;
 
                     if (!meta.suppressNotification) {
-                        toast.error(
-                            meta.errorMessage ?? getDisplayMessage(res.parsed),
-                            {
-                                duration: meta.duration ?? 5000,
-                            },
-                        );
+                        toast.error(res.parsed.detail, {
+                            duration: meta.duration ?? 5000,
+                        });
                     }
                 } catch {
                     if (!meta.suppressNotification) {

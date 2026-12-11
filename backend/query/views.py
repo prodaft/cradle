@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_bool_param, validate_str_list_param
 from entries.models import Entry
@@ -41,8 +41,8 @@ def _get_accessible_entries(user):
             EntryResponseSerializer, name="EntryQueryPaginatedResponse"
         ),
         **get_error_responses(
-            CoreErrorCodes.INVALID_PAGE_SIZE,
-            CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+            *PAGINATION_ERRORS,
+            include_validation_error=True,
         ),
     },
 )
@@ -98,8 +98,7 @@ class AdvancedQueryView(APIView):
                 EntryResponseSerializer, name="AdvancedQueryPaginatedResponse"
             ),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
                 QueryErrorCodes.INVALID_SEARCH_SYNTAX,
             ),

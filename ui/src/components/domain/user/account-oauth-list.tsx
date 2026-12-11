@@ -1,3 +1,4 @@
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -6,7 +7,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { isLoadFailure, parseAPIError } from '@/lib/api';
 import { startOAuth, type OAuthMethod } from '@/lib/oauth';
 import { $api } from '@services/openapi/client';
 import { useRouterState } from '@tanstack/react-router';
@@ -27,7 +28,7 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
     const [oauthMethods, setOauthMethods] = useState<OAuthMethod[]>([]);
     const [busyProvider, setBusyProvider] = useState<string | null>(null);
 
-    const { data: userData } = $api.useQuery(
+    const userQuery = $api.useQuery(
         'get',
         '/users/{user_id}/',
         {
@@ -37,19 +38,17 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
                 },
             },
         },
-        {
-            enabled: !!target,
-            meta: { suppressNotification: true },
-        },
+        { enabled: !!target },
     );
+    const userData = userQuery.data;
 
-    const { data: authConfig } = $api.useQuery('get', '/auth/config/', undefined, {
+    const configQuery = $api.useQuery('get', '/auth/config/', undefined, {
         enabled: !!basePath,
-        meta: { suppressNotification: true },
         select: (config) => ({
             oauthMethods: config.oauth_methods,
         }),
     });
+    const authConfig = configQuery.data;
 
     useEffect(() => {
         if (userData) {
@@ -93,7 +92,7 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
         try {
             await startOAuth('connect', provider, location.href);
         } catch (error) {
-            toast.error(getDisplayMessage(await parseAPIError(error)));
+            toast.error((await parseAPIError(error)).detail);
             setBusyProvider(null);
         }
     };
@@ -104,26 +103,44 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
         {
             onSuccess: (_, provider) => {
                 const providerId = provider.params.path.provider;
+                const label =
+                    oauthMethods.find((m) => m.id === providerId)?.label ?? providerId;
                 setOauthConnections((prev) => ({ ...prev, [providerId]: false }));
-                toast.success(`${providerId} disconnected.`);
+                toast.success(`${label} disconnected.`);
             },
         },
     );
 
-    const disconnect = async (provider: string) => {
+    const disconnect = (provider: string) => {
         setBusyProvider(provider);
-        try {
-            await disconnectProvider.mutateAsync({
-                params: {
-                    path: {
-                        provider,
-                    },
-                },
-            });
-        } finally {
-            setBusyProvider(null);
-        }
+        disconnectProvider.mutate(
+            { params: { path: { provider } } },
+            { onSettled: () => setBusyProvider(null) },
+        );
     };
+
+    const userLoadError = userQuery.error ?? userQuery.failureReason;
+    const configLoadError = configQuery.error ?? configQuery.failureReason;
+    const loadError = isLoadFailure(userLoadError, userData)
+        ? userLoadError
+        : isLoadFailure(configLoadError, authConfig)
+          ? configLoadError
+          : null;
+    if (loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load the OAuth connections"
+                error={loadError}
+                onRetry={() => {
+                    void userQuery.refetch();
+                    void configQuery.refetch();
+                }}
+                retrying={userQuery.isFetching || configQuery.isFetching}
+            />
+        );
+    }
+
+    if (userQuery.isLoading || configQuery.isLoading) return null;
 
     if (providerRows.length === 0) {
         return (

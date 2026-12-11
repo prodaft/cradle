@@ -1,12 +1,13 @@
 import { AuthHeader, AuthLayout } from '@/components/domain/auth/auth-layout';
 import { useAuthActions } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import { getSuccessMessage, isRetryableError, parseAPIError } from '@/lib/api';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { Link, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
 const STORAGE_KEY = 'confirm-email-result';
@@ -30,6 +31,8 @@ export default function ConfirmEmail() {
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [errorTitle, setErrorTitle] = useState<string | undefined>(undefined);
+    const [canRetry, setCanRetry] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const prevTokenRef = useRef<string | undefined>(undefined);
     const calledRef = useRef(false);
 
@@ -88,21 +91,31 @@ export default function ConfirmEmail() {
             })
             .catch(async (err) => {
                 tokensInFlight.delete(token);
-                sessionStorage.setItem(`${STORAGE_KEY}-${token}`, 'error');
                 const parsed = await parseAPIError(err);
-                const msg = getDisplayMessage(parsed);
-                sessionStorage.setItem(`${STORAGE_KEY}-${token}-msg`, msg);
-                if (parsed.title) {
-                    sessionStorage.setItem(
-                        `${STORAGE_KEY}-${token}-title`,
-                        parsed.title,
-                    );
+                const msg = parsed.detail;
+                const retryable = isRetryableError(err);
+                if (!retryable) {
+                    sessionStorage.setItem(`${STORAGE_KEY}-${token}`, 'error');
+                    sessionStorage.setItem(`${STORAGE_KEY}-${token}-msg`, msg);
+                    if (parsed.title) {
+                        sessionStorage.setItem(
+                            `${STORAGE_KEY}-${token}-title`,
+                            parsed.title,
+                        );
+                    }
                 }
+                setCanRetry(retryable);
                 setStatus('error');
                 setErrorMessage(msg);
                 setErrorTitle(parsed.title);
             });
-    }, [token]);
+    }, [token, attempt]);
+
+    const retry = () => {
+        calledRef.current = false;
+        setCanRetry(false);
+        setAttempt((n) => n + 1);
+    };
 
     if (isLoggedIn()) {
         return null;
@@ -139,6 +152,11 @@ export default function ConfirmEmail() {
                             </Alert>
                         )}
                     </>
+                )}
+                {status === 'error' && canRetry && (
+                    <Button type='button' onClick={retry}>
+                        Try again
+                    </Button>
                 )}
                 {(status === 'success' || status === 'error') && (
                     <p className='border-t pt-3.5 text-sm'>

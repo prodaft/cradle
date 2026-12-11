@@ -28,7 +28,7 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -89,11 +89,7 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
         setNewRole('member');
     }, [isAddOpen]);
 
-    const {
-        data: membersPage,
-        isPending,
-        isFetching,
-    } = $api.useQuery('get', '/teams/{team_id}/members/', {
+    const membersQuery = $api.useQuery('get', '/teams/{team_id}/members/', {
         params: {
             path: { team_id: team.id },
             query: {
@@ -103,6 +99,7 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
             },
         },
     });
+    const { data: membersPage, isPending, isFetching } = membersQuery;
 
     const invalidateOnChange = [
         ...invalidate(...queryKeys.teams.all()),
@@ -111,12 +108,16 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
     ];
 
     const searchCandidates = async (search: string): Promise<ComboboxOption[]> => {
-        const { data } = await fetchClient.GET('/teams/{team_id}/candidates/', {
-            params: {
-                path: { team_id: team.id },
-                query: { page_size: 20, ...(search ? { search } : {}) },
+        const { data, error, response } = await fetchClient.GET(
+            '/teams/{team_id}/candidates/',
+            {
+                params: {
+                    path: { team_id: team.id },
+                    query: { page_size: 20, ...(search ? { search } : {}) },
+                },
             },
-        });
+        );
+        if (error) throw { response, error };
         return (data?.results ?? []).map((user) => ({
             value: user.id as string,
             label: `${user.username}${user.role === 'manager' ? ' (manager)' : ''}`,
@@ -385,6 +386,7 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
             </Dialog>
             <DataTable
                 table={table}
+                {...tableLoadError(membersQuery)}
                 density='compact'
                 isLoading={isPending}
                 emptyMessage={

@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search, filter_matching, search_q
 from core.utils import apply_ordering
@@ -90,8 +90,7 @@ class EnrichmentRequestObjectMixin:
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EnrichmentSubclassSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 include_validation_error=True,
             ),
         },
@@ -230,8 +229,7 @@ class EnrichmentSettingsAPIView(GenericAPIView):
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EnrichmentRequestListSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
                 include_validation_error=True,
             ),
@@ -479,8 +477,7 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
             **get_error_responses(
                 IntelIOErrorCodes.ENRICHMENT_NOT_FOUND,
                 IntelIOErrorCodes.ENRICHMENT_OPTION_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
                 QueryErrorCodes.INVALID_SEARCH_SYNTAX,
                 include_validation_error=True,

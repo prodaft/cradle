@@ -36,13 +36,13 @@ const MANAGE_SETTINGS_ITEMS = [
         id: 'graph',
         label: 'Graph',
         icon: Network,
-        description: 'Customize graph visualization and behavior',
+        description: 'Maintenance tasks for the knowledge graph',
     },
     {
         id: 'entries',
         label: 'Entry',
         icon: Layers,
-        description: 'Configure entry classes and properties',
+        description: 'Maintenance tasks for entry access and unreferenced artifacts',
     },
     {
         id: 'search',

@@ -17,6 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
 import { USER_ROLE_OPTIONS } from '@/lib/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -84,6 +85,7 @@ export default function UserAccountForm({
         reset,
         handleSubmit,
         control,
+        setError,
         formState: { isDirty, dirtyFields },
     } = useForm<FormData>({
         resolver: zodResolver(schema) as any,
@@ -122,7 +124,11 @@ export default function UserAccountForm({
 
         updateUser.mutate(
             { userId: values.id, payload },
-            { onSuccess: () => reset(values) },
+            {
+                onSuccess: () => reset(values),
+                onError: (error) =>
+                    setFormFieldErrors(error, setError, ['username', 'email', 'role']),
+            },
         );
     };
 
@@ -158,7 +164,7 @@ export default function UserAccountForm({
                                             Username
                                         </FieldLabel>
                                         <FieldDescription>
-                                            User display name across the platform
+                                            Used to sign in and shown to other users
                                         </FieldDescription>
                                         {fieldState.invalid && (
                                             <FieldError className='text-sm mt-1'>
@@ -197,7 +203,7 @@ export default function UserAccountForm({
                                             Email
                                         </FieldLabel>
                                         <FieldDescription>
-                                            Used for login and notifications
+                                            Used for notifications and password resets
                                         </FieldDescription>
                                         {fieldState.invalid && (
                                             <FieldError className='text-sm mt-1'>
@@ -340,7 +346,7 @@ export default function UserAccountForm({
                                             Active
                                         </FieldLabel>
                                         <FieldDescription>
-                                            Disabled accounts cannot log in
+                                            Disabled accounts cannot sign in
                                         </FieldDescription>
                                     </FieldContent>
                                     <Switch

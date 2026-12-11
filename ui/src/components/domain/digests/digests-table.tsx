@@ -17,7 +17,7 @@ import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, type tableLoadError } from '@/lib/data-table';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import { TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
@@ -30,6 +30,8 @@ type DigestRow = components['schemas']['BaseDigest'];
 interface DigestsTableProps {
     rows: DigestRow[];
     isLoading: boolean;
+    /** From `tableLoadError`, so a failed load is not shown as an empty list. */
+    loadError?: ReturnType<typeof tableLoadError>;
     page: number;
     totalPages: number;
     totalCount?: number;
@@ -45,6 +47,7 @@ interface DigestsTableProps {
 export default function DigestsTable({
     rows,
     isLoading,
+    loadError,
     page,
     totalPages,
     totalCount,
@@ -232,6 +235,7 @@ export default function DigestsTable({
         <>
             <DataTable
                 table={table}
+                {...loadError}
                 showViewOptions
                 isLoading={isLoading}
                 onRowClick={(item) =>
@@ -278,7 +282,9 @@ export default function DigestsTable({
                 description={
                     <>
                         Are you sure you want to delete{' '}
-                        {pluralize(pendingDeleteIds.length, 'digest')}?
+                        {pluralize(pendingDeleteIds.length, 'digest')}? The notes
+                        imported from {pendingDeleteIds.length === 1 ? 'it' : 'them'}{' '}
+                        are deleted too. This action is irreversible.
                     </>
                 }
                 onConfirm={() => {

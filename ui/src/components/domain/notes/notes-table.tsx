@@ -34,7 +34,11 @@ import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
-import { type DataTableColumnDef, type DataTableFeatures } from '@/lib/data-table';
+import {
+    type DataTableColumnDef,
+    type DataTableFeatures,
+    tableLoadError,
+} from '@/lib/data-table';
 import { parseMarkdownInline } from '@/lib/parser/parse';
 import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
@@ -103,10 +107,10 @@ function RestrictedNoteActions({ noteId }: { noteId: string }) {
                 <DropdownMenuContent align='end'>
                     <DropdownMenuItem
                         onClick={() => requestAccess.mutate(noteId)}
-                        disabled={requestAccess.isPending || requestAccess.isSuccess}
+                        disabled={requestAccess.isPending || requestAccess.data?.sent}
                     >
                         <LockKeyOpenIcon weight='bold' />
-                        {requestAccess.isSuccess
+                        {requestAccess.data?.sent
                             ? 'Access requested'
                             : 'Request access'}
                     </DropdownMenuItem>
@@ -228,21 +232,13 @@ export default function NotesTable({
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
         usePageRowSelection(listQuery);
 
-    const {
-        data: notesData,
-        isLoading,
-        isPaused,
-    } = $api.useQuery(
+    const notesQuery = $api.useQuery(
         'get',
         '/notes/',
         listQuery != null ? { params: { query: listQuery } } : undefined,
-        {
-            enabled: scope != null && listQuery != null,
-            meta: {
-                showErrorToast: true,
-            },
-        },
+        { enabled: scope != null && listQuery != null },
     );
+    const { data: notesData, isLoading, isPaused } = notesQuery;
 
     const rows = useMemo(() => notesData?.results ?? [], [notesData]);
     const totalPages = notesData?.total_pages || 1;
@@ -662,6 +658,7 @@ export default function NotesTable({
                 <div className='grid grid-cols-1 gap-2'>
                     <DataTable
                         table={table}
+                        {...tableLoadError(notesQuery)}
                         showViewOptions
                         isLoading={isLoading}
                         onRowClick={(item) =>

@@ -3,6 +3,8 @@ import {
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
 import { SelectContent } from '@/components/custom/select';
+import InlineLoadError from '@/components/feedback/inline-load-error';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -18,7 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
-import { getSuccessMessage } from '@/lib/api';
+import { isLoadFailure, setFormFieldErrors } from '@/lib/api';
 import { SelectOption } from '@/types/models';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react';
@@ -28,7 +30,6 @@ import { useMutation } from '@tanstack/react-query';
 import bytes from 'bytes';
 import { useEffect, useId, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import * as z from 'zod';
 
 type SystemSettings = components['schemas']['SystemSettings'];
@@ -123,31 +124,34 @@ export default function FileSettingsForm() {
         },
         meta: {
             invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }],
-            suppressNotification: true,
+            successMessage: 'Action completed successfully!',
         },
-        onSuccess: (response) => {
-            toast.success(
-                getSuccessMessage(response) || 'Action completed successfully!',
-            );
-        },
-    });
-
-    const { data: entryClasses } = useNdjsonQuery({
-        path: '/entry-classes/stream/',
-        refetchOnWindowFocus: false,
-        meta: { showErrorToast: false, suppressNotification: true },
     });
 
     const {
+        data: entryClasses,
+        error: entryClassesError,
+        failureReason: entryClassesFailure,
+        refetch: refetchEntryClasses,
+        isFetching: entryClassesFetching,
+    } = useNdjsonQuery({
+        path: '/entry-classes/stream/',
+        refetchOnWindowFocus: false,
+    });
+    const entryClassesLoadError = entryClassesError ?? entryClassesFailure;
+
+    const {
         data: settings,
-        isLoading,
-        isError: isSettingsError,
-        error: settingsError,
-        refetch: refetchSettings,
+        isPending,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
     } = $api.useQuery('get', '/management/settings/', undefined, {
         refetchOnWindowFocus: false,
         meta: { showErrorToast: false, suppressNotification: true },
     });
+    const loadError = error ?? failureReason;
 
     const saveSettings = useMutation({
         mutationFn: async (values: FileSettingsFormValues) => {
@@ -179,6 +183,21 @@ export default function FileSettingsForm() {
         onSuccess: (_, variables) => {
             reset(variables);
         },
+        onError: (error) => {
+            setFormFieldErrors(
+                error,
+                setError,
+                [
+                    'autoprocessFiles',
+                    'md5Subtype',
+                    'sha1Subtype',
+                    'sha256Subtype',
+                    'maxFileSizeForHashing',
+                    'uploadLimit',
+                ],
+                'files.',
+            );
+        },
     });
 
     const subtypes = useMemo<SubtypeOption[]>(() => {
@@ -191,6 +210,7 @@ export default function FileSettingsForm() {
     const {
         handleSubmit,
         reset,
+        setError,
         control,
         formState: { isDirty },
     } = useForm<FileSettingsFormValues>({
@@ -204,35 +224,23 @@ export default function FileSettingsForm() {
         reset(values);
     }, [settings, reset]);
 
-    const onSubmit = (values: FileSettingsFormValues) =>
-        saveSettings.mutateAsync(values);
+    const onSubmit = (values: FileSettingsFormValues) => saveSettings.mutate(values);
 
-    if (isLoading) {
+    if (!settings && loadError) {
         return (
-            <div className='flex items-center justify-center min-h-screen text-foreground'>
-                <Spinner className='size-10' />
-            </div>
+            <SectionLoadError
+                title="Couldn't load file settings"
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+            />
         );
     }
 
-    if (isSettingsError) {
-        const message =
-            settingsError instanceof Error ? settingsError.message : 'Unknown error';
+    if (isPending) {
         return (
             <div className='flex items-center justify-center min-h-screen text-foreground'>
-                <div className='flex flex-col items-center gap-3'>
-                    <p className='text-sm text-muted-foreground'>
-                        Failed to load file settings. {message}
-                    </p>
-                    <Button
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        onClick={() => refetchSettings()}
-                    >
-                        Retry
-                    </Button>
-                </div>
+                <Spinner className='size-10' />
             </div>
         );
     }
@@ -291,6 +299,15 @@ export default function FileSettingsForm() {
                             />
 
                             <Separator />
+
+                            {isLoadFailure(entryClassesLoadError, entryClasses) && (
+                                <InlineLoadError
+                                    what='the artifact classes for the hash fields'
+                                    error={entryClassesLoadError}
+                                    onRetry={() => void refetchEntryClasses()}
+                                    retrying={entryClassesFetching}
+                                />
+                            )}
 
                             <Controller
                                 name='md5Subtype'
@@ -603,7 +620,7 @@ export default function FileSettingsForm() {
                                         Process All Files
                                     </FieldLabel>
                                     <FieldDescription>
-                                        Re-process all files with current settings
+                                        Reprocess all files with current settings
                                     </FieldDescription>
                                 </FieldContent>
                                 <Button

@@ -8,11 +8,9 @@ import {
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/lib/api';
 import { ArrowClockwiseIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner';
 
 export default function GraphSettingsForm() {
     const refreshMaterializedGraph = useMutation({
@@ -29,12 +27,7 @@ export default function GraphSettingsForm() {
                 { queryKey: queryKeys.notes.apiList() },
                 ...invalidate(...queryKeys.knowledgeGraph.all()),
             ],
-            suppressNotification: true,
-        },
-        onSuccess: (response) => {
-            toast.success(
-                getSuccessMessage(response) || 'Action completed successfully!',
-            );
+            successMessage: 'Action completed successfully!',
         },
     });
 

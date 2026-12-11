@@ -530,7 +530,7 @@ class EnrichmentRequestSerializer(serializers.ModelSerializer):
 
         if not data.get("artifact") and not data.get("notes"):
             raise serializers.ValidationError(
-                "Provide one artifact, or choose notes that contribute exactly one enrichable artifact."
+                "Give one artifact, or choose notes that together contain exactly one artifact that can be enriched."
             )
 
         combined: list[dict] = []
@@ -562,8 +562,8 @@ class EnrichmentRequestSerializer(serializers.ModelSerializer):
 
         if len(combined) != 1:
             raise serializers.ValidationError(
-                "Exactly one artifact is allowed per enrichment request. "
-                "Specify one `artifact` object and/or notes that add up to a single enrichable entry."
+                "An enrichment request needs exactly one artifact. Give one artifact, or choose notes that "
+                "together contain exactly one artifact that can be enriched."
             )
 
         data["artifact"] = combined[0]

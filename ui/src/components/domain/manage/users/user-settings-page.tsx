@@ -31,7 +31,7 @@ const USER_SETTINGS_ITEMS = [
         id: 'account',
         label: 'Account',
         icon: UserIcon,
-        description: 'Manage user account information, access and limits',
+        description: 'Manage user account information, role and status',
     },
     {
         id: 'permissions',

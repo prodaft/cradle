@@ -19,6 +19,7 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {} from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
@@ -133,6 +134,7 @@ export default function EnrichmentSettingsForm({
             );
             if (error) throw { response, error };
         },
+        onError: (error) => setFormFieldErrors(error, form.setError, ['enabled']),
         meta: {
             successMessage: 'Enrichment settings saved successfully',
             invalidateQueries: invalidate(

@@ -4,6 +4,7 @@ from rest_framework.test import APIClient
 from user.models import CradleUser
 from user.tests.utils import session_access_token
 
+from ..models import Snippet
 from .utils import NotesTestCase
 
 
@@ -32,6 +33,20 @@ class SnippetRoutesTest(NotesTestCase):
     def test_only_admins_create_system_snippets(self):
         url = reverse("snippets_system")
         self.assertEqual(self.client.get(url, **self.headers).status_code, 200)
-        self.assertEqual(
-            self.client.post(url, {"name": "s", "content": "c"}, format="json", **self.headers).status_code, 404
-        )
+        response = self.client.post(url, {"name": "s", "content": "c"}, format="json", **self.headers)
+        self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(response.json()["code"], "SYSTEM_SNIPPET_READ_ONLY")
+        self.assertFalse(Snippet.objects.exists())
+
+    def test_system_snippets_are_read_only_for_non_admins(self):
+        snippet = Snippet.objects.create(name="system", content="c", owner=None)
+        url = reverse("snippet_detail", kwargs={"snippet_id": snippet.id})
+
+        self.assertEqual(self.client.get(url, **self.headers).status_code, 200)
+        for response in (
+            self.client.patch(url, {"name": "mine"}, format="json", **self.headers),
+            self.client.delete(url, **self.headers),
+        ):
+            self.assertEqual(response.status_code, 403, response.content)
+            self.assertEqual(response.json()["code"], "SYSTEM_SNIPPET_READ_ONLY")
+        self.assertTrue(Snippet.objects.filter(id=snippet.id).exists())

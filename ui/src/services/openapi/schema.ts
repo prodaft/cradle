@@ -94,7 +94,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Login with OAuth provider
+         * Sign in with OAuth provider
          * @description Exchange an OAuth authorization code for a session; sets the auth cookies. If the user has 2FA, it answers TWO_FACTOR_REQUIRED instead, and the sign-in is finished at /auth/oauth/login/2fa/.
          */
         post: operations["auth_oauth_login_create"];
@@ -352,6 +352,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/digests/uploads/{upload_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel digest file upload
+         * @description Drops a digest upload that was started but not finalized, with anything already stored for it.
+         */
+        delete: operations["digests_uploads_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/digests/uploads/{upload_id}/finalize/": {
         parameters: {
             query?: never;
@@ -567,7 +587,7 @@ export interface paths {
         put?: never;
         /**
          * Request access to entity
-         * @description Allows a user to request access for an entity. The leads of the entity's owning team are notified (admins if it has none); for an entity without an owning team, all admins and managers are. If the user making the request already has read-write access, no notifications are sent but the request is deemed successful.
+         * @description Allows a user to request access for an entity. The leads of the entity's owning team are notified (admins if it has none); for an entity without an owning team, all admins and managers are. If the user already has read-write access or nobody can grant access, nothing is sent and the response is 200 with a detail saying why. Asking again while the earlier request is unread sends nothing new but answers like the first request.
          */
         post: operations["entities_access_requests_create"];
         delete?: never;
@@ -687,7 +707,7 @@ export interface paths {
         put?: never;
         /**
          * Request access to several entities
-         * @description Requests access to several entities at once, notifying the same users as a single request. Each of them gets one email listing the entities; entities the user already has read-write access to, or whose request the recipient has not read yet, are skipped.
+         * @description Requests access to several entities at once, notifying the same users as a single request. Each of them gets one email listing the entities; entities the user already has read-write access to, or whose request the recipient has not read yet, are skipped. When the user already has access to all of them or nobody can grant it, the response is 200 with a detail saying why.
          */
         post: operations["entities_access_requests_bulk_create"];
         delete?: never;
@@ -794,13 +814,13 @@ export interface paths {
         get: operations["entry_classes_retrieve"];
         /**
          * Update entry class
-         * @description Updates an existing entry class. Cannot edit the 'alias' entry class.
+         * @description Updates an existing entry class. Built-in entry classes (alias, digest, enrichment, file, note) cannot be edited.
          */
         put: operations["entry_classes_update"];
         post?: never;
         /**
          * Delete entry class
-         * @description Deletes an entry class. Only available to admin users. Cannot delete the 'alias' entry class.
+         * @description Deletes an entry class. Only available to admin users. Built-in entry classes (alias, digest, enrichment, file, note) cannot be deleted.
          */
         delete: operations["entry_classes_destroy"];
         options?: never;
@@ -967,6 +987,26 @@ export interface paths {
          */
         post: operations["files_uploads_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/uploads/{upload_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel file upload
+         * @description Drops an upload that was started but not finalized, with anything already stored for it, so a new upload can start right away instead of after the session expires.
+         */
+        delete: operations["files_uploads_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1331,7 +1371,7 @@ export interface paths {
         put?: never;
         /**
          * Request access to a note
-         * @description Requests access to the sources/cases of a published note the user cannot read. Admins and managers receive a notification for each of those entities; the requester is not told which entities they are. Only available when restricted note search is enabled. If the user can already read the note, no notifications are sent but the request is deemed successful.
+         * @description Requests access to the sources/cases of a published note the user cannot read. For each of those entities, the same users as for an entity access request are notified; the requester is not told which entities they are. Only available when restricted note search is enabled. If the user can already read the note or nobody can grant access (a note without entities is readable only by its author), nothing is sent and the response is 200 with a detail saying why. Asking again while earlier requests are unread sends nothing new but answers like the first request.
          */
         post: operations["notes_access_requests_create"];
         delete?: never;
@@ -2583,7 +2623,7 @@ export interface paths {
         put?: never;
         /**
          * Verify 2FA Setup
-         * @description Verifies the 2FA OTP and completes the setup
+         * @description Verifies the 2FA OTP and completes the setup. Fails with TWO_FACTOR_NOT_ENABLED when no setup was started.
          */
         post: operations["users_me_2fa_verify_create"];
         delete?: never;
@@ -5319,8 +5359,12 @@ export interface components {
         };
         /** @description Schema for PATCH user; all fields optional. Passwords are not accepted here. */
         PatchedUserUpdateRequest: {
+            /** @description Unique username, used to sign in */
             username?: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description Used for notifications and password resets
+             */
             email?: string;
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
@@ -5334,7 +5378,7 @@ export interface components {
             role?: components["schemas"]["UserRoleEnum"];
             /** @description Whether the email address has been verified */
             email_confirmed?: boolean;
-            /** @description Whether the user can log in */
+            /** @description Whether the user can sign in */
             is_active?: boolean;
         };
         /** @description Input serializer for creating a new published report. */
@@ -6035,11 +6079,11 @@ export interface components {
         };
         /** @description Serializer for user creation (signup). Validates username, email, password. */
         UserCreateRequest: {
-            /** @description Unique username for login */
+            /** @description Unique username, used to sign in */
             username: string;
             /**
              * Format: email
-             * @description User email address
+             * @description Used for notifications and password resets
              */
             email: string;
             /** @description User password (min 12 chars, upper, lower, digit, special) */
@@ -6049,11 +6093,11 @@ export interface components {
         };
         /** @description Admin serializer for user creation/update. Skips password validation, allows role/status fields. */
         UserCreateSerializerAdminRequest: {
-            /** @description Unique username for login */
+            /** @description Unique username, used to sign in */
             username: string;
             /**
              * Format: email
-             * @description User email address
+             * @description Used for notifications and password resets
              */
             email: string;
             /** @description User password (admin can skip validation) */
@@ -6070,7 +6114,7 @@ export interface components {
             role?: components["schemas"]["UserRoleEnum"];
             /** @description Whether the email address has been verified */
             email_confirmed?: boolean;
-            /** @description Whether the user can log in */
+            /** @description Whether the user can sign in */
             is_active?: boolean;
         };
         UserMeSessionsPaginatedResponse: {
@@ -6086,11 +6130,11 @@ export interface components {
         UserRetrieve: {
             /** Format: uuid */
             readonly id?: string;
-            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+            /** @description Unique username, used to sign in */
             username: string;
             /**
              * Format: email
-             * @description User email address (used for login)
+             * @description Used for notifications and password resets
              */
             email: string;
             /** @description Whether the email address has been verified */
@@ -6103,7 +6147,7 @@ export interface components {
              *     * `author` - User
              */
             role?: components["schemas"]["UserRoleEnum"];
-            /** @description Whether the user can log in */
+            /** @description Whether the user can sign in */
             is_active?: boolean;
             /** @description Return True if the user has a local password (vs OAuth-only). */
             readonly has_password?: boolean;
@@ -6253,7 +6297,7 @@ export interface components {
          * @description Machine-readable error code
          * @enum {string}
          */
-        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_CLASS_DELETE" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_ALIAS_ENTRY_CLASS" | "CANNOT_EDIT_ALIAS_ENTRY_CLASS" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_CLASSES_NOT_FOUND" | "ENTRY_CLASS_NOT_FOUND" | "ENTRY_CLASS_REQUIRED" | "ENTRY_CLASS_TEAM_RESTRICTED" | "ENTRY_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "EXPORT_FORMAT_NOT_FOUND" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_CLASS_SETTINGS" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "NOTES_NOT_FOUND" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SHARING_DISABLED" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_CLASSES" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
+        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_CLASSES_NOT_FOUND" | "ENTRY_CLASS_NOT_FOUND" | "ENTRY_CLASS_REQUIRED" | "ENTRY_CLASS_TEAM_RESTRICTED" | "ENTRY_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_CLASS_SETTINGS" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "METHOD_NOT_ALLOWED" | "NOTES_NOT_FOUND" | "NOTE_AUTHOR_ONLY" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_NOT_PUBLISHED" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ACCEPTABLE" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_CONNECT_FAILED" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PASSWORD_REQUIRED" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SHARE_NOT_FOUND" | "SHARING_DISABLED" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "SYSTEM_SNIPPET_READ_ONLY" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_CLASSES" | "TOO_MANY_REQUESTS" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UNSUPPORTED_MEDIA_TYPE" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_INACTIVE" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
         ErrorResponse: {
             /**
              * @description URI reference identifying the problem type
@@ -6272,7 +6316,7 @@ export interface components {
             status: number;
             /**
              * @description Human-readable explanation specific to this occurrence
-             * @example Some values could not be accepted.
+             * @example Username is required. Email: Enter a valid email address.
              */
             detail: string;
             /**
@@ -6288,12 +6332,12 @@ export interface components {
             timestamp: string;
             code: components["schemas"]["ErrorCodeEnum"];
             /**
-             * @description Validation messages by user-facing label (same keys as in API responses after key transformation)
+             * @description Validation messages by field name, nested as the request body is
              * @example {
-             *       "Page number": [
-             *         "This may not be less than 1."
+             *       "username": [
+             *         "This field may not be blank."
              *       ],
-             *       "Email": [
+             *       "email": [
              *         "Enter a valid email address."
              *       ]
              *     }
@@ -6405,6 +6449,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6464,6 +6517,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6503,6 +6565,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6569,6 +6640,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6621,6 +6701,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6746,6 +6835,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6798,6 +6896,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6860,6 +6967,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -6892,7 +7008,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserRetrieve"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_PASSWORD; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6910,8 +7026,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description USER_ALREADY_EXISTS */
+            /** @description USERNAME_UNAVAILABLE; USER_ALREADY_EXISTS */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7001,7 +7126,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedBaseDigestSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7241,7 +7366,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedDigestNoteSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7315,7 +7440,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedDigestRelationSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_SEARCH_SYNTAX */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7412,6 +7537,63 @@ export interface operations {
             };
             /** @description ALREADY_UPLOADING; QUOTA_EXCEEDED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    digests_uploads_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Upload ID. */
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DIGEST_UPLOAD_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7534,7 +7716,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEnrichmentSubclassSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7735,7 +7917,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEnrichmentRequestListSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7982,7 +8164,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEnrichmentRelationSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8118,7 +8300,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEntryResponseSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8177,7 +8359,7 @@ export interface operations {
                     "application/json": components["schemas"]["Entity"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description ENTRY_CLASS_REQUIRED; ENTRY_TYPE_MISMATCH; INVALID_ALIAS_TARGET; INVALID_ENTRY; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8204,7 +8386,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description TEAM_NOT_FOUND */
+            /** @description ENTRY_CLASS_NOT_FOUND; TEAM_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8213,7 +8395,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description DUPLICATE_ENTITY */
+            /** @description DUPLICATE_ENTITY; ENTITY_LIMIT_EXCEEDED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8373,7 +8555,7 @@ export interface operations {
                     "application/json": components["schemas"]["Entity"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description ENTRY_TYPE_MISMATCH; INVALID_ALIAS_TARGET; INVALID_ENTRY; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8391,7 +8573,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
+            /** @description ENTRY_CLASS_TEAM_RESTRICTED; ADMIN_ONLY_ENTITY_PUBLIC_STATUS; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8400,8 +8582,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description ENTITY_NOT_FOUND */
+            /** @description ENTITY_NOT_FOUND; ENTRY_CLASS_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description DUPLICATE_ENTITY; ENTITY_LIMIT_EXCEEDED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8439,6 +8630,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8652,7 +8851,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedAccessUserSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8856,6 +9055,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -9119,7 +9326,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedEntryClassSerializerCountResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9178,7 +9385,7 @@ export interface operations {
                     "application/json": components["schemas"]["EntryClass"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_ENTRY_CLASS_SETTINGS; INVALID_PATTERN; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9198,6 +9405,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_ENTRY_HIERARCHY */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9298,7 +9514,7 @@ export interface operations {
                     "application/json": components["schemas"]["EntryClass"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_ENTRY_CLASS_SETTINGS; INVALID_PATTERN; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9316,7 +9532,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_BUILT_IN_ENTRY_CLASS; ADMIN_ONLY_ENTRY_TYPE_CHANGE; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9327,6 +9543,15 @@ export interface operations {
             };
             /** @description ENTRY_CLASS_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_ENTRY_HIERARCHY */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9374,7 +9599,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_DELETE_ALIAS_ENTRY_CLASS; ADMIN_ONLY_ENTRY_CLASS_DELETE; PERMISSION_DENIED */
+            /** @description CANNOT_DELETE_BUILT_IN_ENTRY_CLASS; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9484,7 +9709,7 @@ export interface operations {
                     "application/x-ndjson": components["schemas"]["EntryClassSerializerCount"];
                 };
             };
-            /** @description INVALID_REQUEST */
+            /** @description INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9560,7 +9785,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedFileReferenceWithNoteSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_REFERENCE_COUNT */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_REFERENCE_COUNT; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9806,7 +10031,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedOptimizedEntryResponseSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9959,8 +10184,65 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description QUOTA_EXCEEDED */
+            /** @description ALREADY_UPLOADING; QUOTA_EXCEEDED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    files_uploads_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Upload ID. */
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPLOAD_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10122,7 +10404,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedHistoryEventSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10743,7 +11025,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedMappingSubclassSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11279,7 +11561,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedNoteListResponseSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REFERENCE_COUNT; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REFERENCE_COUNT; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11472,7 +11754,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11525,7 +11807,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoteRetrieve"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_DATE_FORMAT; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11543,7 +11825,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; NO_ACCESS_TO_ENTRIES; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11593,6 +11875,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -11774,7 +12064,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoteRetrieve"];
                 };
             };
-            /** @description NOTE_IS_EMPTY */
+            /** @description NOTE_IS_EMPTY; NOT_ENOUGH_REFERENCES; INVALID_DATE_FORMAT; INVALID_REQUEST; INVALID_ENTRY; NOTE_REFERENCE_NOT_ALLOWED */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11792,7 +12082,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description NOTE_AUTHOR_ONLY; NO_ACCESS_TO_ENTRIES; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11801,8 +12091,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOTE_NOT_FOUND */
+            /** @description NOTE_NOT_FOUND; ENTRY_CLASSES_NOT_FOUND; ENTRIES_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_FLEETING */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11850,7 +12149,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11861,6 +12160,15 @@ export interface operations {
             };
             /** @description NOTE_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTE_NOT_PUBLISHED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11919,7 +12227,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedNoteRevisionSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12120,7 +12428,7 @@ export interface operations {
                     "application/json": components["schemas"]["NoteRetrieve"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_DATE_FORMAT; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12138,7 +12446,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description CANNOT_EDIT_NOTE; NO_ACCESS_TO_ENTRIES; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12196,7 +12504,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description SHARING_DISABLED; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12276,7 +12584,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description SHARING_DISABLED; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12343,7 +12651,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description SHARING_DISABLED; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12410,7 +12718,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description SHARING_DISABLED; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12492,7 +12800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SHARING_DISABLED; CANNOT_EDIT_NOTE; PERMISSION_DENIED */
+            /** @description SHARING_DISABLED; NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12501,7 +12809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOTE_NOT_FOUND; USER_NOT_FOUND */
+            /** @description NOTE_NOT_FOUND; SHARE_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12630,7 +12938,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description NOTE_AUTHOR_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12648,7 +12956,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOTE_IS_PROCESSING */
+            /** @description NOTE_NOT_PUBLISHED; NOTE_IS_PROCESSING */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12860,7 +13168,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description SYSTEM_SNIPPET_READ_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12917,7 +13225,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description SYSTEM_SNIPPET_READ_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12988,7 +13296,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description SYSTEM_SNIPPET_READ_ONLY; PERMISSION_DENIED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13102,17 +13410,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PERMISSION_DENIED */
+            /** @description SYSTEM_SNIPPET_READ_ONLY; PERMISSION_DENIED */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description NOT_FOUND */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13155,7 +13454,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedNotificationResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13386,7 +13685,7 @@ export interface operations {
                     "application/json": components["schemas"]["EntryQueryPaginatedResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13450,7 +13749,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdvancedQueryPaginatedResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; INVALID_SEARCH_SYNTAX */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13512,7 +13811,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedRelationSerializerResponse"];
                 };
             };
-            /** @description RELATED_ENTRIES_REQUIRED; INVALID_RELATED_ENTRIES; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description RELATED_ENTRIES_REQUIRED; INVALID_RELATED_ENTRIES; INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13578,7 +13877,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReportListPaginatedResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13664,7 +13963,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOTES_NOT_FOUND; EXPORT_FORMAT_NOT_FOUND */
+            /** @description NOTES_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -13949,7 +14248,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedReportTemplateSummarySerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14533,7 +14832,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14871,7 +15170,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamAccessSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14945,7 +15244,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamCandidateSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15019,7 +15318,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamMemberSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15311,7 +15610,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedUserRetrieveSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15397,7 +15696,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description USER_ALREADY_EXISTS */
+            /** @description USERNAME_UNAVAILABLE; USER_ALREADY_EXISTS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15495,7 +15794,7 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15602,6 +15901,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description USERNAME_UNAVAILABLE; USER_ALREADY_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -15640,7 +15948,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedAccessEntitySerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15711,7 +16019,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIKeyResponse"];
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16045,7 +16353,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangePasswordResponse"];
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; INVALID_PASSWORD; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; INVALID_PASSWORD; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16139,6 +16447,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description USER_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -16188,7 +16505,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedUserSessionSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_REQUEST; INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16612,7 +16929,7 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16748,7 +17065,7 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description TWO_FACTOR_CODE_INCORRECT; CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description TWO_FACTOR_CODE_INCORRECT; CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16816,7 +17133,7 @@ export interface operations {
                     "application/json": components["schemas"]["Enable2FA"];
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; PASSWORD_REQUIRED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16904,6 +17221,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TWO_FACTOR_ALREADY_ENABLED; TWO_FACTOR_NOT_ENABLED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17066,7 +17392,7 @@ export interface operations {
                     "application/json": components["schemas"]["OAuthConnectResponse"];
                 };
             };
-            /** @description OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR */
+            /** @description OAUTH_CONNECT_FAILED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17182,7 +17508,7 @@ export interface operations {
                     "application/json": components["schemas"]["OAuthStartResponse"];
                 };
             };
-            /** @description OAUTH_SIGN_IN_FAILED; VALIDATION_ERROR */
+            /** @description OAUTH_CONNECT_FAILED; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17241,7 +17567,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChangePasswordResponse"];
                 };
             };
-            /** @description CURRENT_PASSWORD_INCORRECT; VALIDATION_ERROR */
+            /** @description CURRENT_PASSWORD_INCORRECT; INVALID_PASSWORD; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17305,7 +17631,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserMeSessionsPaginatedResponse"];
                 };
             };
-            /** @description INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE */
+            /** @description INVALID_REQUEST; INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17628,4 +17954,4 @@ export const relationReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const reportStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportStatusEnum"]> = ["working", "done", "error"];
 export const teamRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamRoleEnum"]> = ["lead", "member"];
 export const userRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRoleEnum"]> = ["admin", "manager", "author"];
-export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_CLASS_DELETE", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_ALIAS_ENTRY_CLASS", "CANNOT_EDIT_ALIAS_ENTRY_CLASS", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_CLASSES_NOT_FOUND", "ENTRY_CLASS_NOT_FOUND", "ENTRY_CLASS_REQUIRED", "ENTRY_CLASS_TEAM_RESTRICTED", "ENTRY_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "EXPORT_FORMAT_NOT_FOUND", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_CLASS_SETTINGS", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "NOTES_NOT_FOUND", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SHARING_DISABLED", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_CLASSES", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_NOT_FOUND", "VALIDATION_ERROR"];
+export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_CLASSES_NOT_FOUND", "ENTRY_CLASS_NOT_FOUND", "ENTRY_CLASS_REQUIRED", "ENTRY_CLASS_TEAM_RESTRICTED", "ENTRY_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_CLASS_SETTINGS", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "METHOD_NOT_ALLOWED", "NOTES_NOT_FOUND", "NOTE_AUTHOR_ONLY", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_NOT_PUBLISHED", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ACCEPTABLE", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_CONNECT_FAILED", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PASSWORD_REQUIRED", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SERVICE_UNAVAILABLE", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SHARE_NOT_FOUND", "SHARING_DISABLED", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "SYSTEM_SNIPPET_READ_ONLY", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_CLASSES", "TOO_MANY_REQUESTS", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UNSUPPORTED_MEDIA_TYPE", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_INACTIVE", "USER_NOT_FOUND", "VALIDATION_ERROR"];

@@ -91,25 +91,20 @@ class EntriesErrorCodes(ErrorCode):
         "Admin Only Entity Public Status",
         "admin-only-entity-public-status",
     )
-    ADMIN_ONLY_ENTRY_CLASS_DELETE = (
-        status.HTTP_403_FORBIDDEN,
-        "Admin Only Entry Class Delete",
-        "admin-only-entry-class-delete",
-    )
     ADMIN_ONLY_ENTRY_TYPE_CHANGE = (
         status.HTTP_403_FORBIDDEN,
         "Admin Only Entry Type Change",
         "admin-only-entry-type-change",
     )
-    CANNOT_DELETE_ALIAS_ENTRY_CLASS = (
+    CANNOT_DELETE_BUILT_IN_ENTRY_CLASS = (
         status.HTTP_403_FORBIDDEN,
-        "Cannot Delete Alias Entry Class",
-        "cannot-delete-alias-entry-class",
+        "Cannot Delete Built-In Entry Class",
+        "cannot-delete-built-in-entry-class",
     )
-    CANNOT_EDIT_ALIAS_ENTRY_CLASS = (
+    CANNOT_EDIT_BUILT_IN_ENTRY_CLASS = (
         status.HTTP_403_FORBIDDEN,
-        "Cannot Edit Alias Entry Class",
-        "cannot-edit-alias-entry-class",
+        "Cannot Edit Built-In Entry Class",
+        "cannot-edit-built-in-entry-class",
     )
     ADMIN_ONLY_VIEW_COUNT = (
         status.HTTP_403_FORBIDDEN,
@@ -224,10 +219,11 @@ class InvalidEntryHierarchyException(CradleAPIException):
 
     error_code = EntriesErrorCodes.INVALID_ENTRY_HIERARCHY
 
-    def __init__(self, entry_class: str, *args, **kwargs) -> None:
-        s = str(entry_class)
-        label = s.replace("_", " ").strip() or s
-        detail = f'The entry class "{label}" cannot be placed here because it conflicts with the existing hierarchy.'
+    def __init__(self, entry_class: str, existing: str, *args, **kwargs) -> None:
+        detail = (
+            f'The entry class "{entry_class}" conflicts with the existing entry class "{existing}": '
+            "one name cannot be nested under the other."
+        )
         super().__init__(detail=detail, *args, **kwargs)
 
 
@@ -284,32 +280,26 @@ class AdminOnlyEntityPublicStatusException(CradleAPIException):
     error_code = EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS
 
 
-class AdminOnlyEntryClassDeleteException(CradleAPIException):
-    """Exception raised when non-admin tries to delete entry class."""
-
-    error_code = EntriesErrorCodes.ADMIN_ONLY_ENTRY_CLASS_DELETE
-
-
 class AdminOnlyEntryTypeChangeException(CradleAPIException):
     """Exception raised when non-admin tries to change entry class type."""
 
     error_code = EntriesErrorCodes.ADMIN_ONLY_ENTRY_TYPE_CHANGE
 
 
-class CannotDeleteAliasEntryClassException(CradleAPIException):
-    """Exception raised when trying to delete alias entry class."""
+class CannotDeleteBuiltInEntryClassException(CradleAPIException):
+    """Exception raised when trying to delete a built-in entry class (see ``INTERNAL_SUBTYPES``)."""
 
-    error_code = EntriesErrorCodes.CANNOT_DELETE_ALIAS_ENTRY_CLASS
+    error_code = EntriesErrorCodes.CANNOT_DELETE_BUILT_IN_ENTRY_CLASS
 
 
-class CannotEditAliasEntryClassException(CradleAPIException):
-    """Exception raised when trying to edit alias entry class."""
+class CannotEditBuiltInEntryClassException(CradleAPIException):
+    """Exception raised when trying to edit a built-in entry class (see ``INTERNAL_SUBTYPES``)."""
 
-    error_code = EntriesErrorCodes.CANNOT_EDIT_ALIAS_ENTRY_CLASS
+    error_code = EntriesErrorCodes.CANNOT_EDIT_BUILT_IN_ENTRY_CLASS
 
 
 class AdminOnlyViewCountException(CradleAPIException):
-    """Exception raised when non-admin tries to view entry class count."""
+    """Exception raised when a non-admin asks for the entry count of each entry class."""
 
     error_code = EntriesErrorCodes.ADMIN_ONLY_VIEW_COUNT
 

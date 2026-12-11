@@ -2,6 +2,7 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import {
     Field,
     FieldContent,
@@ -14,7 +15,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -50,7 +50,7 @@ function getUserSettingsFromApi(
     return {
         allowRegistration: u.allow_registration ?? false,
         requireEmailActivation: u.require_email_confirmation ?? false,
-        requireAdminConfirmation: u.require_admin_confirmation ?? false,
+        requireAdminConfirmation: u.require_admin_confirmation ?? true,
     };
 }
 
@@ -67,18 +67,17 @@ export default function UserSettingsForm({ onAdd }: UserSettingsFormProps) {
         defaultValues: USER_SETTINGS_DEFAULTS,
     });
 
-    const { data: settings, isPending } = $api.useQuery(
-        'get',
-        '/management/settings/',
-        undefined,
-        {
-            refetchOnWindowFocus: false,
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
-            },
-        },
-    );
+    const {
+        data: settings,
+        isPending,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
+    } = $api.useQuery('get', '/management/settings/', undefined, {
+        refetchOnWindowFocus: false,
+    });
+    const loadError = error ?? failureReason;
 
     const saveSettings = useMutation({
         mutationFn: async (values: UserSettingsFormData) => {
@@ -119,6 +118,17 @@ export default function UserSettingsForm({ onAdd }: UserSettingsFormProps) {
             // Error already handled by mutation
         }
     };
+
+    if (!settings && loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load user settings"
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+            />
+        );
+    }
 
     if (isPending) {
         return (

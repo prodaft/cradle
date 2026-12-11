@@ -25,12 +25,12 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "prettier": "prettier . --write",
-        "prettier:check": "prettier . --check",
-        "typecheck": "tsc --noEmit",
+        "format": "prettier . --write",
+        "format:check": "prettier . --check",
+        "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
         "lint": "eslint 'src/**/*.{ts,tsx}'",
-        "verify": "bun run typecheck && bun run lint",
-        "generate-api": "openapi-typescript ${npm_config_input:-../backend/schema.json} --enum-values -o src/services/openapi/schema.ts",
+        "verify": "bun run format:check && bun run typecheck && bun run lint && bun run knip",
+        "generate-api": "openapi-typescript ../backend/schema.json --enum-values -o src/services/openapi/schema.ts",
         "knip": "knip"
     },
     "dependencies": {
@@ -44,7 +44,7 @@
         "@codemirror/language-data": "^6.5.2",
         "@codemirror/lint": "^6.9.7",
         "@codemirror/search": "^6.7.2",
-        "@codemirror/state": "6.7.6",
+        "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.43.15",
         "@fontsource-variable/inter": "^5.3.0",
         "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -72,7 +72,7 @@
         "cmdk": "^1.1.1",
         "cn": "^0.5.2",
         "date-fns": "^4.4.0",
-        "diff-match-patch": "^1.0.5",
+        "diff-match-patch-es": "^2.0.1",
         "dockview-react": "^8.8.3",
         "dompurify": "^3.4.17",
         "graphology": "^0.26.0",
@@ -106,7 +106,6 @@
         "@tailwindcss/vite": "^4.3.4",
         "@tanstack/router-plugin": "^1.168.48",
         "@types/bytes": "^3.1.6",
-        "@types/diff-match-patch": "^1.0.36",
         "@types/lodash": "^4.17.27",
         "@types/node": "^26.6.6",
         "@types/react": "^19.3.0",
@@ -125,9 +124,6 @@
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.72.1",
         "vite": "^8.3.6"
-    },
-    "overrides": {
-        "@codemirror/state": "6.7.6"
     },
     "patchedDependencies": {
         "@prosemark/core@0.0.11": "patches/@prosemark%2Fcore@0.0.11.patch",

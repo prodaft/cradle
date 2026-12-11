@@ -31,7 +31,7 @@ import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import {
@@ -85,7 +85,7 @@ export default function EntryClassesList() {
             ...(trimmed ? { search: trimmed } : {}),
         };
     }, [page, pageSize, applied]);
-    const { data: entryClasses, isPending } = $api.useQuery(
+    const entryClassesQuery = $api.useQuery(
         'get',
         '/entry-classes/',
         {
@@ -99,6 +99,7 @@ export default function EntryClassesList() {
             },
         },
     );
+    const { data: entryClasses, isPending } = entryClassesQuery;
 
     const rows = useMemo<EntryClassRow[]>(() => {
         const results = entryClasses?.results ?? [];
@@ -320,7 +321,7 @@ export default function EntryClassesList() {
                             <TooltipHint label='Create a new entry class'>
                                 <Button onClick={openAddDialog}>
                                     <Plus />
-                                    Add Entry
+                                    Add Entry Class
                                 </Button>
                             </TooltipHint>
                         ) : undefined
@@ -330,6 +331,7 @@ export default function EntryClassesList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(entryClassesQuery)}
                             showViewOptions
                             isLoading={isPending}
                             onRowClick={(item) => openSettings(item.subtype)}
@@ -378,7 +380,7 @@ export default function EntryClassesList() {
             <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
                 <DialogContent className='sm:max-w-md'>
                     <DialogHeader>
-                        <DialogTitle>New Entry</DialogTitle>
+                        <DialogTitle>New Entry Class</DialogTitle>
                         <DialogDescription>Create new entry class</DialogDescription>
                     </DialogHeader>
                     <AddEntryClassForm onAdd={handleEntryClassAdded} />
@@ -397,8 +399,9 @@ export default function EntryClassesList() {
                             pendingDeleteIds.length,
                             'entry class',
                             'entry classes',
-                        )}
-                        ? This action is irreversible.
+                        )}{' '}
+                        and {pendingDeleteIds.length === 1 ? 'its' : 'their'} entries?
+                        This action is irreversible.
                     </>
                 }
                 confirmPhrase={

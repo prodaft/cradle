@@ -5,6 +5,8 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.apps import apps
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -445,6 +447,19 @@ class RevisionVisibilityTest(RevisionTestCase):
         response = self.history(self.other_headers, content_type="note", object_id=str(self.note.id))
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual([e["type"] for e in response.json()["results"]], ["edit"])
+
+    def test_note_history_is_checked_against_that_note_alone(self):
+        # Checking against every note and entry the reader can read made a note's history slow on large instances.
+        self.note.log_edit(self.user, revision_details(self.public_revision))
+        with CaptureQueriesContext(connection) as queries:
+            response = self.history(self.other_headers, content_type="note", object_id=str(self.note.id))
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([e["type"] for e in response.json()["results"]], ["edit"])
+        listing = [query["sql"] for query in queries.captured_queries if 'FROM "history_historyevent"' in query["sql"]]
+        self.assertEqual(len(listing), 2)
+        for sql in listing:
+            self.assertNotIn('"notes_note"', sql)
+            self.assertNotIn('"entries_entry"', sql)
 
     def test_entry_history_hides_copies_of_unseen_versions_and_unreadable_entries(self):
         # Edits are copied onto the entries the note links: here, the shared one.

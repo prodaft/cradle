@@ -1,6 +1,5 @@
 """2FA enable, verify, and disable views using django-otp TOTP."""
 
-from django.db import transaction
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status
@@ -30,6 +29,7 @@ from ..utils.step_up import require_step_up, validate_step_up
             **get_error_responses(
                 UserErrorCodes.TWO_FACTOR_ALREADY_ENABLED,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 include_validation_error=True,
             ),
         },
@@ -53,11 +53,15 @@ class Enable2FAView(APIView):
 @extend_schema_view(
     post=extend_schema(
         summary="Verify 2FA Setup",
-        description="Verifies the 2FA OTP and completes the setup",
+        description=(
+            "Verifies the 2FA OTP and completes the setup. Fails with TWO_FACTOR_NOT_ENABLED when no setup was started."
+        ),
         request=Verify2FASerializer,
         responses={
             200: {"description": "Two-factor authentication setup completed successfully"},
             **get_error_responses(
+                UserErrorCodes.TWO_FACTOR_ALREADY_ENABLED,
+                UserErrorCodes.TWO_FACTOR_NOT_ENABLED,
                 UserErrorCodes.TWO_FACTOR_CODE_INCORRECT,
                 include_validation_error=True,
             ),
@@ -69,17 +73,17 @@ class Verify2FASetupView(APIView):
         serializer = Verify2FASerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        if request.user.two_factor_enabled:
+            raise TwoFactorAlreadyEnabledException(detail="Two-factor authentication is already enabled.")
+        if not TOTPDevice.objects.filter(user=request.user, confirmed=False).exists():
+            raise TwoFactorNotEnabledException(
+                detail="Two-factor authentication setup has not been started. Start it before entering a code."
+            )
+
         otp = serializer.validated_data["otp"]
 
         if not request.user.verify_otp(otp):
             raise TwoFactorCodeIncorrectException(detail="The two-factor authentication code is incorrect.")
-
-        with transaction.atomic():
-            confirmed_devices = TOTPDevice.objects.select_for_update().filter(user=request.user, confirmed=True)
-
-            if confirmed_devices.count() > 1:
-                newest_device = confirmed_devices.order_by("-id").first()
-                confirmed_devices.exclude(id=newest_device.id).delete()
 
         return Response(
             {"detail": "Two-factor authentication has been enabled."},
@@ -98,6 +102,7 @@ class Verify2FASetupView(APIView):
                 UserErrorCodes.TWO_FACTOR_NOT_ENABLED,
                 UserErrorCodes.TWO_FACTOR_CODE_INCORRECT,
                 UserErrorCodes.CURRENT_PASSWORD_INCORRECT,
+                UserErrorCodes.PASSWORD_REQUIRED,
                 include_validation_error=True,
             ),
         },

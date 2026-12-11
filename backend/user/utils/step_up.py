@@ -5,7 +5,7 @@ from typing import Any
 from rest_framework.request import Request
 
 from ..authentication import APIKeyAuthentication
-from ..exceptions import ActionNotAllowedException, CurrentPasswordIncorrectException
+from ..exceptions import ActionNotAllowedException, CurrentPasswordIncorrectException, PasswordRequiredException
 from ..models import CradleUser
 from ..serializers import StepUpSerializer
 
@@ -27,7 +27,7 @@ def require_step_up(
     if not user.has_usable_password():
         return
     if not password:
-        raise CurrentPasswordIncorrectException(detail="Your password is required to confirm this action.")
+        raise PasswordRequiredException(detail="Your password is required to confirm this action.")
     if not user.check_password(password):
         raise CurrentPasswordIncorrectException(detail="The current password is incorrect.")
 

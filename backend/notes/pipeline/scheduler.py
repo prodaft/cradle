@@ -2,8 +2,6 @@
 
 from typing import List, Optional
 
-from celery import chain
-from celery.canvas import Signature
 from django.db import transaction
 from django.utils import timezone
 
@@ -19,7 +17,7 @@ from ..exceptions import (
 )
 from ..models import Note
 from ..revisions import record_revision, revision_details
-from ..tasks import note_processing_failed_task
+from ..tasks import note_processing_failed_task, process_note_task
 from .steps import BaseTask
 
 
@@ -32,7 +30,7 @@ class TaskScheduler:
 
         pipeline = tasks if tasks is not None else NOTES_TASK_SCHEDULER_DEFAULT_PIPELINE
         self.processing: List[BaseTask] = [task(user) for task in pipeline]
-        self.tasks_to_run: List[Signature] = []
+        self.steps_to_run: List[str] = []
 
     def run_pipeline(
         self,
@@ -60,7 +58,7 @@ class TaskScheduler:
         (remapping renamed or deleted entries) nothing is resolved, so the access vector follows
         the links.
 
-        With ``queue_tasks=False``, the processing tasks are left in ``tasks_to_run`` for the caller to run
+        With ``queue_tasks=False``, the processing steps are left in ``steps_to_run`` for the caller to run
         instead of being queued on commit.
 
         Content changes are recorded as a note revision; ``merge_revision=False`` keeps the edit out of
@@ -75,8 +73,8 @@ class TaskScheduler:
             least one entity and at least two entries.
             EntriesNotFoundException: When the note references entities that
             do not exist.
-            NoAccessToEntriesException: When the user does not have access to
-            the referenced entities.
+            NoAccessToEntriesException: When the user does not have read-write
+            access to the referenced entities.
         """
         created = note is None
         with transaction.atomic():
@@ -94,7 +92,7 @@ class TaskScheduler:
                     note.updated_at = timezone.now()
 
             entries = []
-            tasks = []
+            steps = []
             invalid = None
 
             for task in self.processing:
@@ -102,19 +100,20 @@ class TaskScheduler:
                     continue
 
                 try:
-                    async_task, entries = task.run(note, entries)
+                    step, entries = task.run(note, entries)
                 except CradleAPIException as e:
                     if not (allow_invalid and task.is_validator and hasattr(e, "valid_entries")):
                         raise
                     invalid, entries = e, e.valid_entries
                     continue
-                if async_task:
-                    tasks.append(async_task)
+                if step:
+                    steps.append(step.__name__)
 
-            self.tasks_to_run = tasks if not invalid else []
-            if tasks and not invalid and queue_tasks:
-                task_chain = chain(*tasks).on_error(note_processing_failed_task.si(note.id))
-                transaction.on_commit(lambda c=task_chain: c.apply_async())
+            self.steps_to_run = steps if not invalid else []
+            if self.steps_to_run and queue_tasks:
+                processing = process_note_task.si(note.id, self.user.id if self.user else None, self.steps_to_run)
+                processing.on_error(note_processing_failed_task.si(note.id))
+                transaction.on_commit(lambda p=processing: p.apply_async())
 
             entities = [x for x in entries if x.entry_class.type == EntryType.ENTITY]
             if update_acvec:

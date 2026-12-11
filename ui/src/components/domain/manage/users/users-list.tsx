@@ -33,7 +33,7 @@ import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/lib/auth';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
 import { formatDateTime, pluralize } from '@/lib/utils';
 import {
@@ -102,7 +102,7 @@ export default function UsersList() {
             ...(appliedRole ? { role: appliedRole } : {}),
         };
     }, [page, pageSize, applied, appliedRole]);
-    const { data: usersPage, isPending } = $api.useQuery(
+    const usersQuery = $api.useQuery(
         'get',
         '/users/',
         {
@@ -115,6 +115,7 @@ export default function UsersList() {
             },
         },
     );
+    const { data: usersPage, isPending } = usersQuery;
 
     const rows = useMemo(() => usersPage?.results ?? [], [usersPage]);
 
@@ -361,6 +362,7 @@ export default function UsersList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
+                            {...tableLoadError(usersQuery)}
                             showViewOptions
                             isLoading={isPending}
                             onRowClick={(item) => item.id && openSettings(item.id)}
@@ -408,7 +410,7 @@ export default function UsersList() {
             <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
                 <DialogContent className='sm:max-w-md'>
                     <DialogHeader>
-                        <DialogTitle>Add User</DialogTitle>
+                        <DialogTitle>New User</DialogTitle>
                         <DialogDescription>Create a new user account</DialogDescription>
                     </DialogHeader>
                     <AddUserForm onAdd={handleUserCreated} />

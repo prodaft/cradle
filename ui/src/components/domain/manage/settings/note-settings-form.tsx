@@ -5,6 +5,7 @@ import {
 import SnippetList, {
     SnippetListRef,
 } from '@/components/base/snippet-list/snippet-list';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -19,7 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/lib/api';
+import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowClockwiseIcon, PlusIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -27,7 +28,6 @@ import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import * as z from 'zod';
 
 type SystemSettings = components['schemas']['SystemSettings'];
@@ -43,9 +43,9 @@ const noteSettingsSchema = z.object({
 type NoteSettingsFormData = z.infer<typeof noteSettingsSchema>;
 
 const NOTE_SETTINGS_DEFAULTS: NoteSettingsFormData = {
-    minEntries: 1,
+    minEntries: 2,
     minEntities: 1,
-    maxCliqueSize: 1,
+    maxCliqueSize: 4,
     allowDynamicEntryClassCreation: false,
     allowSharing: true,
 };
@@ -56,9 +56,12 @@ function getNoteSettingsFromApi(
     if (!settings?.notes) return null;
     const n = settings.notes;
     return {
-        minEntries: Math.max(1, n.min_entries ?? 1),
-        minEntities: Math.max(1, n.min_entities ?? 1),
-        maxCliqueSize: Math.max(1, n.max_clique_size ?? 1),
+        minEntries: Math.max(1, n.min_entries ?? NOTE_SETTINGS_DEFAULTS.minEntries),
+        minEntities: Math.max(1, n.min_entities ?? NOTE_SETTINGS_DEFAULTS.minEntities),
+        maxCliqueSize: Math.max(
+            1,
+            n.max_clique_size ?? NOTE_SETTINGS_DEFAULTS.maxCliqueSize,
+        ),
         allowDynamicEntryClassCreation: n.allow_dynamic_entry_class_creation ?? false,
         allowSharing: n.allow_sharing ?? true,
     };
@@ -71,6 +74,7 @@ export default function NoteSettingsForm() {
     const {
         handleSubmit,
         reset,
+        setError,
         control,
         formState: { isDirty },
     } = useForm<NoteSettingsFormData>({
@@ -78,15 +82,17 @@ export default function NoteSettingsForm() {
         defaultValues: NOTE_SETTINGS_DEFAULTS,
     });
 
-    const { data: settings, isPending } = $api.useQuery(
-        'get',
-        '/management/settings/',
-        undefined,
-        {
-            refetchOnWindowFocus: false,
-            meta: { showErrorToast: false, suppressNotification: true },
-        },
-    );
+    const {
+        data: settings,
+        isPending,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
+    } = $api.useQuery('get', '/management/settings/', undefined, {
+        refetchOnWindowFocus: false,
+    });
+    const loadError = error ?? failureReason;
 
     const saveSettings = useMutation({
         mutationFn: async (values: NoteSettingsFormData) => {
@@ -114,6 +120,20 @@ export default function NoteSettingsForm() {
         onSuccess: (_, variables) => {
             reset(variables);
         },
+        onError: (error) => {
+            setFormFieldErrors(
+                error,
+                setError,
+                [
+                    'minEntries',
+                    'minEntities',
+                    'maxCliqueSize',
+                    'allowDynamicEntryClassCreation',
+                    'allowSharing',
+                ],
+                'notes.',
+            );
+        },
     });
 
     const relinkNotes = useMutation({
@@ -126,12 +146,7 @@ export default function NoteSettingsForm() {
         },
         meta: {
             invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }],
-            suppressNotification: true,
-        },
-        onSuccess: (response) => {
-            toast.success(
-                getSuccessMessage(response) || 'Action completed successfully!',
-            );
+            successMessage: 'Action completed successfully!',
         },
     });
 
@@ -141,7 +156,18 @@ export default function NoteSettingsForm() {
         reset(values);
     }, [settings, reset]);
 
-    const onSubmit = (values: NoteSettingsFormData) => saveSettings.mutateAsync(values);
+    const onSubmit = (values: NoteSettingsFormData) => saveSettings.mutate(values);
+
+    if (!settings && loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load note settings"
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+            />
+        );
+    }
 
     if (isPending) {
         return (
@@ -433,7 +459,7 @@ export default function NoteSettingsForm() {
                             <Field orientation='responsive'>
                                 <FieldContent>
                                     <FieldLabel className='text-sm block mb-0.5'>
-                                        Re-Link All Notes
+                                        Relink All Notes
                                     </FieldLabel>
                                     <FieldDescription>
                                         Regenerate all note links based on current
@@ -449,7 +475,7 @@ export default function NoteSettingsForm() {
                                     onClick={() => relinkNotes.mutate()}
                                 >
                                     <ArrowClockwiseIcon weight='bold' />
-                                    Re-Link
+                                    Relink
                                 </Button>
                             </Field>
                         </FieldGroup>

@@ -1,3 +1,4 @@
+import { isLoadFailure } from '@/lib/api';
 import {
     type Column,
     type ColumnDef,
@@ -101,5 +102,24 @@ export function serverPaginationChange(
         } else if (next.pageIndex + 1 !== page) {
             onPageChange(next.pageIndex + 1);
         }
+    };
+}
+
+/**
+ * DataTable's `error`, `onRetry` and `retrying` props from the query that loads its rows.
+ * Only a failed load, or rows that are gone or no longer readable, show (see `isLoadFailure`).
+ */
+export function tableLoadError(query: {
+    data: unknown;
+    error: unknown;
+    failureReason: unknown;
+    refetch: () => unknown;
+    isFetching: boolean;
+}) {
+    const error = query.error ?? query.failureReason;
+    return {
+        error: isLoadFailure(error, query.data) ? error : null,
+        onRetry: () => void query.refetch(),
+        retrying: query.isFetching,
     };
 }

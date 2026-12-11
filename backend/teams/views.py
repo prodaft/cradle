@@ -21,7 +21,7 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search
 from core.validators import validate_bool_param
@@ -63,7 +63,6 @@ from .serializers import (
 PAGE_PARAMS = [
     *pagination_parameters(),
 ]
-PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LARGE)
 
 
 @extend_schema_view(
@@ -86,7 +85,7 @@ PAGE_ERRORS = (CoreErrorCodes.INVALID_PAGE_SIZE, CoreErrorCodes.PAGE_SIZE_TOO_LA
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamSerializer),
-            **get_error_responses(*PAGE_ERRORS, CoreErrorCodes.INVALID_REQUEST),
+            **get_error_responses(*PAGINATION_ERRORS, CoreErrorCodes.INVALID_REQUEST, include_validation_error=True),
         },
     ),
     post=extend_schema(
@@ -226,7 +225,7 @@ class TeamDetail(APIView):
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamMemberSerializer),
-            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGE_ERRORS),
+            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGINATION_ERRORS, include_validation_error=True),
         },
     ),
     post=extend_schema(
@@ -304,7 +303,12 @@ class TeamMemberList(ListCreateAPIView):
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamCandidateSerializer),
-            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, TeamErrorCodes.TEAM_CHANGE_NOT_ALLOWED, *PAGE_ERRORS),
+            **get_error_responses(
+                TeamErrorCodes.TEAM_NOT_FOUND,
+                TeamErrorCodes.TEAM_CHANGE_NOT_ALLOWED,
+                *PAGINATION_ERRORS,
+                include_validation_error=True,
+            ),
         },
     ),
 )
@@ -395,7 +399,9 @@ class TeamMemberDetail(APIView):
         leaving = membership.user_id == user.pk
         if not (user.is_admin or leaving):
             if not team.can_manage(user):
-                raise TeamChangeNotAllowedException(detail="Only admins and the team's leads can change this team.")
+                raise TeamChangeNotAllowedException(
+                    detail="Only administrators and the team's leads can change this team."
+                )
             if membership.role == TeamRole.LEAD:
                 raise TeamChangeNotAllowedException(detail="Only administrators can remove team leads.")
 
@@ -458,7 +464,7 @@ class UserMeTeamList(APIView):
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamAccessSerializer),
-            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGE_ERRORS),
+            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGINATION_ERRORS, include_validation_error=True),
         },
     ),
 )

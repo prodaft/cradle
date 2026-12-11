@@ -2,8 +2,9 @@
 
 import pytest
 
-from core.exceptions import InvalidRequestException
+from core.exceptions import InvalidPageException, InvalidRequestException
 from core.utils import validate_order_by
+from core.validators import validate_page_param
 
 
 def test_validate_order_by_list_keeps_field_names():
@@ -27,3 +28,11 @@ def test_validate_order_by_mapping_rejects_model_field_names():
 def test_validate_order_by_empty_returns_empty_list():
     """Blank order_by yields no ordering."""
     assert validate_order_by("  ", {"name": "file_name"}) == []
+
+
+def test_validate_page_param_below_one_matches_the_paginator_wording():
+    """Page 0 reads like an out-of-range page from the paginator."""
+    with pytest.raises(InvalidPageException) as exc:
+        validate_page_param("0")
+
+    assert str(exc.value.detail) == 'Page "0" does not exist.'

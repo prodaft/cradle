@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException, PermissionDeniedException
-from core.openapi import get_error_responses, pagination_parameters, search_parameter
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
 from core.pagination import TotalPagesPagination
 from core.query_lang import And, Exact, Phrase, Term, apply_search, parse_search, to_q
 from core.utils import apply_ordering, validate_order_by
@@ -46,14 +46,17 @@ from ..enums import NoteListStatus, NoteStatus
 from ..exceptions import (
     CannotEditNoteException,
     InvalidReferenceCountException,
+    NoteAuthorOnlyException,
     NoteEditConflictException,
     NoteIsEmptyException,
     NoteIsProcessingException,
+    NoteNotFleetingException,
     NoteNotFoundException,
+    NoteNotPublishedException,
     NotesErrorCodes,
 )
 from ..filters import NoteFilter
-from ..lookup import get_readable_file, get_readable_note
+from ..lookup import get_readable_file, get_readable_note, lock_own_note
 from ..models import Note
 from ..pipeline.scheduler import TaskScheduler
 from ..serializers import (
@@ -283,11 +286,11 @@ def _log_restricted_notes(user: CradleUser, notes) -> None:
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(NoteListResponseSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 NotesErrorCodes.INVALID_REFERENCE_COUNT,
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
                 CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
             ),
         },
     ),
@@ -462,6 +465,9 @@ class NoteList(APIView):
                 NotesErrorCodes.NOTE_NOT_FOUND,
                 NotesErrorCodes.CANNOT_EDIT_NOTE,
                 NotesErrorCodes.NOTE_EDIT_CONFLICT,
+                NotesErrorCodes.NO_ACCESS_TO_ENTRIES,
+                NotesErrorCodes.INVALID_DATE_FORMAT,
+                CoreErrorCodes.INVALID_REQUEST,
                 include_validation_error=True,
             ),
         },
@@ -474,6 +480,7 @@ class NoteList(APIView):
             **get_error_responses(
                 NotesErrorCodes.NOTE_NOT_FOUND,
                 NotesErrorCodes.CANNOT_EDIT_NOTE,
+                NotesErrorCodes.NOTE_AUTHOR_ONLY,
             ),
         },
     ),
@@ -522,7 +529,7 @@ class NoteDetail(APIView):
         if not note_to_delete.has_write_access(user):
             raise CannotEditNoteException(detail="You do not have permission to delete this note.")
         if note_to_delete.fleeting and note_to_delete.author_id != user.id and not user.is_admin:
-            raise CannotEditNoteException(detail="Only the author can delete a shared note.")
+            raise NoteAuthorOnlyException(detail="Only the author can delete a shared note.")
         with transaction.atomic():
             # Logged first, so the event is propagated to the entries the note still links.
             note_to_delete.log_delete(user)
@@ -542,7 +549,17 @@ class NoteDetail(APIView):
             200: NoteRetrieveSerializer,
             **get_error_responses(
                 NotesErrorCodes.NOTE_NOT_FOUND,
+                NotesErrorCodes.NOTE_AUTHOR_ONLY,
+                NotesErrorCodes.NOTE_NOT_FLEETING,
                 NotesErrorCodes.NOTE_IS_EMPTY,
+                NotesErrorCodes.NOT_ENOUGH_REFERENCES,
+                NotesErrorCodes.ENTRY_CLASSES_NOT_FOUND,
+                NotesErrorCodes.ENTRIES_NOT_FOUND,
+                NotesErrorCodes.NO_ACCESS_TO_ENTRIES,
+                NotesErrorCodes.INVALID_DATE_FORMAT,
+                CoreErrorCodes.INVALID_REQUEST,
+                EntriesErrorCodes.INVALID_ENTRY,
+                EntriesErrorCodes.NOTE_REFERENCE_NOT_ALLOWED,
             ),
         },
     )
@@ -552,10 +569,9 @@ class NotePublish(APIView):
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
-            try:
-                note = Note.objects.select_for_update().get(id=note_id, author=request.user, fleeting=True)
-            except Note.DoesNotExist:
-                raise NoteNotFoundException(detail="That note could not be found.")
+            note = lock_own_note(request.user, note_id, "publish")
+            if not note.fleeting:
+                raise NoteNotFleetingException(detail="This note is already published.")
 
             if not note.content:
                 raise NoteIsEmptyException()
@@ -581,6 +597,8 @@ class NotePublish(APIView):
             200: NoteRetrieveSerializer,
             **get_error_responses(
                 NotesErrorCodes.NOTE_NOT_FOUND,
+                NotesErrorCodes.NOTE_AUTHOR_ONLY,
+                NotesErrorCodes.NOTE_NOT_PUBLISHED,
                 NotesErrorCodes.NOTE_IS_PROCESSING,
             ),
         },
@@ -591,10 +609,9 @@ class NoteUnpublish(APIView):
 
     def post(self, request: Request, note_id: UUID) -> Response:
         with transaction.atomic():
-            try:
-                note = Note.objects.select_for_update().get(id=note_id, author=request.user, fleeting=False)
-            except Note.DoesNotExist:
-                raise NoteNotFoundException(detail="That note could not be found.")
+            note = lock_own_note(request.user, note_id, "unpublish")
+            if note.fleeting:
+                raise NoteNotPublishedException(detail="This note is not published.")
 
             if note.status == NoteStatus.PROCESSING:
                 raise NoteIsProcessingException()
@@ -623,7 +640,7 @@ class NoteUnpublish(APIView):
         request=None,
         responses={
             202: ManagementActionResponseSerializer,
-            **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND, NotesErrorCodes.CANNOT_EDIT_NOTE),
+            **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND, NotesErrorCodes.NOTE_NOT_PUBLISHED),
         },
     )
 )
@@ -639,7 +656,7 @@ class NoteRelink(APIView):
             raise NoteNotFoundException(detail="That note could not be found.")
 
         if note.fleeting:
-            raise CannotEditNoteException(detail="Quick notes cannot be relinked.")
+            raise NoteNotPublishedException(detail="Draft notes cannot be relinked. Publish the note first.")
 
         user_id = request.user.id
         transaction.on_commit(lambda: relink_note_task.delay(note.id, user_id))
@@ -670,7 +687,10 @@ class NoteRelinkAll(APIView):
         user_id = request.user.id
         transaction.on_commit(lambda: relink_all_notes_task.delay(user_id))
         return Response(
-            {"detail": f"Relinking {count} notes in the background. You will be notified when it finishes."},
+            {
+                "detail": f"Relinking {count} note{'' if count == 1 else 's'} in the background. "
+                "You will be notified when it finishes."
+            },
             status=status.HTTP_202_ACCEPTED,
         )
 
@@ -736,11 +756,11 @@ class NoteRelinkAll(APIView):
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(FileReferenceWithNoteSerializer),
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 CoreErrorCodes.INVALID_REQUEST,
                 NotesErrorCodes.INVALID_REFERENCE_COUNT,
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
+                include_validation_error=True,
             ),
         },
     ),
@@ -838,8 +858,7 @@ class FileDetail(APIView):
             200: TotalPagesPagination().get_paginated_response_serializer(OptimizedEntryResponseSerializer),
             **get_error_responses(
                 FileTransferErrorCodes.FILE_REFERENCE_NOT_FOUND,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
             ),
         },
     ),

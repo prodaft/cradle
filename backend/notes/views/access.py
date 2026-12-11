@@ -4,14 +4,12 @@ from typing import cast
 from uuid import UUID
 
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from access.enums import AccessType
+from access.views.request_access import AccessRequestView
 from core.openapi import get_error_responses
-from notifications.models import AccessRequestNotification
 from user.models import CradleUser
 
 from ..exceptions import NoteNotFoundException, NotesErrorCodes
@@ -22,19 +20,22 @@ from ..models import Note
     post=extend_schema(
         summary="Request access to a note",
         description=(
-            "Requests access to the sources/cases of a published note the user cannot read. Admins and "
-            "managers receive a notification for each of those entities; the requester is not told which entities "
-            "they are. Only available when restricted note search is enabled. If the user can already read the "
-            "note, no notifications are sent but the request is deemed successful."
+            "Requests access to the sources/cases of a published note the user cannot read. For each of those "
+            "entities, the same users as for an entity access request are notified; the requester is not told which "
+            "entities they are. Only available when restricted note search is enabled. If the user can already read the "
+            "note or nobody can grant access (a note without entities is readable only by its author), nothing is sent "
+            "and the response is 200 with a detail saying why. Asking again while earlier requests are unread sends "
+            "nothing new but answers like the first request."
         ),
         request=None,
         responses={
-            201: {"description": "Access request sent successfully"},
+            200: {"description": "Nothing was sent; the detail says why"},
+            201: {"description": "Access request sent"},
             **get_error_responses(NotesErrorCodes.NOTE_NOT_FOUND),
         },
     )
 )
-class RequestNoteAccess(APIView):
+class RequestNoteAccess(AccessRequestView):
     """Request access to the entities of a restricted note; notifies users who can grant it."""
 
     def post(self, request: Request, note_id: UUID) -> Response:
@@ -44,15 +45,19 @@ class RequestNoteAccess(APIView):
         if note is None or not (user.is_admin or user.can_see_restricted_notes):
             raise NoteNotFoundException(detail="That note could not be found.")
 
+        has_access_detail = "You can already read this note."
         if note.has_read_access(user):
-            return Response({"detail": "Access request sent successfully."}, status=status.HTTP_201_CREATED)
+            return self.nothing_sent(has_access_detail)
+
+        entities = note.entries.is_entity()
+        if not entities.exists():
+            return self.nothing_sent("Only the author can read this note.")
 
         label = note.title or str(note.id)
-        AccessRequestNotification.request_access(
+        return self.send_request(
             user,
-            note.entries.is_entity(),
+            entities,
             {AccessType.READ, AccessType.READ_WRITE},
             lambda entity: f'User {user.username} has requested access for entity {entity.name} to read note "{label}"',
+            has_access_detail,
         )
-
-        return Response({"detail": "Access request sent successfully."}, status=status.HTTP_201_CREATED)

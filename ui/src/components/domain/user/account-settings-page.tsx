@@ -91,9 +91,8 @@ export default function AccountSettingsPage({ target = 'me' }: AccountSettingsPr
 
     return (
         <SettingsPageLayout
-            fill={false}
             title='Settings'
-            description='Manage your account settings and set e-mail preferences.'
+            description='Manage your account settings and preferences.'
             tabs={settingsItems}
             tab={tab}
             onTabChange={changeTab}

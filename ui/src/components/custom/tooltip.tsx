@@ -4,10 +4,11 @@ import * as React from 'react';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent } from '@/components/ui/tooltip';
 
-// The app's one way to put a tooltip on an element: the child becomes the trigger (it
-// keeps its own props and children), and an optional keyboard shortcut such as
-// 'Ctrl+D' is shown after the label as a KbdGroup. Base UI does not wire the tooltip to
-// the trigger for assistive tech, so icon-only children still need their own aria-label.
+// The app's one way to put a tooltip on an element (`CopyHint` is the one for copying
+// something): the child becomes the trigger (it keeps its own props and children), and an
+// optional keyboard shortcut such as 'Ctrl+D' is shown after the label as a KbdGroup. Base
+// UI does not wire the tooltip to the trigger for assistive tech, so icon-only children
+// still need their own aria-label.
 function TooltipHint({
     label,
     shortcut,

@@ -17,7 +17,7 @@ from user.tests.utils import session_access_token
 from ..enums import NoteStatus
 from ..models import Note, NoteShare
 from ..pipeline.scheduler import TaskScheduler
-from ..tasks import note_finalize_task, note_metadata_process_task
+from ..tasks import apply_note_metadata, finalize_note, populate_entries
 from .utils import NotesTestCase
 
 
@@ -422,11 +422,10 @@ class StaleLinksAccessTest(NotesTestCase):
         Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
         first = TaskScheduler(self.editor, content="[[case:A]] [[ip:1.1.1.1]] first")
         first.run_pipeline(self.note, allow_invalid=True, queue_tasks=False)
-        with patch("core.decorators.close_old_connections"):
-            next(t for t in first.tasks_to_run if t.task.endswith("entry_population_task")).apply(throw=True)
+        populate_entries(self.note.id, self.editor)
 
-            self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret [[case:typo]]")
-            note_metadata_process_task(self.note.id)
+        self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret [[case:typo]]")
+        apply_note_metadata(self.note.id)
 
         self.note.refresh_from_db()
         self.assertEqual(self.note.status, NoteStatus.WARNING)
@@ -435,8 +434,7 @@ class StaleLinksAccessTest(NotesTestCase):
     def test_a_valid_edit_is_restricted_before_it_is_processed(self):
         Access.objects.create(user=self.user, entity=self.case_a, access_type=AccessType.READ_WRITE)
         self.edit("[[case:A]] [[ip:1.1.1.1]] [[case:S]] secret")
-        with patch("core.decorators.close_old_connections"):
-            note_finalize_task(self.note.id)
+        finalize_note(self.note.id)
 
         self.note.refresh_from_db()
         self.assertEqual(self.note.status, NoteStatus.HEALTHY)

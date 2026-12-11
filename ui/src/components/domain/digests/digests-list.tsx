@@ -4,6 +4,7 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { queryKeys } from '@/hooks/query';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { tableLoadError } from '@/lib/data-table';
 import { dateRangeFromUrl, dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import {
     sortFromUrl,
@@ -119,16 +120,10 @@ export default function DigestsList() {
         search.user,
     ]);
 
-    const { data: digests, isLoading } = $api.useQuery(
-        'get',
-        '/digests/',
-        { params: { query: listQuery } },
-        {
-            meta: {
-                showErrorToast: true,
-            },
-        },
-    );
+    const digestsQuery = $api.useQuery('get', '/digests/', {
+        params: { query: listQuery },
+    });
+    const { data: digests, isLoading } = digestsQuery;
 
     const rows = digests?.results ?? [];
     const totalPages = digests?.total_pages ?? 1;
@@ -167,6 +162,7 @@ export default function DigestsList() {
                 <DigestsTable
                     rows={rows}
                     isLoading={isLoading}
+                    loadError={tableLoadError(digestsQuery)}
                     page={page}
                     totalPages={totalPages}
                     totalCount={digests?.count}

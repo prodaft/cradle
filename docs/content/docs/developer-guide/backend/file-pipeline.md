@@ -13,6 +13,13 @@ Pending uploads track initiated uploads that are not finalized. Finalized
 uploads create `FileReference` records, and files can be linked to notes,
 digests, and users.
 
+Each user has one open file upload at a time, and one open digest upload
+unless they are an admin. Cancelling an unfinished upload frees that slot at
+once. Its stored object is deleted then, and again once the presigned URL has
+expired; the same happens when finalizing rejects the uploaded file. An upload
+left unfinished frees the slot when it expires, and a job that runs every 10
+minutes deletes expired pending uploads with their stored objects.
+
 ## Processing
 Files can be **auto-processed** to compute hashes and metadata, and hashing is
 limited by the configured maximum file size.

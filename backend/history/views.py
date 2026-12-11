@@ -5,16 +5,14 @@ from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.prefetch import GenericPrefetch
-from django.db.models import CharField, Exists, OuterRef, Q, QuerySet
-from django.db.models.functions import Cast
+from django.db.models import Exists, OuterRef
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 
-from core.exceptions import CoreErrorCodes
-from core.openapi import get_error_responses, pagination_parameters
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from entries.exceptions import EntriesErrorCodes, EntryNotFoundException
 from entries.lookup import get_readable_entry
@@ -23,11 +21,7 @@ from notes.exceptions import NoteNotFoundException, NotesErrorCodes
 from notes.lookup import get_readable_note
 from notes.models import Note, NoteRevision
 from notes.revisions import (
-    FLEETING_OPEN_DETAILS,
-    readable_revisions,
-    revision_details_of,
     revision_id_from_details,
-    visible_revisions,
 )
 from user.models import CradleUser
 
@@ -55,10 +49,10 @@ from .serializers import HISTORY_PAGE_RESPONSE, HistoryEventSerializer
         responses={
             200: HISTORY_PAGE_RESPONSE,
             **get_error_responses(
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
                 EntriesErrorCodes.ENTRY_NOT_FOUND,
                 NotesErrorCodes.NOTE_NOT_FOUND,
+                include_validation_error=True,
             ),
         },
     ),
@@ -95,7 +89,9 @@ class HistoryListView(ListAPIView):
         else:
             has_propagated_copy = HistoryEvent.objects.filter(src_event_id=OuterRef("pk"))
             listed = qs.filter(~Exists(has_propagated_copy))
-        return listed if user.is_admin else readable_events(user, listed, note)
+        if user.is_admin:
+            return listed
+        return listed.readable(user) if note is None else listed.readable_on_note(note, user)
 
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
@@ -174,7 +170,9 @@ def check_scope(user: CradleUser, params) -> Note | None:
     object_id = params.get("object_id")
     if not object_id:
         if params.get("user") != user.username:
-            raise PermissionDenied("Only admins can list history beyond one entry or note, or their own actions.")
+            raise PermissionDenied(
+                "Only administrators can list history beyond one entry or note, or their own actions."
+            )
         return None
     content_type = (params.get("content_type") or "").lower()
     if content_type == "entry":
@@ -188,51 +186,4 @@ def check_scope(user: CradleUser, params) -> Note | None:
             return get_readable_note(user, UUID(object_id))
         except ValueError:
             raise NoteNotFoundException(detail="That note could not be found.") from None
-    raise PermissionDenied("Only admins can see the history of this kind of object.")
-
-
-def readable_events(
-    user: CradleUser, events: QuerySet[HistoryEvent], note: Note | None = None
-) -> QuerySet[HistoryEvent]:
-    """The ``events`` a non-admin may see.
-
-    Each must be about a note or entry they can read, or about themselves. A note's creation or edit must point
-    at a version they may see, since an old version can link entities the note no longer does; older events
-    that hold a patch instead are left out for the same reason. Like a draft's versions, an open of a note
-    while it was a draft, and a change to whom a draft is shared with, show only while the note is still a
-    draft, or to whoever did it. A copy on a linked object needs its source event to pass too. ``note``,
-    already checked as readable, counts as readable even while its access vector lags behind (see
-    ``get_readable_note``).
-    """
-    note_type, entry_type, user_type = (ContentType.objects.get_for_model(model) for model in (Note, Entry, CradleUser))
-    notes = Note.objects.accessible(user).annotate(key=Cast("pk", output_field=CharField())).values("key")
-    fleeting_notes = notes.filter(fleeting=True)
-    entries = Entry.objects.readable(user).annotate(key=Cast("pk", output_field=CharField())).values("key")
-    revisions = [revision_details_of(readable_revisions(user))]
-    if note is not None:
-        revisions.append(revision_details_of(visible_revisions(note, user)))
-
-    def readable(prefix: str) -> Q:
-        def where(**lookups) -> Q:
-            return Q(**{prefix + name: value for name, value in lookups.items()})
-
-        about = (
-            where(content_type=note_type, object_id__in=notes)
-            | where(content_type=entry_type, object_id__in=entries)
-            | where(content_type=user_type, object_id=str(user.pk))
-        )
-        if note is not None:
-            about |= where(content_type=note_type, object_id=str(note.id))
-        seen_version = Q()
-        for details in revisions:
-            seen_version |= where(details__in=details)
-        unseen_version = where(content_type=note_type, type__in=[EventType.CREATE, EventType.EDIT]) & ~seen_version
-        return about & ~unseen_version
-
-    fleeting_activity = Q(type=EventType.FETCH, details=FLEETING_OPEN_DETAILS) | Q(type=EventType.SHARE)
-    unseen_fleeting_activity = (
-        Q(content_type=note_type) & fleeting_activity & ~Q(user=user) & ~Q(object_id__in=fleeting_notes)
-    )
-    return events.filter(
-        readable("") & ~unseen_fleeting_activity & (Q(src_event__isnull=True) | readable("src_event__"))
-    )
+    raise PermissionDenied("Only administrators can see the history of this kind of object.")

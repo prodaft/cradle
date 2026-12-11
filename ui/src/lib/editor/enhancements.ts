@@ -1087,7 +1087,7 @@ export class CradleEditor {
                                 from: node.from,
                                 to: node.to,
                                 severity: 'error',
-                                message: `Invalid link type: ${nodeText}`,
+                                message: `Unknown entry class: ${nodeText}`,
                             });
                         }
                         return false;
@@ -1195,7 +1195,7 @@ export class CradleEditor {
                     from: keyNode.from,
                     to: keyNode.to,
                     severity: 'error',
-                    message: `Invalid entry class: ${type}`,
+                    message: `Unknown entry class: ${type}`,
                 });
             } else if (Array.isArray(value)) {
                 const items = valueNode?.getChildren('Item') ?? [];
@@ -1244,7 +1244,7 @@ export class CradleEditor {
                     from,
                     to,
                     severity: 'error',
-                    message: `${value} does not match ${linkType}'s regex!`,
+                    message: `${value} doesn't match the ${linkType} format`,
                 });
             }
         }
@@ -1255,12 +1255,14 @@ export class CradleEditor {
                     from,
                     to,
                     severity: 'error',
-                    message: `${value} is not a valid option for ${linkType}!`,
+                    message:
+                        criteria.type === 'entity'
+                            ? `Unknown ${linkType}: ${value}`
+                            : `${value} is not an option for ${linkType}`,
                 });
             }
         }
 
-        // TODO: Check for non-existent entities.
         return diagnostics;
     }
 

@@ -14,15 +14,15 @@ from access.enums import AccessType
 from core.openapi import get_error_responses
 from management.settings import system_settings
 from notifications.models import NoteSharedNotification
-from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 
 from ..exceptions import (
-    CannotEditNoteException,
+    NoteAuthorOnlyException,
     NoteNotFleetingException,
     NoteNotFoundException,
     NotesErrorCodes,
     ShareLinkNotFoundException,
+    ShareNotFoundException,
     SharingDisabledException,
 )
 from ..models import Note, NoteShare
@@ -37,7 +37,7 @@ SHARE_ERRORS = (
     NotesErrorCodes.SHARING_DISABLED,
     NotesErrorCodes.NOTE_NOT_FOUND,
     NotesErrorCodes.NOTE_NOT_FLEETING,
-    NotesErrorCodes.CANNOT_EDIT_NOTE,
+    NotesErrorCodes.NOTE_AUTHOR_ONLY,
 )
 
 
@@ -57,7 +57,7 @@ def get_shareable_note(user: CradleUser, note_id: UUID, lock: bool = False) -> N
     if not note.fleeting:
         raise NoteNotFleetingException()
     if note.author_id != user.id:
-        raise CannotEditNoteException(detail="Only the author can share this note.")
+        raise NoteAuthorOnlyException(detail="Only the author can share this note.")
     return note
 
 
@@ -219,7 +219,7 @@ class NoteShareJoin(APIView):
         request=NoteShareUpdateSerializer,
         responses={
             200: NoteShareUpdateSerializer,
-            **get_error_responses(*SHARE_ERRORS, UserErrorCodes.USER_NOT_FOUND, include_validation_error=True),
+            **get_error_responses(*SHARE_ERRORS, NotesErrorCodes.SHARE_NOT_FOUND, include_validation_error=True),
         },
     )
 )
@@ -238,7 +238,7 @@ class NoteShareDetail(APIView):
             note = get_shareable_note(user, note_id, lock=True)
             share = note.shares.select_related("user").filter(user_id=user_id).first()
             if share is None:
-                raise UserNotFoundException(detail="This note is not shared with that user.")
+                raise ShareNotFoundException(detail="This note is not shared with that user.")
 
             if access_type == AccessType.NONE:
                 share.delete()

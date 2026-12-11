@@ -23,7 +23,7 @@ class ValidateNoteTaskErrorMessageTest(NotesTestCase):
         self.assertEqual(
             str(ctx.exception.detail),
             "Notes cannot link to these entry classes: [[alias:...]]. "
-            "This linked entry does not exist: [[case:Missing]].",
+            "This linked entity does not exist: [[case:Missing]].",
         )
         self.assertEqual(
             ctx.exception.link_issues,
@@ -39,7 +39,7 @@ class ValidateNoteTaskErrorMessageTest(NotesTestCase):
         with self.assertRaises(EntriesNotFoundException) as ctx:
             ValidateNoteTask(self.user).run(note, [])
 
-        self.assertEqual(str(ctx.exception.detail), "This linked entry does not exist: [[case:Missing]].")
+        self.assertEqual(str(ctx.exception.detail), "This linked entity does not exist: [[case:Missing]].")
         self.assertEqual(ctx.exception.link_issues, [{"code": "missing_entry", "key": "case", "value": "Missing"}])
 
     def test_every_problem_link_is_reported_at_once(self):
@@ -51,7 +51,7 @@ class ValidateNoteTaskErrorMessageTest(NotesTestCase):
         self.assertEqual(
             str(ctx.exception.detail),
             "The following entry classes could not be found: nope. "
-            "This linked entry does not exist: [[case:Missing]], [[case:Other]].",
+            "These linked entities do not exist: [[case:Missing]], [[case:Other]].",
         )
         self.assertEqual(
             ctx.exception.link_issues,
@@ -79,16 +79,16 @@ class InvalidNoteSaveTest(NotesTestCase):
         self.assertEqual(self.note.content, "[[case:Known]] [[ip:10.0.0.1]]")
 
     def test_tolerant_pipeline_saves_an_invalid_note_without_processing_it(self):
-        with patch("notes.pipeline.scheduler.chain") as chain:
+        with patch("notes.pipeline.scheduler.process_note_task") as task:
             TaskScheduler(self.user, content="[[case:Known]] [[case:Missing]]").run_pipeline(
                 self.note, allow_invalid=True
             )
 
-        chain.assert_not_called()
+        task.si.assert_not_called()
         self.note.refresh_from_db()
         self.assertEqual(self.note.content, "[[case:Known]] [[case:Missing]]")
         self.assertEqual(self.note.status, NoteStatus.INVALID)
-        self.assertEqual(self.note.status_message, "This linked entry does not exist: [[case:Missing]].")
+        self.assertEqual(self.note.status_message, "This linked entity does not exist: [[case:Missing]].")
         self.assertEqual(self.note.status_issues, [{"code": "missing_entry", "key": "case", "value": "Missing"}])
         self.assertEqual(list(self.note.entries.all()), [self.entity])
         # Access only narrows: the old bits stay and the still-linked entity's bit is added.

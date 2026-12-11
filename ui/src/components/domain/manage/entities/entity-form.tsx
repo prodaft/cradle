@@ -31,6 +31,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
+import { isLoadFailure, setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -39,6 +40,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import InlineLoadError from '@/components/feedback/inline-load-error';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { SelectOption } from '@/types/models';
 import {} from '@phosphor-icons/react';
@@ -61,7 +63,7 @@ interface SubtypeOption extends SelectOption<string> {
 
 const entitySchema = z.object({
     name: z.string().min(1, { error: 'Name is required' }),
-    subtype: z.string().min(1, { error: 'Subtype is required' }),
+    subtype: z.string().min(1, { error: 'Entity class is required' }),
     description: z.string().default(''),
     isPublic: z.boolean().default(false),
     owningTeamId: z.string().default(NO_OWNER),
@@ -174,7 +176,6 @@ export default function EntityForm({ id = null }: EntityFormProps) {
             if (error) throw { response, error };
         },
         meta: {
-            successMessage: 'Owning team updated',
             invalidateQueries: [
                 ...invalidate(...queryKeys.teams.all()),
                 {
@@ -212,17 +213,20 @@ export default function EntityForm({ id = null }: EntityFormProps) {
 
     const loadedValuesRef = useRef<EntityFormData | null>(null);
 
-    const { data: entryClasses } = useNdjsonQuery({
+    const {
+        data: entryClasses,
+        error: entryClassesError,
+        failureReason: entryClassesFailure,
+        refetch: refetchEntryClasses,
+        isFetching: entryClassesFetching,
+    } = useNdjsonQuery({
         path: '/entry-classes/stream/',
         params: {
             query: { show_count: true },
         },
         refetchOnWindowFocus: false,
-        meta: {
-            showErrorToast: false,
-            suppressNotification: true,
-        },
     });
+    const entryClassesLoadError = entryClassesError ?? entryClassesFailure;
 
     const subtypeOptions = useMemo<SubtypeOption[]>(() => {
         const results = entryClasses ?? [];
@@ -275,6 +279,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const {
         handleSubmit,
         reset,
+        setError,
         control,
         formState: { isSubmitting, isDirty },
     } = useForm<EntityFormData>({
@@ -314,8 +319,13 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                     queryKey: queryKeys.entities.apiDetail(Number(id)),
                 });
             }
-        } catch (_error) {
-            // errors/toasts handled by mutation/meta; keep form responsive
+        } catch (error) {
+            setFormFieldErrors(error, setError, [
+                'name',
+                'subtype',
+                'description',
+                'isPublic',
+            ]);
         }
     };
 
@@ -416,14 +426,27 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                                                     htmlFor='entity-subtype'
                                                     className='text-sm block mb-0.5'
                                                 >
-                                                    Subtype
+                                                    Entity Class
                                                     <span className='text-destructive ml-1'>
                                                         *
                                                     </span>
                                                 </FieldLabel>
                                                 <FieldDescription>
-                                                    Entity class type
+                                                    Class of this entity
                                                 </FieldDescription>
+                                                {isLoadFailure(
+                                                    entryClassesLoadError,
+                                                    entryClasses,
+                                                ) && (
+                                                    <InlineLoadError
+                                                        what='the entity classes'
+                                                        error={entryClassesLoadError}
+                                                        onRetry={() =>
+                                                            void refetchEntryClasses()
+                                                        }
+                                                        retrying={entryClassesFetching}
+                                                    />
+                                                )}
                                                 {fieldState.invalid && (
                                                     <FieldError
                                                         id='subtype-error'
@@ -448,7 +471,7 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                                                             : undefined
                                                     }
                                                 >
-                                                    <SelectValue placeholder='Select subtype' />
+                                                    <SelectValue placeholder='Select an entity class' />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {resolvedSubtypeOptions.map(

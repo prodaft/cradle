@@ -1,4 +1,5 @@
 import { Badge } from '@/components/custom/badge';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import {
     Field,
     FieldContent,
@@ -7,6 +8,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
+import { isLoadFailure } from '@/lib/api';
 import { roleBadgeVariant, USER_ROLE_LABELS } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { $api } from '@services/openapi/client';
@@ -14,16 +16,26 @@ import { $api } from '@services/openapi/client';
 import { Fragment } from 'react';
 
 export default function AccountProfile() {
-    const { data: user } = $api.useQuery(
-        'get',
-        '/users/{user_id}/',
-        { params: { path: { user_id: 'me' } } },
-        { meta: { suppressNotification: true } },
-    );
-
-    const { data: memberships } = $api.useQuery('get', '/users/me/teams/', undefined, {
-        meta: { suppressNotification: true },
+    const userQuery = $api.useQuery('get', '/users/{user_id}/', {
+        params: { path: { user_id: 'me' } },
     });
+    const membershipsQuery = $api.useQuery('get', '/users/me/teams/');
+    const user = userQuery.data;
+    const memberships = membershipsQuery.data;
+
+    const userLoadError = userQuery.error ?? userQuery.failureReason;
+    const membershipsLoadError =
+        membershipsQuery.error ?? membershipsQuery.failureReason;
+    if (isLoadFailure(userLoadError, user)) {
+        return (
+            <SectionLoadError
+                title="Couldn't load your account"
+                error={userLoadError}
+                onRetry={() => void userQuery.refetch()}
+                retrying={userQuery.isFetching}
+            />
+        );
+    }
 
     if (!user) return null;
 
@@ -36,12 +48,12 @@ export default function AccountProfile() {
         },
         {
             label: 'Username',
-            description: 'Display name across the platform',
+            description: 'Used to sign in and shown to other users',
             value: user.username,
         },
         {
             label: 'Email',
-            description: 'Used for login and notifications',
+            description: 'Used for notifications and password resets',
             value: user.email ?? '',
         },
         ...(user.role
@@ -85,6 +97,17 @@ export default function AccountProfile() {
                         </Field>
                     </Fragment>
                 ))}
+                {isLoadFailure(membershipsLoadError, memberships) && (
+                    <>
+                        <Separator />
+                        <SectionLoadError
+                            title="Couldn't load your teams"
+                            error={membershipsLoadError}
+                            onRetry={() => void membershipsQuery.refetch()}
+                            retrying={membershipsQuery.isFetching}
+                        />
+                    </>
+                )}
                 {memberships && memberships.length > 0 && (
                     <>
                         <Separator />

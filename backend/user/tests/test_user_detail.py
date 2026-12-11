@@ -109,6 +109,20 @@ class UserDetailTest(UserTestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("user"))
 
+    def test_admin_patch_too_long_username_or_email_is_400(self):
+        for body in ({"username": "u" * 151}, {"email": "e" * 64 + "@" + ".".join(["d" * 63] * 3) + ".com"}):
+            with self.subTest(field=next(iter(body))):
+                response = self.client.patch(
+                    reverse("user_detail", kwargs={"user_id": self.user.id}),
+                    data=json.dumps(body),
+                    content_type="application/json",
+                    **self.headers_admin,
+                )
+
+                self.assertEqual(response.status_code, 400, response.content)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.username, self.user.email), ("user", "a@b.c"))
+
     def _set_password(self, user_id, body, headers):
         return self.client.post(
             reverse("user_set_password", kwargs={"user_id": user_id}),

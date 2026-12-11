@@ -8,7 +8,6 @@ from django.core.management.base import BaseCommand
 
 from file_transfer.models import PendingUpload
 from file_transfer.s3_utils import exists
-from file_transfer.storage import DigestStorage, FileTransferStorage
 from intelio.models import PendingDigestUpload
 
 
@@ -58,12 +57,8 @@ class Command(BaseCommand):
                     self.stdout.write(self.style.ERROR("Aborted."))
                     return
 
-        file_deleted_count, file_s3_deleted_count = self._invalidate(
-            "file", file_uploads, FileTransferStorage.bucket_name, dry_run
-        )
-        digest_deleted_count, digest_s3_deleted_count = self._invalidate(
-            "digest", digest_uploads, DigestStorage.bucket_name, dry_run
-        )
+        file_deleted_count, file_s3_deleted_count = self._invalidate("file", file_uploads, dry_run)
+        digest_deleted_count, digest_s3_deleted_count = self._invalidate("digest", digest_uploads, dry_run)
 
         self.stdout.write("\n" + "=" * 60)
         if dry_run:
@@ -83,7 +78,7 @@ class Command(BaseCommand):
                 )
             )
 
-    def _invalidate(self, label, pending_uploads, bucket_name, dry_run) -> tuple[int, int]:
+    def _invalidate(self, label, pending_uploads, dry_run) -> tuple[int, int]:
         """Discard each pending upload; return (records deleted, objects deleted)."""
         if not pending_uploads:
             return 0, 0
@@ -92,10 +87,10 @@ class Command(BaseCommand):
         for pending in pending_uploads:
             if dry_run:
                 self.stdout.write(f"  [DRY RUN] Would delete: {pending.object_key}")
-                if exists(bucket_name, pending.object_key):
+                if exists(pending.bucket_name, pending.object_key):
                     self.stdout.write("    [DRY RUN] Would delete S3 object")
                 continue
-            if pending.discard(bucket_name):
+            if pending.discard():
                 objects += 1
                 self.stdout.write(self.style.SUCCESS(f"  ✓ Deleted: {pending.object_key}"))
             else:

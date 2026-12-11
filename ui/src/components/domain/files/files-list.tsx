@@ -9,10 +9,10 @@ import {
 } from '@/components/custom/action-bar';
 import { Badge } from '@/components/custom/badge';
 import { ConfirmDialog } from '@/components/custom/confirm-dialog';
+import { CopyHint } from '@/components/custom/copy-hint';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
-import { TooltipHint } from '@/components/custom/tooltip';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,8 @@ import {
     FILE_DASHBOARD_SUBTYPE,
     truncateText,
 } from '@/lib/dashboard';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
+import { downloadInBackground } from '@/lib/download';
 import { formatFileSize } from '@/lib/files';
 import type { SearchState } from '@/lib/search-query/search-schema';
 import { cn, formatDateTime, pluralize } from '@/lib/utils';
@@ -133,20 +134,10 @@ export default function FilesList({
         },
     );
 
-    const {
-        data: filesPage,
-        isLoading,
-        isPaused,
-    } = $api.useQuery(
-        'get',
-        '/files/',
-        { params: { query: listQuery } },
-        {
-            meta: {
-                showErrorToast: true,
-            },
-        },
-    );
+    const filesQuery = $api.useQuery('get', '/files/', {
+        params: { query: listQuery },
+    });
+    const { data: filesPage, isLoading, isPaused } = filesQuery;
 
     const rows = filesPage?.results ?? EMPTY_ROWS;
     const totalPages = filesPage?.total_pages || 1;
@@ -159,15 +150,6 @@ export default function FilesList({
         });
         return selectedIds;
     }, [rows, rowSelection]);
-
-    const copyToClipboard = useCallback(async (text: string) => {
-        try {
-            await navigator.clipboard.writeText(text);
-            toast.success('Copied to clipboard');
-        } catch {
-            // Silently fail - user can try again
-        }
-    }, []);
 
     const download = useCallback(
         (item: FileRow) => {
@@ -187,20 +169,26 @@ export default function FilesList({
         [reprocessFiles],
     );
 
-    const downloadAll = useCallback(async () => {
-        if (checkedIds.length === 0) return;
+    const { mutate: downloadFiles } = useBulkAction(
+        async (id) => {
+            const { data, error, response } = await fetchClient.GET(
+                '/files/{file_id}/download/',
+                { params: { path: { file_id: id } } },
+            );
+            if (error) throw { response, error };
+            downloadInBackground(data.presigned_url);
+        },
+        {
+            success: (n) => `Downloading ${pluralize(n, 'file')}`,
+            partial: (done, failed) =>
+                `Downloading ${pluralize(done, 'file')}, ${failed} failed`,
+        },
+    );
 
-        try {
-            await Promise.all(
-                checkedIds.filter((id) => id).map((id) => downloadFile.mutateAsync(id)),
-            );
-            toast.info(
-                `Attempted to download ${pluralize(checkedIds.length, 'file')}. Your browser may block some.`,
-            );
-        } catch {
-            // Error toast shown by global mutation handler
-        }
-    }, [checkedIds, downloadFile]);
+    const downloadAll = useCallback(() => {
+        const ids = checkedIds.filter(Boolean);
+        if (ids.length > 0) downloadFiles(ids);
+    }, [checkedIds, downloadFiles]);
 
     const reprocessAll = useCallback(() => {
         reprocessFiles(checkedIds);
@@ -322,9 +310,9 @@ export default function FilesList({
             {
                 accessorKey: 'mime_type',
                 id: 'mime_type',
-                meta: { label: 'MimeType' },
+                meta: { label: 'MIME Type' },
                 header: ({ column }) => (
-                    <DataTableColumnHeader column={column} label='MimeType' />
+                    <DataTableColumnHeader column={column} label='MIME Type' />
                 ),
                 cell: ({ row }) => {
                     const item = row.original;
@@ -361,17 +349,14 @@ export default function FilesList({
                     return (
                         <div className='w-48'>
                             {item.sha256 ? (
-                                <TooltipHint label='Click to copy'>
+                                <CopyHint text={item.sha256}>
                                     <span
                                         className='cursor-pointer hover:bg-muted px-1 rounded truncate block'
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            copyToClipboard(item.sha256!);
-                                        }}
+                                        onClick={(e) => e.stopPropagation()}
                                     >
-                                        {item.sha256!.substring(0, 48)}...
+                                        {item.sha256.substring(0, 48)}...
                                     </span>
-                                </TooltipHint>
+                                </CopyHint>
                             ) : (
                                 '-'
                             )}
@@ -469,7 +454,7 @@ export default function FilesList({
                 enableSorting: false,
             },
         ],
-        [copyToClipboard, router, download, reprocess, confirmDelete],
+        [router, download, reprocess, confirmDelete],
     );
 
     const table = useServerTable({
@@ -513,6 +498,7 @@ export default function FilesList({
                 <div className='grid grid-cols-1 gap-2'>
                     <DataTable
                         table={table}
+                        {...tableLoadError(filesQuery)}
                         showViewOptions
                         isLoading={isLoading}
                         onRowClick={(item) =>

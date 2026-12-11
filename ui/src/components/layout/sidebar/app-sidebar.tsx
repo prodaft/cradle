@@ -39,7 +39,7 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { cn } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
     onSearchClick?: () => void;
@@ -271,7 +271,10 @@ export function AppSidebar({
                                     <Badge
                                         size='sm'
                                         className='pointer-events-none absolute right-0 top-0 z-10 min-w-4 translate-x-[58%] -translate-y-[58%] border-2 border-sidebar px-0.5 font-semibold tabular-nums'
-                                        aria-label={`${unreadNotificationsCount} unread notifications`}
+                                        aria-label={pluralize(
+                                            unreadNotificationsCount,
+                                            'unread notification',
+                                        )}
                                     >
                                         {unreadCountLabel}
                                     </Badge>

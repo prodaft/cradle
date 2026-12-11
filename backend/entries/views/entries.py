@@ -53,9 +53,13 @@ class EntryView(generics.CreateAPIView):
             raise ValidationError({"non_field_errors": ["Send the entry as a JSON object."]})
         entry_type = str(request.data.get("type") or EntryType.ARTIFACT.value).lower()
         if entry_type == EntryType.ENTITY.value:
-            raise InvalidEntryTypeException(detail="Create entities at /entities/.")
+            raise InvalidEntryTypeException(
+                detail="Only artifacts can be created here. Create entities with POST /api/entities/."
+            )
         if entry_type != EntryType.ARTIFACT.value:
-            raise InvalidEntryTypeException(detail="That value is not recognized. Use artifact.")
+            raise InvalidEntryTypeException(
+                detail='That entry type is not recognized. Send "artifact" or leave the type out.'
+            )
 
         serializer = ArtifactSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)

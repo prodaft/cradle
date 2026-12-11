@@ -22,8 +22,6 @@ from core.openapi import get_error_responses
 from core.throttling import AuthRateThrottle
 
 from ..exceptions import (
-    AccountNotActivatedException,
-    EmailNotConfirmedException,
     InvalidTwoFactorCodeException,
     SessionRenewalFailedException,
     SignInFailedException,
@@ -80,18 +78,12 @@ class TokenObtainPairLogView(TokenObtainPairView):
 
         user = serializer.user
 
-        if not user.email_confirmed:
-            raise EmailNotConfirmedException(detail="Your email is not confirmed.")
-
-        if not user.is_active:
-            raise AccountNotActivatedException(detail="Your account is not activated.")
-
         if user.two_factor_enabled:
             if "otp" not in request.data:
                 raise TwoFactorRequiredException(detail="A two-factor authentication code is required.")
 
             if not user.verify_otp(request.data["otp"]):
-                raise InvalidTwoFactorCodeException(detail="The two-factor authentication code is invalid.")
+                raise InvalidTwoFactorCodeException(detail="The two-factor authentication code is incorrect.")
 
         access_token = AccessToken(serializer.validated_data["access"])
         access_expires_at = token_expires_at(access_token)

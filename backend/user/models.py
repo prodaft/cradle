@@ -20,6 +20,7 @@ from mail.models import ConfirmationMail, ResetPasswordMail
 from management.settings import system_settings
 
 from .constants import USER_ACCESS_VECTOR_LENGTH
+from .exceptions import AccountNotActivatedException, EmailNotConfirmedException
 from .managers import CradleUserManager, UserSessionQuerySet, hash_api_key
 from .utils.link_tokens import email_confirmation_tokens, password_reset_tokens
 
@@ -149,6 +150,16 @@ class CradleUser(AbstractUser, LoggableModelMixin):
         Off unless enabled in the search settings; admins can read every note, so it never applies to them.
         """
         return not self.is_admin and system_settings.search.reveal_restricted_matches
+
+    def check_can_sign_in(self) -> None:
+        """Refuse this user if their email is not confirmed or their account is not active.
+
+        Call it only once their credentials have passed, so the account state is not revealed to anyone else.
+        """
+        if not self.email_confirmed:
+            raise EmailNotConfirmedException(detail="Your email is not confirmed.")
+        if not self.is_active:
+            raise AccountNotActivatedException(detail="Your account is not activated.")
 
     def generate_api_key(self) -> str:
         """Issue a new API key, replacing any previous one, and return it.
@@ -317,6 +328,11 @@ class ExternalIdentity(models.Model):
     def __str__(self):
         issuer_part = f"@{self.issuer}" if self.issuer else ""
         return f"{self.provider}:{self.subject}{issuer_part}"
+
+    @classmethod
+    def max_length(cls, field_name: str) -> int:
+        """The longest value the ``field_name`` column stores."""
+        return cls._meta.get_field(field_name).max_length
 
 
 class UserSession(models.Model):

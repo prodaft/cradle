@@ -10,7 +10,7 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/empty';
-import { getDisplayMessage, parseQueryError } from '@/lib/api';
+import { parseQueryError } from '@/lib/api';
 import { LockIcon, WarningCircleIcon } from '@phosphor-icons/react';
 
 interface LoadErrorProps {
@@ -54,7 +54,7 @@ export default function LoadError({
                     <EmptyTitle>
                         {forbidden ? 'No access' : "Couldn't load this page"}
                     </EmptyTitle>
-                    <EmptyDescription>{getDisplayMessage(parsed)}</EmptyDescription>
+                    <EmptyDescription>{parsed.detail}</EmptyDescription>
                 </EmptyHeader>
                 {!forbidden && (
                     <EmptyContent>

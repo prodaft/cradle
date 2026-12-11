@@ -47,7 +47,6 @@ from .uploads import (
 )
 from .uploads.exceptions import (
     InvalidFileSizeException,
-    QuotaExceededException,
     UploadAccessDeniedException,
     UploadErrorCodes,
 )
@@ -76,24 +75,12 @@ class FileUploadCallbacks:
             QuotaExceededException: If file size or total quota is exceeded.
         """
         storage = FileTransferStorage()
-        file_size = None
         try:
             file_size = storage.size(pending_upload.object_key)
         except OSError, ClientError:
-            try:
-                storage.delete(pending_upload.object_key)
-            except OSError, ClientError:
-                pass
             raise InvalidFileSizeException(detail="The file size could not be determined.")
 
-        try:
-            check_upload_quota(pending_upload.user, file_size)
-        except QuotaExceededException:
-            try:
-                storage.delete(pending_upload.object_key)
-            except OSError, ClientError:
-                pass
-            raise
+        check_upload_quota(pending_upload.user, file_size)
 
         note = None
         if note_id:
@@ -102,10 +89,6 @@ class FileUploadCallbacks:
             except Note.DoesNotExist:
                 raise FileTransferNoteNotFoundException(detail="That note could not be found.")
             if not note.has_write_access(pending_upload.user):
-                try:
-                    storage.delete(pending_upload.object_key)
-                except OSError, ClientError:
-                    pass
                 raise UploadAccessDeniedException(
                     detail="You do not have permission to upload files to this note.",
                 )
@@ -127,9 +110,7 @@ class FileUploadCallbacks:
 
 
 file_upload_flow = PresignedUploadFlow(
-    config=UploadConfig(
-        bucket_name=FileTransferStorage.bucket_name,
-    ),
+    config=UploadConfig(),
     pending_model=PendingUpload,
     callbacks=FileUploadCallbacks(),
 )
@@ -144,6 +125,7 @@ file_upload_flow = PresignedUploadFlow(
             201: FileUploadResponseSerializer,
             **get_error_responses(
                 UploadErrorCodes.INVALID_FILE_NAME,
+                UploadErrorCodes.ALREADY_UPLOADING,
                 UploadErrorCodes.INVALID_FILE_SIZE,
                 UploadErrorCodes.QUOTA_EXCEEDED,
             ),
@@ -154,9 +136,9 @@ class FileUpload(APIView):
     def post(self, request: Request) -> Response:
         """Generate a presigned URL for file upload.
 
-        Creates a PendingUpload record and schedules a cleanup task for when the
-        upload expires. The client should upload the file to the presigned URL
-        and then call the finalize endpoint.
+        Creates a PendingUpload record, which the periodic cleanup deletes once it
+        expires. The client should upload the file to the presigned URL and then
+        call the finalize endpoint.
 
         Args:
             request: The request with body fields `file_name` and `file_size`.
@@ -214,6 +196,24 @@ class FileUploadFinalize(APIView):
             status=status.HTTP_201_CREATED,
             headers={"Location": location},
         )
+
+
+@extend_schema_view(
+    delete=extend_schema(
+        summary="Cancel file upload",
+        description="Drops an upload that was started but not finalized, with anything already stored for it, so a new "
+        "upload can start right away instead of after the session expires.",
+        responses={
+            204: None,
+            **get_error_responses(UploadErrorCodes.UPLOAD_NOT_FOUND),
+        },
+    )
+)
+class FileUploadCancel(APIView):
+    def delete(self, request: Request, upload_id: uuid.UUID) -> Response:
+        """Cancel the user's unfinished upload ``upload_id``."""
+        file_upload_flow.cancel(upload_id, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def _get_file_or_404(user, file_id: uuid.UUID, *, write: bool = False) -> FileReference:

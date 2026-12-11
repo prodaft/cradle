@@ -31,7 +31,7 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { usePaging } from '@/hooks/use-paged-search';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     FREE_TEXT_SCHEMA,
@@ -99,11 +99,7 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
         setNewAccess('read');
     }, [isGrantOpen]);
 
-    const {
-        data: accessPage,
-        isPending,
-        isFetching,
-    } = $api.useQuery('get', '/teams/{team_id}/access/', {
+    const accessQuery = $api.useQuery('get', '/teams/{team_id}/access/', {
         params: {
             path: { team_id: team.id },
             query: {
@@ -113,13 +109,15 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
             },
         },
     });
+    const { data: accessPage, isPending, isFetching } = accessQuery;
 
     const searchEntities = async (search: string): Promise<ComboboxOption[]> => {
-        const { data } = await fetchClient.GET('/query/', {
+        const { data, error, response } = await fetchClient.GET('/query/', {
             params: {
                 query: { type: 'entity', page_size: 20, ...(search ? { search } : {}) },
             },
         });
+        if (error) throw { response, error };
         return (
             (data?.results ?? []) as { id?: number; name: string; subtype?: string }[]
         )
@@ -382,6 +380,7 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
             </Dialog>
             <DataTable
                 table={table}
+                {...tableLoadError(accessQuery)}
                 density='compact'
                 isLoading={isPending}
                 emptyMessage={

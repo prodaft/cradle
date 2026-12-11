@@ -133,3 +133,19 @@ class MinimumSpecialCharactersValidatorTest(UserTestCase):
         for i in range(0, len(tests)):
             with self.subTest(f"{i}"), self.assertRaises(ValidationError):
                 MinimumSpecialCharacterValidator(tests[i][1]).validate(tests[i][0])
+
+
+class PasswordRuleWordingTest(UserTestCase):
+    def test_rules_for_one_character_are_singular(self):
+        messages = {
+            MinimumUppercaseLettersValidator(1): "Your password must contain at least 1 uppercase letter.",
+            MinimumLowercaseLettersValidator(1): "Your password must contain at least 1 lowercase letter.",
+            MinimumDigitsValidator(1): "Your password must contain at least 1 digit.",
+            MinimumSpecialCharacterValidator(1): "Your password must contain at least 1 special character (!@#$%^&*).",
+            MinimumDigitsValidator(2): "Your password must contain at least 2 digits.",
+        }
+        for validator, message in messages.items():
+            with self.subTest(message=message):
+                with self.assertRaises(ValidationError) as ctx:
+                    validator.validate("")
+                self.assertEqual(ctx.exception.messages, [message])

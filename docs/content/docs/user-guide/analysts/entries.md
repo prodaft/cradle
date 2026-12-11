@@ -21,5 +21,7 @@ views.
 
 ## Requesting access to an entry
 If you see a message indicating inaccessible entities, you can request access
-from the dashboard. The request notifies admins and managers. When approved, the entry becomes accessible and you receive a
-notification.
+from the dashboard. The request notifies the people who can approve it: the
+leads of the entry's owning team (admins, if the team has no leads), or admins
+and managers for an entry without a team. When approved, the entry becomes
+accessible and you receive a notification.

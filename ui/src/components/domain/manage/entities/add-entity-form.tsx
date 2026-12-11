@@ -1,5 +1,7 @@
 import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
+import ActionErrorAlert from '@/components/feedback/action-error-alert';
+import InlineLoadError from '@/components/feedback/inline-load-error';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -20,6 +22,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { useNdjsonQuery } from '@/hooks/query';
+import { isLoadFailure, parseQueryError, setFormFieldErrors } from '@/lib/api';
 import { SelectOption } from '@/types/models';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
@@ -54,7 +57,7 @@ const entitySchema = z.object({
         })
         .nullable()
         .refine((val) => val !== null, {
-            error: 'Subtype is required',
+            error: 'Entity class is required',
         }),
     description: z.string().default(''),
     isPublic: z.boolean().default(false),
@@ -73,10 +76,12 @@ type AddEntityFormData = z.infer<typeof entitySchema>;
 export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
     const { isAdmin } = useAuthState();
     const [subtypeOptions, setSubtypeOptions] = useState<SubtypeOption[]>([]);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const {
         handleSubmit,
         setValue,
+        setError,
         control,
         formState: { errors, isSubmitting },
     } = useForm<AddEntityFormData>({
@@ -120,14 +125,18 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
         },
     });
 
-    const { data: entryClasses } = useNdjsonQuery({
+    const {
+        data: entryClasses,
+        error: entryClassesError,
+        failureReason: entryClassesFailure,
+        refetch: refetchEntryClasses,
+        isFetching: entryClassesFetching,
+    } = useNdjsonQuery({
         path: '/entry-classes/stream/',
         refetchOnWindowFocus: false,
-        meta: {
-            showErrorToast: false,
-            suppressNotification: true,
-        },
     });
+    const entryClassesLoadError = entryClassesError ?? entryClassesFailure;
+    const entryClassesFailed = isLoadFailure(entryClassesLoadError, entryClasses);
 
     const subtypeDefaultedRef = useRef(false);
     const nextNameRequestId = useRef(0);
@@ -198,6 +207,18 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
         meta: {
             suppressNotification: true,
         },
+        onMutate: () => setErrorMessage(null),
+        onError: (error) =>
+            setErrorMessage(
+                setFormFieldErrors(error, setError, [
+                    'name',
+                    'subtype',
+                    'description',
+                    'isPublic',
+                ])
+                    ? null
+                    : parseQueryError(error).detail,
+            ),
         onSuccess: (result) => {
             onAdd?.(result);
         },
@@ -213,7 +234,7 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
             alias_ids: values.aliases.map((alias) => alias.value),
             ...(teamId ? { team_id: teamId } : {}),
         };
-        await createEntity.mutateAsync(payload);
+        await createEntity.mutateAsync(payload).catch(() => undefined);
     };
 
     return (
@@ -260,7 +281,7 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
                             <Field data-invalid={fieldState.invalid}>
                                 <FieldContent>
                                     <FieldLabel htmlFor={field.name}>
-                                        Subtype
+                                        Entity Class
                                         <span className='text-destructive ml-1'>*</span>
                                     </FieldLabel>
                                     <Select
@@ -280,12 +301,14 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
                                             className='w-full'
                                             aria-invalid={fieldState.invalid}
                                         >
-                                            <SelectValue placeholder='Select subtype' />
+                                            <SelectValue placeholder='Select an entity class' />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {subtypeOptions.length === 0 && (
                                                 <div className='flex h-8 items-center px-2.5 text-xs text-muted-foreground'>
-                                                    No entity types defined
+                                                    {entryClassesFailed
+                                                        ? "Couldn't load the entity classes"
+                                                        : 'No entity classes defined'}
                                                 </div>
                                             )}
                                             {subtypeOptions.map((option) => (
@@ -299,8 +322,16 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
                                         </SelectContent>
                                     </Select>
                                     <FieldDescription>
-                                        Entity class type
+                                        Class of the new entity
                                     </FieldDescription>
+                                    {entryClassesFailed && (
+                                        <InlineLoadError
+                                            what='the entity classes'
+                                            error={entryClassesLoadError}
+                                            onRetry={() => void refetchEntryClasses()}
+                                            retrying={entryClassesFetching}
+                                        />
+                                    )}
                                     {fieldState.invalid && (
                                         <FieldError errors={[fieldState.error]} />
                                     )}
@@ -414,6 +445,13 @@ export default function AddEntityForm({ onAdd, teamId }: AddEntityFormProps) {
                     />
                 </FieldGroup>
             </div>
+
+            {errorMessage && (
+                <ActionErrorAlert
+                    title='Could not create entity'
+                    message={errorMessage}
+                />
+            )}
 
             <DialogFooter className='shrink-0 sm:justify-end'>
                 <DialogClose

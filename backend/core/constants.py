@@ -22,7 +22,7 @@ ERROR_RESPONSE_SCHEMA = {
         "detail": {
             "type": "string",
             "description": "Human-readable explanation specific to this occurrence",
-            "example": "Some values could not be accepted.",
+            "example": "Username is required. Email: Enter a valid email address.",
         },
         "instance": {
             "type": "string",
@@ -42,11 +42,11 @@ ERROR_RESPONSE_SCHEMA = {
         },
         "errors": {
             "type": "object",
-            "description": "Validation messages by user-facing label (same keys as in API responses after key transformation)",
+            "description": "Validation messages by field name, nested as the request body is",
             "additionalProperties": {"type": "array", "items": {"type": "string"}},
             "example": {
-                "Page number": ["This may not be less than 1."],
-                "Email": ["Enter a valid email address."],
+                "username": ["This field may not be blank."],
+                "email": ["Enter a valid email address."],
             },
         },
     },

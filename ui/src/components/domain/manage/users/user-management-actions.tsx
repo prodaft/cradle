@@ -11,7 +11,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/lib/api';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -33,7 +32,7 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
         'get',
         '/users/{user_id}/',
         { params: { path: { user_id: userId } } },
-        { enabled: !!userId, meta: { suppressNotification: true } },
+        { enabled: !!userId },
     );
 
     const simulateSession = useMutation({
@@ -45,7 +44,6 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
             if (error) throw { response, error };
             return data;
         },
-        meta: { suppressNotification: true },
         onSuccess: (res) => {
             setTokensDirectly({
                 accessExpiresAt: new Date(res.access_expires_at),
@@ -92,8 +90,8 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
             suppressNotification: true,
             invalidateQueries: [{ queryKey: queryKeys.users.apiList() }],
         },
-        onSuccess: (response) => {
-            toast.success(getSuccessMessage(response) || 'User deleted successfully');
+        onSuccess: () => {
+            toast.success('User deleted successfully');
             router.navigate({ to: '/manage/users' } as any);
         },
     });
@@ -103,27 +101,32 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
             <section id='admin-actions'>
                 <div className='flex flex-col gap-4'>
                     <FieldGroup className='gap-4'>
-                        <Field orientation='responsive'>
-                            <FieldContent>
-                                <FieldLabel className='text-sm block'>
-                                    Simulate Session
-                                </FieldLabel>
-                                <FieldDescription>
-                                    Jump into a session for this user
-                                </FieldDescription>
-                            </FieldContent>
-                            <Button
-                                type='button'
-                                variant='outline'
-                                size='sm'
-                                className='self-start md:self-center'
-                                onClick={() => simulateSession.mutate()}
-                            >
-                                Simulate
-                            </Button>
-                        </Field>
+                        {user && user.role !== 'admin' && (
+                            <>
+                                <Field orientation='responsive'>
+                                    <FieldContent>
+                                        <FieldLabel className='text-sm block'>
+                                            Simulate Session
+                                        </FieldLabel>
+                                        <FieldDescription>
+                                            Jump into a session for this user
+                                        </FieldDescription>
+                                    </FieldContent>
+                                    <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='sm'
+                                        className='self-start md:self-center'
+                                        onClick={() => simulateSession.mutate()}
+                                        disabled={simulateSession.isPending}
+                                    >
+                                        Simulate
+                                    </Button>
+                                </Field>
 
-                        <Separator />
+                                <Separator />
+                            </>
+                        )}
 
                         <Field orientation='responsive'>
                             <FieldContent>
@@ -197,7 +200,7 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
                                     Delete
                                 </FieldLabel>
                                 <FieldDescription>
-                                    Permanently remove this user and all their data
+                                    Permanently remove this user's account
                                 </FieldDescription>
                             </FieldContent>
                             <Button
@@ -228,9 +231,10 @@ export default function UserManagementActions({ userId }: UserManagementActionsP
             <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={setIsDeleteOpen}
-                description='Deleting this user will permanently remove all their data, including notes, entries, and settings. This action cannot be undone.'
+                description="This user's account, uploaded files, snippets and activity history will be permanently deleted. Notes they wrote stay, without an author. This action cannot be undone."
                 confirmPhrase={user?.username || 'DELETE'}
-                onConfirm={() => deleteUser.mutate()}
+                onConfirmAsync={() => deleteUser.mutateAsync()}
+                errorTitle='Could not delete user'
             />
         </>
     );

@@ -26,6 +26,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -51,6 +52,7 @@ export default function TeamForm({ team }: TeamFormProps) {
         control,
         handleSubmit,
         reset,
+        setError,
         formState: { isDirty, isSubmitting },
     } = useForm<TeamFormData>({
         resolver: zodResolver(teamSchema) as any,
@@ -100,8 +102,8 @@ export default function TeamForm({ team }: TeamFormProps) {
     const save = handleSubmit(async (values) => {
         try {
             await updateTeam.mutateAsync(values);
-        } catch {
-            // errors/toasts handled by mutation meta; keep form responsive
+        } catch (error) {
+            setFormFieldErrors(error, setError, ['name']);
         }
     });
 

@@ -2,6 +2,7 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import {
     Field,
     FieldContent,
@@ -14,7 +15,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
@@ -56,18 +56,17 @@ export default function SearchSettingsForm() {
         defaultValues: SEARCH_SETTINGS_DEFAULTS,
     });
 
-    const { data: settings, isPending } = $api.useQuery(
-        'get',
-        '/management/settings/',
-        undefined,
-        {
-            refetchOnWindowFocus: false,
-            meta: {
-                showErrorToast: false,
-                suppressNotification: true,
-            },
-        },
-    );
+    const {
+        data: settings,
+        isPending,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
+    } = $api.useQuery('get', '/management/settings/', undefined, {
+        refetchOnWindowFocus: false,
+    });
+    const loadError = error ?? failureReason;
 
     const saveSettings = useMutation({
         mutationFn: async (values: SearchSettingsFormData) => {
@@ -105,6 +104,17 @@ export default function SearchSettingsForm() {
             // Error already handled by mutation
         }
     };
+
+    if (!settings && loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load search settings"
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+            />
+        );
+    }
 
     if (isPending) {
         return (

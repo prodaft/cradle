@@ -11,9 +11,9 @@ import {
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, getSuccessMessage, parseAPIError } from '@/lib/api';
+import { getSuccessMessage, parseAPIError, setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useSearch } from '@tanstack/react-router';
@@ -65,10 +65,14 @@ export default function ResetPassword() {
             suppressNotification: true,
         },
         onError: async (error) => {
+            if (setFormFieldErrors(error, form.setError, ['password'])) {
+                setFormAlert((prev) => ({ ...prev, show: false }));
+                return;
+            }
             const parsed = await parseAPIError(error);
             setFormAlert({
                 show: true,
-                message: getDisplayMessage(parsed),
+                message: parsed.detail,
                 color: 'red',
                 title: parsed.title,
             });
@@ -128,7 +132,7 @@ export default function ResetPassword() {
             <form onSubmit={form.handleSubmit(onSubmit)}>
                 <FieldGroup className='gap-[18px] sm:gap-4'>
                     <AuthHeader
-                        title='Change password'
+                        title='Reset password'
                         description='Enter a new password for your account.'
                     />
                     <Controller
@@ -183,13 +187,19 @@ export default function ResetPassword() {
                                 formAlert.color === 'red' ? 'destructive' : 'default'
                             }
                         >
-                            <WarningCircleIcon weight='bold' />
+                            {formAlert.color === 'green' ? (
+                                <CheckCircleIcon weight='bold' />
+                            ) : (
+                                <WarningCircleIcon weight='bold' />
+                            )}
                             <AlertTitle>
                                 {formAlert.color === 'red'
                                     ? formAlert.title || 'Error'
                                     : 'Success'}
                             </AlertTitle>
-                            <AlertDescription>{formAlert.message}</AlertDescription>
+                            <AlertDescription className='whitespace-pre-line'>
+                                {formAlert.message}
+                            </AlertDescription>
                         </Alert>
                     )}
                     <Button
@@ -201,7 +211,7 @@ export default function ResetPassword() {
                         data-testid='login-register-button'
                     >
                         {resetPassword.isPending && <Spinner />}
-                        Change password
+                        Reset password
                     </Button>
                     <p className='border-t pt-3.5 text-center text-sm text-muted-foreground'>
                         <Link

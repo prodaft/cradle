@@ -1,4 +1,5 @@
 import { TooltipHint } from '@/components/custom/tooltip';
+import { toastReportUnavailable } from '@/components/domain/reports/report-availability';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { queryKeys } from '@/hooks/query';
@@ -14,7 +15,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { format, formatDistanceToNow } from 'date-fns';
 import React, { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 
 type Notification = components['schemas']['Notification'];
 type AccessRequestNotification = components['schemas']['AccessRequestNotification'];
@@ -60,9 +60,6 @@ export default function NotificationCard({
                 },
             );
             if (error) throw { response, error };
-        },
-        meta: {
-            suppressNotification: true,
         },
         onSuccess: (_data, variables) => {
             setUnreadStatus(variables.is_unread);
@@ -127,16 +124,13 @@ export default function NotificationCard({
                 },
             );
             if (error) throw { response, error };
-            return data?.report_url;
+            return data!;
         },
-        meta: {
-            suppressNotification: true,
-        },
-        onSuccess: (reportUrl) => {
-            if (reportUrl) {
-                window.open(reportUrl, '_blank');
+        onSuccess: (report) => {
+            if (report.report_url) {
+                window.open(report.report_url, '_blank');
             } else {
-                toast.error('Report URL not found');
+                toastReportUnavailable(report);
             }
         },
     });
@@ -190,7 +184,7 @@ export default function NotificationCard({
     );
 
     return (
-        <Alert variant={variant}>
+        <Alert variant={variant} role='article'>
             <Icon weight='fill' />
 
             <AlertTitle className='flex items-center gap-2 pr-6'>
@@ -230,7 +224,7 @@ export default function NotificationCard({
                                     Read
                                 </Button>
                                 <Button size='xs' onClick={grantAccess('read-write')}>
-                                    Read/Write
+                                    Read-Write
                                 </Button>
                             </>
                         )}

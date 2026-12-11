@@ -1,10 +1,12 @@
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import ApiKeyGenerateDialog from '@/components/domain/user/dialogs/api-key-generate-dialog';
 import ChangePasswordDialog from '@/components/domain/user/dialogs/change-password-dialog';
 import TwoFactorSetupDialog from '@/components/domain/user/dialogs/two-factor-setup-dialog';
 import PasswordConfirmField from '@/components/domain/user/password-confirm-field';
+import ActionErrorAlert from '@/components/feedback/action-error-alert';
+import SectionLoadError from '@/components/feedback/section-load-error';
 import {
     AlertDialog,
+    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -22,8 +24,10 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions } from '@/hooks/auth/use-auth';
-import { getDisplayMessage, parseAPIError } from '@/lib/api';
+import { useAsRef } from '@/hooks/use-as-ref';
+import { parseAPIError } from '@/lib/api';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -33,6 +37,8 @@ import { toast } from 'sonner';
 interface AccountSecurityActionsProps {
     target?: string;
 }
+
+const DELETE_FAILED = 'Could not delete account';
 
 export default function AccountSecurityActions({
     target = 'me',
@@ -46,8 +52,16 @@ export default function AccountSecurityActions({
     const [isTwoFactorOpen, setIsTwoFactorOpen] = useState(false);
     const [isDisableMode, setIsDisableMode] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const isDeleteOpenRef = useAsRef(isDeleteOpen);
+    useEffect(
+        () => () => {
+            isDeleteOpenRef.current = false;
+        },
+        [isDeleteOpenRef],
+    );
     const [confirmText, setConfirmText] = useState('');
     const [password, setPassword] = useState('');
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     const changeId = useId();
     const apiKeyId = useId();
@@ -55,12 +69,19 @@ export default function AccountSecurityActions({
     const deleteId = useId();
     const confirmId = useId();
 
-    const { data: currentUser } = $api.useQuery(
+    const {
+        data: currentUser,
+        error,
+        failureReason,
+        refetch,
+        isFetching,
+    } = $api.useQuery(
         'get',
         '/users/{user_id}/',
         { params: { path: { user_id: target } } },
-        { enabled: !!target, meta: { suppressNotification: true } },
+        { enabled: !!target },
     );
+    const loadError = error ?? failureReason;
 
     useEffect(() => {
         if (currentUser) {
@@ -77,9 +98,11 @@ export default function AccountSecurityActions({
             if (error) throw { response, error };
         },
         meta: { suppressNotification: true },
+        onMutate: () => setDeleteError(null),
         onError: async (err) => {
-            const parsed = await parseAPIError(err);
-            toast.error(getDisplayMessage(parsed));
+            const message = (await parseAPIError(err)).detail;
+            if (isDeleteOpenRef.current) setDeleteError(message);
+            else toast.error(DELETE_FAILED, { description: message });
         },
         onSuccess: async () => {
             await logOut();
@@ -87,7 +110,16 @@ export default function AccountSecurityActions({
         },
     });
 
-    if (!currentUser) return null;
+    if (!currentUser) {
+        return loadError ? (
+            <SectionLoadError
+                title="Couldn't load your account"
+                error={loadError}
+                onRetry={refetch}
+                retrying={isFetching}
+            />
+        ) : null;
+    }
 
     const passwordRequired = currentUser.has_password ?? false;
     const isDeleteAllowed = passwordRequired
@@ -241,6 +273,7 @@ export default function AccountSecurityActions({
                     if (!open) {
                         setConfirmText('');
                         setPassword('');
+                        setDeleteError(null);
                     }
                 }}
             >
@@ -248,9 +281,9 @@ export default function AccountSecurityActions({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete Account</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Deleting your account will permanently remove all your data,
-                            including notes, entries, and settings. This action cannot
-                            be undone.
+                            Your account, uploaded files, snippets and activity history
+                            will be permanently deleted. Notes you wrote stay, without
+                            an author. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <FieldGroup className='gap-4'>
@@ -275,6 +308,12 @@ export default function AccountSecurityActions({
                                 />
                             </Field>
                         )}
+                        {deleteError && (
+                            <ActionErrorAlert
+                                title={DELETE_FAILED}
+                                message={deleteError}
+                            />
+                        )}
                     </FieldGroup>
                     <AlertDialogFooter>
                         <AlertDialogCancel variant='outline' size='sm'>
@@ -283,9 +322,8 @@ export default function AccountSecurityActions({
                         <AlertDialogAction
                             variant='destructive'
                             size='sm'
-                            onClick={(event) => {
-                                event.preventDefault();
-                                if (currentUser.id)
+                            onClick={() => {
+                                if (currentUser.id && !isPending)
                                     deleteAccount({
                                         id: currentUser.id,
                                         password: passwordRequired
@@ -293,8 +331,10 @@ export default function AccountSecurityActions({
                                             : undefined,
                                     });
                             }}
-                            disabled={!isDeleteAllowed || isPending}
+                            disabled={!isDeleteAllowed}
+                            aria-busy={isPending}
                         >
+                            {isPending && <Spinner />}
                             Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>

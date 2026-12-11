@@ -63,7 +63,7 @@ export default function HomePage() {
                 >
                     <MagnifyingGlassIcon weight='bold' className='size-4.5 shrink-0' />
                     <span className='flex-1 truncate'>
-                        Search entries, notes, artifacts…
+                        Search entities and artifacts…
                     </span>
                     <Kbd>/</Kbd>
                 </button>

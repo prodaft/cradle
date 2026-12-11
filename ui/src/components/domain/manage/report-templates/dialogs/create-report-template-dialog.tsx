@@ -86,7 +86,7 @@ export default function CreateReportTemplateDialog({
             <DialogContent className='sm:max-w-md'>
                 <DialogHeader>
                     <DialogTitle>
-                        {copyFrom ? 'Duplicate template' : 'New report template'}
+                        {copyFrom ? 'Duplicate Template' : 'New Template'}
                     </DialogTitle>
                     <DialogDescription>
                         {copyFrom

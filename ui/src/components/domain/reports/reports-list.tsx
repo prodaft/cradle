@@ -27,8 +27,10 @@ import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
+import { parseAPIError, UserFacingError } from '@/lib/api';
 import { truncateText } from '@/lib/dashboard';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
+import { downloadInBackground } from '@/lib/download';
 import {
     sortFromUrl,
     sortToOrderBy,
@@ -46,9 +48,12 @@ import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
-import startCase from 'lodash/startCase';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import {
+    reportUnavailableMessage,
+    toastReportUnavailable,
+} from './report-availability';
 import { SEARCH_SCHEMA } from './reports-list-search-schema';
 
 type ReportRow = components['schemas']['ReportList'];
@@ -157,12 +162,10 @@ export default function ReportsList() {
         ) as ListQuery;
     }, [page, pageSize, orderBy, appliedSearch, statusFilter]);
 
-    const { data: reports, isLoading } = $api.useQuery(
-        'get',
-        '/reports/',
-        { params: { query: listQuery } },
-        { meta: { showErrorToast: true } },
-    );
+    const reportsQuery = $api.useQuery('get', '/reports/', {
+        params: { query: listQuery },
+    });
+    const { data: reports, isLoading } = reportsQuery;
 
     const rows = reports?.results ?? [];
 
@@ -213,13 +216,13 @@ export default function ReportsList() {
         async (id) => {
             const report = await fetchReport({ id, downloadUrl: true });
             if (!report.report_url)
-                throw new Error(`Report URL not found for report ${report.title}`);
-            window.open(report.report_url, '_blank', 'noopener');
+                throw new UserFacingError(reportUnavailableMessage(report));
+            downloadInBackground(report.report_url);
         },
         {
-            success: (n) => `Downloaded ${pluralize(n, 'report')}`,
+            success: (n) => `Downloading ${pluralize(n, 'report')}`,
             partial: (done, failed) =>
-                `Downloaded ${pluralize(done, 'report')}, ${failed} failed`,
+                `Downloading ${pluralize(done, 'report')}, ${failed} failed`,
         },
     );
 
@@ -258,7 +261,7 @@ export default function ReportsList() {
                     const item = row.original;
                     return (
                         <div className='text-foreground'>
-                            {startCase(item.strategy || 'N/A')}
+                            {item.strategy_label || item.strategy || 'N/A'}
                         </div>
                     );
                 },
@@ -381,6 +384,7 @@ export default function ReportsList() {
             <div className='flex flex-col space-y-4 px-4 pb-4'>
                 <DataTable
                     table={table}
+                    {...tableLoadError(reportsQuery)}
                     showViewOptions
                     isLoading={isLoading}
                     onRowClick={async (row) => {
@@ -392,12 +396,10 @@ export default function ReportsList() {
                             if (details.report_url) {
                                 window.open(details.report_url, '_blank');
                             } else {
-                                toast.error(
-                                    'Report URL not found for report ' + details.title,
-                                );
+                                toastReportUnavailable(details);
                             }
-                        } catch (_error) {
-                            // Error handled by mutation
+                        } catch (error) {
+                            toast.error((await parseAPIError(error)).detail);
                         }
                     }}
                 >

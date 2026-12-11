@@ -10,6 +10,7 @@ from mistune.plugins.table import table
 
 from core.exceptions import InvalidRequestException
 
+from ..exceptions import InvalidDateFormatException
 from .utils import entry_link_plugin, footnote_plugin, parse_entry_date, parse_frontmatter
 
 
@@ -472,20 +473,28 @@ def build_reference_tree(
                 if isinstance(item, str):
                     entries.add(Link(key=subtype, value=item))
                 else:
-                    raise InvalidRequestException(detail="Each list item must be an entry name.")
+                    raise InvalidRequestException(
+                        detail=f'Frontmatter "entries.{subtype}": each list item must be an entry name.'
+                    )
         elif isinstance(value, dict):
             for k, v in value.items():
                 if isinstance(v, str):
-                    date = parse_entry_date(v)
+                    try:
+                        date = parse_entry_date(v)
+                    except InvalidDateFormatException:
+                        raise InvalidDateFormatException(v, where=f'Frontmatter "entries.{subtype}"') from None
                     entries.add(Link(key=subtype, value=k, date=date))
                 else:
-                    raise InvalidRequestException(detail="Each date must be given as text.")
+                    raise InvalidRequestException(
+                        detail=f'Frontmatter "entries.{subtype}": each date must be given as text.'
+                    )
 
         elif isinstance(value, str):
             entries.add(Link(key=subtype, value=value))
         else:
             raise InvalidRequestException(
-                detail="Use a single entry name, a list of names, or names paired with dates."
+                detail=f'Frontmatter "entries.{subtype}": use a single entry name, a list of names, '
+                "or names paired with dates."
             )
 
     renderer = LinksRenderer(base_id=base_id, root_links=entries)

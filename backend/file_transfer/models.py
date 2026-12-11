@@ -33,6 +33,8 @@ class PendingUpload(BasePendingUpload):
     Used to manage presigned URL uploads and cleanup of abandoned uploads.
     """
 
+    bucket_name = FileTransferStorage.bucket_name
+
     class Meta:
         db_table = "file_transfer_pendingupload"
 

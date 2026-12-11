@@ -1,5 +1,6 @@
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
+import { parseQueryError } from '@/lib/api';
 import { fetchClient } from '@services/openapi/client';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
@@ -9,7 +10,7 @@ export default function ReportTemplatePreview({ templateId }: { templateId: stri
     const {
         data: pdf,
         isPending,
-        isError,
+        error,
     } = useQuery({
         queryKey: [...queryKeys.reportTemplates.previews(), templateId],
         queryFn: async () => {
@@ -38,10 +39,11 @@ export default function ReportTemplatePreview({ templateId }: { templateId: stri
             </div>
         );
     }
-    if (isError || !url) {
+    if (error || !url) {
         return (
             <div className='text-sm text-muted-foreground'>
-                The preview could not be rendered.
+                The preview could not be rendered
+                {error ? `: ${parseQueryError(error).detail}` : '.'}
             </div>
         );
     }

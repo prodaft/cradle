@@ -56,6 +56,14 @@ class TestFileUpload(TestCase):
             self.assertEqual(response.json()["expires_at"], "2026-01-01T00:00:00Z")
             mock_flow.initiate.assert_called_once_with(self.user, self.file_name, self.file_size)
 
+    def test_cancel_upload_returns_204(self):
+        upload_id = uuid.uuid4()
+        with patch("file_transfer.views.file_upload_flow") as mock_flow:
+            response = self.client.delete(reverse("file_upload_cancel", args=[upload_id]), **self.headers)
+
+        self.assertEqual(response.status_code, 204)
+        mock_flow.cancel.assert_called_once_with(upload_id, self.user)
+
     def test_initiate_upload_not_authenticated(self):
         """Initiate upload returns 401 when not authenticated."""
         response = self.client.post(

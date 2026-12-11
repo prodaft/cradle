@@ -180,7 +180,7 @@ class NoteCollabConsumerTest(TransactionTestCase):
         note = await sync_to_async(Note.objects.get)(id=self.shared.id)
         self.assertEqual(note.content, "shared [[case:nope]]")
         self.assertEqual(note.status, NoteStatus.INVALID)
-        self.assertEqual(note.status_message, "This linked entry does not exist: [[case:nope]].")
+        self.assertEqual(note.status_message, "This linked entity does not exist: [[case:nope]].")
         self.assertEqual(note.status_issues, [{"code": "missing_entry", "key": "case", "value": "nope"}])
         # Not processed while invalid: the last valid links stay, and access only narrows.
         self.assertEqual(await sync_to_async(lambda: list(note.entries.all()))(), [entity])

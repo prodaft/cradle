@@ -19,7 +19,7 @@ from teams.rules import can_set_user_access
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 
-from ..enums import AccessType
+from ..enums import ACCESS_RANK, AccessType
 from ..exceptions import AccessChangeNotAllowedException, AccessErrorCodes
 from ..models import Access
 from ..serializers import AccessSerializer
@@ -82,11 +82,16 @@ class UpdateAccess(APIView):
                     MessageNotification.objects.create(
                         user=updated_user, message=f'Your access to "{updated_entity.name}" was removed.'
                     )
-                else:
+                elif ACCESS_RANK[after] > ACCESS_RANK[before]:
                     AccessGrantedNotification.objects.create(
                         user=updated_user,
                         entity=updated_entity,
                         message=f'Your access to "{updated_entity.name}" was changed to {after.label}.',
+                    )
+                else:
+                    MessageNotification.objects.create(
+                        user=updated_user,
+                        message=f'Your access to "{updated_entity.name}" was lowered to {after.label}.',
                     )
 
         return Response({"access_type": access_type}, status=status.HTTP_200_OK)

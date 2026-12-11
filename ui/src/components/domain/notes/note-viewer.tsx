@@ -38,11 +38,12 @@ import {
 } from '@/components/ui/resizable';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
+import { triggerSessionExpiredOnce } from '@/contexts/query/query-client';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { apiKey, queryKeys } from '@/hooks/query';
 import {
-    getDisplayMessage,
     isLoadFailure,
+    isRetryableError,
     parseAPIError,
     parseQueryError,
 } from '@/lib/api';
@@ -56,6 +57,7 @@ import { cn, formatDateTime, pluralize } from '@/lib/utils';
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 import { PaperclipIcon, XIcon } from '@phosphor-icons/react';
+import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -233,18 +235,19 @@ export default function NoteViewer() {
 
     const relinkNote = useMutation({
         mutationFn: async (noteId: string) => {
-            const { error, response } = await fetchClient.POST(
+            const { data, error, response } = await fetchClient.POST(
                 '/notes/{note_id}/relink/',
                 { params: { path: { note_id: noteId } }, body: undefined },
             );
             if (error) throw { response, error };
+            return data;
         },
         meta: {
             invalidateQueries: [
                 { queryKey: queryKeys.notes.apiDetail(noteId) },
                 { queryKey: queryKeys.notes.apiList() },
             ],
-            successMessage: 'Note relinked successfully.',
+            successMessage: 'Relinking started.',
         },
     });
 
@@ -256,7 +259,7 @@ export default function NoteViewer() {
                 parsed.code !== 'UNAUTHENTICATED' &&
                 parsed.code !== 'SESSION_EXPIRED'
             ) {
-                toast.error(getDisplayMessage(parsed), { duration: 5000 });
+                toast.error(parsed.detail, { duration: 5000 });
             }
         });
     }, []);
@@ -375,23 +378,42 @@ export default function NoteViewer() {
 
     const shareToken = search.share;
     const joinedTokenRef = useRef<string | null>(null);
+    const [joinFailure, setJoinFailure] = useState<{
+        token: string;
+        error: unknown;
+    } | null>(null);
+    const [joinAttempt, setJoinAttempt] = useState(0);
     useEffect(() => {
         if (!shareToken || !noteId || joinedTokenRef.current === shareToken) return;
         joinedTokenRef.current = shareToken;
         void (async () => {
-            const { error, response } = await fetchClient.POST(
-                '/notes/{note_id}/shares/join/',
-                {
-                    params: { path: { note_id: noteId } },
-                    body: { token: shareToken },
-                },
-            );
-            if (error) {
-                const parsed = parseQueryError({ response, error });
+            let failure: unknown = null;
+            try {
+                const { error, response } = await fetchClient.POST(
+                    '/notes/{note_id}/shares/join/',
+                    {
+                        params: { path: { note_id: noteId } },
+                        body: { token: shareToken },
+                    },
+                );
+                if (error) failure = { response, error };
+            } catch (thrown) {
+                if (thrown instanceof SessionExpiredException) {
+                    triggerSessionExpiredOnce();
+                    return;
+                }
+                failure = thrown;
+            }
+            if (failure && isRetryableError(failure)) {
+                setJoinFailure({ token: shareToken, error: failure });
+                return;
+            }
+            if (failure) {
+                const parsed = parseQueryError(failure);
                 toast.error(
-                    parsed.code === 'SHARING_DISABLED'
-                        ? parsed.detail
-                        : 'This share link is invalid or no longer active.',
+                    parsed.isValidationError
+                        ? 'This share link is invalid or no longer active.'
+                        : parsed.detail,
                 );
             }
             const { share: _share, ...rest } = search;
@@ -401,7 +423,13 @@ export default function NoteViewer() {
                 replace: true,
             });
         })();
-    }, [shareToken, noteId, search, router, location.pathname]);
+    }, [shareToken, noteId, search, router, location.pathname, joinAttempt]);
+
+    const retryJoin = () => {
+        joinedTokenRef.current = null;
+        setJoinFailure(null);
+        setJoinAttempt((n) => n + 1);
+    };
 
     const {
         data: noteData,
@@ -684,7 +712,6 @@ export default function NoteViewer() {
     const relink = useCallback(() => {
         if (!noteId) return;
         relinkNote.mutate(noteId);
-        toast.info('Relinking note...');
     }, [noteId, relinkNote]);
 
     const exportReport = useCallback(() => {
@@ -883,6 +910,10 @@ export default function NoteViewer() {
             </div>
         );
     };
+
+    if (shareToken && joinFailure?.token === shareToken) {
+        return <LoadError error={joinFailure.error} onRetry={retryJoin} />;
+    }
 
     if (failed && !shareToken) {
         if (isRestricted) return <RestrictedNote noteId={noteId} />;
@@ -1120,8 +1151,7 @@ export default function NoteViewer() {
                         <DialogHeader>
                             <DialogTitle>About</DialogTitle>
                             <DialogDescription>
-                                Note metadata including creation date, author, and edit
-                                history.
+                                When this note was created and last edited, and by whom.
                             </DialogDescription>
                         </DialogHeader>
                         <FieldSet className='gap-3 pt-1'>

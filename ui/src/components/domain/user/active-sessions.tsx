@@ -19,7 +19,7 @@ import { queryKeys } from '@/hooks/query';
 import { useBulkAction } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
-import { type DataTableColumnDef } from '@/lib/data-table';
+import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
 import {
     EMPTY_SEARCH_STATE,
     sortToOrderBy,
@@ -82,16 +82,13 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
     const { rowSelection, setRowSelection, clearSelection } =
         usePageRowSelection(listQuery);
 
-    const { data: sessions, isPending } = $api.useQuery(
-        'get',
-        '/users/{user_id}/sessions/',
-        {
-            params: {
-                path: { user_id: userId },
-                query: listQuery,
-            },
+    const sessionsQuery = $api.useQuery('get', '/users/{user_id}/sessions/', {
+        params: {
+            path: { user_id: userId },
+            query: listQuery,
         },
-    );
+    });
+    const { data: sessions, isPending } = sessionsQuery;
     type SessionRow = components['schemas']['UserSession'];
     const rows: SessionRow[] = useMemo(() => sessions?.results ?? [], [sessions]);
 
@@ -306,7 +303,12 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
 
     return (
         <div className='w-full space-y-4'>
-            <DataTable table={table} showViewOptions isLoading={isPending}>
+            <DataTable
+                table={table}
+                {...tableLoadError(sessionsQuery)}
+                showViewOptions
+                isLoading={isPending}
+            >
                 <SearchInput
                     schema={SEARCH_SCHEMA}
                     value={searchState}
@@ -345,17 +347,17 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
             <ConfirmDialog
                 open={isRevokeOpen}
                 onOpenChange={setIsRevokeOpen}
-                title='Confirm Action'
+                title={revokeCount === 1 ? 'Revoke Session' : 'Revoke Sessions'}
                 description={
                     revokeCount === 1
                         ? isCurrentSession
-                            ? 'Are you sure you want to revoke this session? This is your current session and you will be logged out immediately.'
+                            ? 'Are you sure you want to revoke this session? This is your current session and you will be signed out immediately.'
                             : 'Are you sure you want to revoke this session? The device will be signed out and will need to sign in again.'
                         : isCurrentSession
-                          ? `Are you sure you want to revoke ${revokeCount} sessions? This includes your current session, so you will be logged out immediately.`
+                          ? `Are you sure you want to revoke ${revokeCount} sessions? This includes your current session, so you will be signed out immediately.`
                           : `Are you sure you want to revoke ${revokeCount} sessions? The devices will be signed out and will need to sign in again.`
                 }
-                confirmLabel='Confirm'
+                confirmLabel='Revoke'
                 variant='default'
                 onConfirm={() => {
                     const currentId = rows.find((row) => row.is_current)?.id;

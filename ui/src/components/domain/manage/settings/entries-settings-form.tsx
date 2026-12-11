@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -8,11 +9,10 @@ import {
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { getSuccessMessage } from '@/lib/api';
 import { HardDrivesIcon, TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useState } from 'react';
 
 export default function EntriesSettingsForm() {
     const propagateAccess = useMutation({
@@ -29,12 +29,7 @@ export default function EntriesSettingsForm() {
                 { queryKey: queryKeys.notes.apiList() },
                 ...invalidate(...queryKeys.knowledgeGraph.all()),
             ],
-            suppressNotification: true,
-        },
-        onSuccess: (response) => {
-            toast.success(
-                getSuccessMessage(response) || 'Action completed successfully!',
-            );
+            successMessage: 'Action completed successfully!',
         },
     });
 
@@ -53,22 +48,11 @@ export default function EntriesSettingsForm() {
                 ...invalidate(...queryKeys.knowledgeGraph.all()),
                 ...invalidate(...queryKeys.entities.all()),
             ],
-            suppressNotification: true,
-        },
-        onSuccess: (response) => {
-            toast.success(
-                getSuccessMessage(response) || 'Action completed successfully!',
-            );
+            successMessage: 'Action completed successfully!',
         },
     });
 
-    const propagate = () => {
-        propagateAccess.mutate();
-    };
-
-    const deleteHanging = () => {
-        deleteHangingArtifacts.mutate();
-    };
+    const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
     return (
         <div className='flex flex-col gap-6'>
@@ -93,7 +77,7 @@ export default function EntriesSettingsForm() {
                             variant='outline'
                             size='sm'
                             className='self-start md:self-center'
-                            onClick={propagate}
+                            onClick={() => propagateAccess.mutate()}
                             disabled={propagateAccess.isPending}
                         >
                             <HardDrivesIcon weight='bold' />
@@ -117,7 +101,7 @@ export default function EntriesSettingsForm() {
                             variant='destructive'
                             size='sm'
                             className='self-start md:self-center'
-                            onClick={deleteHanging}
+                            onClick={() => setIsDeleteConfirmOpen(true)}
                             disabled={deleteHangingArtifacts.isPending}
                         >
                             <TrashIcon weight='bold' />
@@ -126,6 +110,13 @@ export default function EntriesSettingsForm() {
                     </Field>
                 </FieldGroup>
             </div>
+            <ConfirmDialog
+                open={isDeleteConfirmOpen}
+                onOpenChange={setIsDeleteConfirmOpen}
+                title='Delete Hanging Artifacts'
+                description='Artifacts that nothing references (no notes, relations or aliases) will be deleted. This action cannot be undone.'
+                onConfirm={() => deleteHangingArtifacts.mutate()}
+            />
         </div>
     );
 }

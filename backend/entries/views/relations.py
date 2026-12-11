@@ -6,8 +6,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.exceptions import CoreErrorCodes, InvalidRequestException
-from core.openapi import get_error_responses, pagination_parameters
+from core.exceptions import InvalidRequestException
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_int_list_param
 
@@ -46,8 +46,7 @@ class RelationListView(APIView):
             **get_error_responses(
                 EntriesErrorCodes.RELATED_ENTRIES_REQUIRED,
                 EntriesErrorCodes.INVALID_RELATED_ENTRIES,
-                CoreErrorCodes.INVALID_PAGE_SIZE,
-                CoreErrorCodes.PAGE_SIZE_TOO_LARGE,
+                *PAGINATION_ERRORS,
             ),
         },
     )

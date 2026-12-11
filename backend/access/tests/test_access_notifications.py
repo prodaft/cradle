@@ -14,6 +14,7 @@ from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
 
 from ..enums import AccessType
+from ..models import Access
 
 
 class AccessNotificationTestCase(TestCase):
@@ -57,12 +58,46 @@ class AccessRequestNotificationTest(AccessNotificationTestCase):
         self.assertIn("first", send.call_args.kwargs["body"])
         self.assertIn("second", send.call_args.kwargs["body"])
 
-    def test_asking_again_before_it_is_read_does_not_notify_again(self, send):
-        self.request_access(self.first)
-        self.request_access(self.first)
+    def test_asking_again_before_it_is_read_answers_the_same_and_does_not_notify_again(self, send):
+        self.assertEqual(self.request_access(self.first).data["detail"], "Access request sent.")
+        response = self.request_access(self.first)
 
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.data["detail"], "Access request sent.")
         self.assertEqual(AccessRequestNotification.objects.filter(user=self.admin).count(), 1)
         send.assert_called_once()
+
+    def test_bulk_request_for_one_entity_with_access_says_this_entity(self, send):
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ_WRITE)
+
+        response = self.request_access(self.first)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data["detail"], "You already have read-write access to this entity.")
+
+    def test_nobody_to_ask_says_so(self, send):
+        self.admin.delete()
+
+        response = self.request_access(self.first)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data["detail"], "Nobody can grant this access yet.")
+        send.assert_not_called()
+
+    def test_asking_with_read_write_access_says_so(self, send):
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ_WRITE)
+        Access.objects.create(user=self.user, entity=self.second, access_type=AccessType.READ_WRITE)
+        response = self.request_access(self.first, self.second)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data["detail"], "You already have read-write access to these entities.")
+        single = self.client.post(
+            reverse("request_access", kwargs={"entity_id": self.first.id}), **self.headers(self.user)
+        )
+        self.assertEqual(single.status_code, 200, single.content)
+        self.assertEqual(single.data["detail"], "You already have read-write access to this entity.")
+        self.assertFalse(AccessRequestNotification.objects.exists())
+        send.assert_not_called()
 
     def test_asking_again_after_it_was_read_notifies(self, send):
         self.request_access(self.first)
@@ -105,6 +140,17 @@ class AccessUpdateNotificationTest(AccessNotificationTestCase):
         self.assertEqual(AccessGrantedNotification.objects.filter(user=self.user).count(), 1)
         removed = MessageNotification.objects.filter(user=self.user, type=MessageNotification.notification_type)
         self.assertEqual([n.message for n in removed], ['Your access to "first" was removed.'])
+        send.assert_not_called()
+
+    def test_lowering_access_is_not_reported_as_a_grant(self, send):
+        self.set_access(AccessType.READ_WRITE)
+        send.reset_mock()
+
+        self.set_access(AccessType.READ)
+
+        self.assertEqual(AccessGrantedNotification.objects.filter(user=self.user).count(), 1)
+        lowered = MessageNotification.objects.filter(user=self.user, type=MessageNotification.notification_type)
+        self.assertEqual([n.message for n in lowered], ['Your access to "first" was lowered to Read access.'])
         send.assert_not_called()
 
     def test_change_hidden_by_team_access_is_not_notified(self, send):
