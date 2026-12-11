@@ -28,7 +28,7 @@ from core.validators import (
 )
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_readable_entry
-from entries.models import Entry, Relation
+from entries.models import Relation
 from query.exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from query.filters import EntryFilter
 from query.utils import parse_query
@@ -127,11 +127,7 @@ class GraphPathFindView(APIView):
 
         edges = get_edges_for_paths(start, ends, request.user, min_date, max_date)
 
-        entry_ids = {edge.src for edge in edges} | {edge.dst for edge in edges}
-        entries = Entry.objects.filter(id__in=entry_ids).select_related("entry_class")
-        rows = [(edge.id, edge.src, edge.dst, edge.created_at, edge.last_seen_at) for edge in edges]
-
-        return Response(SubGraphSerializer.build(rows, entries), status=status.HTTP_200_OK)
+        return Response(SubGraphSerializer.from_edges(edges), status=status.HTTP_200_OK)
 
 
 @extend_schema(
