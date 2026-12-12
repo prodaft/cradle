@@ -1,0 +1,802 @@
+import { ActionBarButton } from '@/components/base/action-bar-controls/action-bar-controls';
+import PreviewTip from '@/components/base/preview/preview-tip';
+import { SearchInput } from '@/components/base/search-input/search-input';
+import type { StatusType } from '@/components/base/status-icon/status-icon';
+import { StatusTag, Tag } from '@/components/base/status-icon/status-tag';
+import {
+    ActionBar,
+    ActionBarClose,
+    ActionBarGroup,
+    ActionBarItem,
+    ActionBarSelection,
+    ActionBarSeparator,
+} from '@/components/custom/action-bar';
+import { ConfirmDialog } from '@/components/custom/confirm-dialog';
+import { DataTable } from '@/components/custom/data-table/data-table';
+import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { selectColumn } from '@/components/custom/data-table/data-table-select-column';
+import { TooltipHint } from '@/components/custom/tooltip';
+import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
+import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
+import OfflineIndicator from '@/components/feedback/offline-indicator';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useAuthState } from '@/hooks/auth/use-auth';
+import { queryKeys } from '@/hooks/query';
+import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
+import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useServerTable } from '@/hooks/use-server-table';
+import { truncateText } from '@/lib/dashboard';
+import {
+    type DataTableColumnDef,
+    type DataTableFeatures,
+    tableLoadError,
+} from '@/lib/data-table';
+import { parseMarkdownInline } from '@/lib/parser/parse';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import type { SearchState } from '@/lib/search-query/search-schema';
+import { formatDateTime, pluralize } from '@/lib/utils';
+import {
+    ArrowClockwiseIcon,
+    DotsThreeIcon,
+    ExportIcon,
+    LockIcon,
+    LockKeyOpenIcon,
+    PlusCircleIcon,
+    SparkleIcon,
+    TrashIcon,
+} from '@phosphor-icons/react';
+import { $api, fetchClient } from '@services/openapi/client';
+import type { components, operations } from '@services/openapi/schema';
+import { useRouter, useSearch } from '@tanstack/react-router';
+import { type CellContext, flexRender } from '@tanstack/react-table';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NotePreviewContent } from './note-preview-content';
+import {
+    NOTES_SEARCH_SCHEMA,
+    NOTES_SEARCH_SCHEMA_NO_FLEETING,
+    orderByFromUrl,
+} from './notes-list-search-schema';
+import { useRequestNoteAccess } from './use-request-note-access';
+
+type NoteListItem = components['schemas']['NoteListResponse'];
+type NoteRow = Extract<NoteListItem, { accessible: true }>;
+type NoteMetadata = { title?: string; description?: string };
+
+const RESTRICTED_VISIBLE_COLUMNS = new Set(['created_at', 'updated_at']);
+
+function RestrictedTitle() {
+    return (
+        <div className='flex items-center gap-2'>
+            <CensoredValue />
+            <Tag tone='neutral' detail="You don't have access to this note">
+                <LockIcon aria-hidden='true' className='size-3' />
+                Restricted
+            </Tag>
+        </div>
+    );
+}
+
+function RestrictedNoteActions({ noteId }: { noteId: string }) {
+    const requestAccess = useRequestNoteAccess();
+    return (
+        <div
+            className='text-right flex justify-end'
+            onClick={(e) => e.stopPropagation()}
+        >
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={
+                        <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            className='text-muted-foreground hover:text-foreground'
+                            aria-label='Actions'
+                        />
+                    }
+                >
+                    <DotsThreeIcon weight='bold' aria-hidden='true' />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                    <DropdownMenuItem
+                        onClick={() => requestAccess.mutate(noteId)}
+                        disabled={requestAccess.isPending || requestAccess.data?.sent}
+                    >
+                        <LockKeyOpenIcon weight='bold' />
+                        {requestAccess.data?.sent
+                            ? 'Access requested'
+                            : 'Request access'}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    );
+}
+
+function CensoredValue() {
+    return (
+        <TooltipHint label="Hidden: you don't have access to this note">
+            <span
+                role='img'
+                aria-label='Hidden'
+                className='inline-block h-3 w-20 rounded-sm bg-muted-foreground/25 align-middle'
+            />
+        </TooltipHint>
+    );
+}
+type OptimizedEntryResponse = components['schemas']['OptimizedEntryResponse'];
+
+type ListQuery = NonNullable<operations['notes_list']['parameters']['query']>;
+
+/**
+ * Props for `NotesTable`: fields sent to GET `/notes/` plus URL-scoped keys
+ * not present on the generated `notes_list` operation (until OpenAPI is updated).
+ */
+export type NotesTableQueryInput = Partial<Omit<ListQuery, 'linked_to'>> & {
+    linked_to?: number | string;
+    linked_to_exact_match?: boolean;
+    created_date_from?: string;
+    created_date_to?: string;
+    updated_date_from?: string;
+    updated_date_to?: string;
+};
+
+interface SearchField {
+    value: SearchState;
+    onApply: (state: SearchState) => void;
+}
+
+interface NotesTableProps {
+    scope: NotesTableQueryInput | null;
+    hideFleetingNotes?: boolean;
+    hideActionBar?: boolean;
+    search?: SearchField | null;
+    onCreateNote?: (() => void) | null;
+    onCount?: ((count: { current: number; total: number }) => void) | null;
+}
+
+export default function NotesTable({
+    scope,
+    hideFleetingNotes = false,
+    hideActionBar = false,
+    search: searchField = null,
+    onCreateNote = null,
+    onCount = null,
+}: NotesTableProps) {
+    const router = useRouter();
+    const search = useSearch({ strict: false }) as any;
+    const { isAdmin } = useAuthState();
+    const page = Number(search?.notes_page ?? 1) || 1;
+    const orderBy = orderByFromUrl(search ?? {});
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
+    const [isReportOpen, setIsReportOpen] = useState(false);
+    const [reportNotes, setReportNotes] = useState<
+        Array<{ id: string; title: string }>
+    >([]);
+    const [isEnrichOpen, setIsEnrichOpen] = useState(false);
+    const [enrichNotes, setEnrichNotes] = useState<
+        Array<{ id: string; title: string; entities: OptimizedEntryResponse[] }>
+    >([]);
+    const [isRelinkOpen, setIsRelinkOpen] = useState(false);
+    const [pendingRelinkIds, setPendingRelinkIds] = useState<string[]>([]);
+
+    const pageSize = Number(search?.notes_pagesize ?? 20) || 20;
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    const listQuery = useMemo((): ListQuery | null => {
+        if (!scope) return null;
+
+        const statuses = (scope.status ?? []).filter(
+            (slug) => !hideFleetingNotes || slug !== 'fleeting',
+        );
+        const apiStatus: ListQuery['status'] | undefined = statuses.length
+            ? statuses
+            : hideFleetingNotes
+              ? ['published']
+              : undefined;
+
+        return Object.fromEntries(
+            Object.entries({
+                page,
+                page_size: pageSize,
+                order_by: orderBy,
+                linked_to:
+                    scope.linked_to != null ? String(scope.linked_to) : undefined,
+                file: scope.file,
+                status: apiStatus,
+                search: scope.search,
+                include_restricted: scope.search ? true : undefined,
+                author: scope.author,
+                editor: scope.editor,
+                references: scope.references,
+                created_at_gte:
+                    dayStartIso(scope.created_date_from) ?? scope.created_at_gte,
+                created_at_lte:
+                    dayEndIso(scope.created_date_to) ?? scope.created_at_lte,
+                updated_at_gte:
+                    dayStartIso(scope.updated_date_from) ?? scope.updated_at_gte,
+                updated_at_lte:
+                    dayEndIso(scope.updated_date_to) ?? scope.updated_at_lte,
+                truncate: scope.truncate,
+            }).filter(([, v]) => v !== undefined),
+        ) as ListQuery;
+    }, [page, pageSize, scope, hideFleetingNotes, orderBy]);
+    const { rowSelection, setRowSelection, checkedIds, clearSelection } =
+        usePageRowSelection(listQuery);
+
+    const notesQuery = $api.useQuery(
+        'get',
+        '/notes/',
+        listQuery != null ? { params: { query: listQuery } } : undefined,
+        { enabled: scope != null && listQuery != null },
+    );
+    const { data: notesData, isLoading, isPaused } = notesQuery;
+
+    const rows = useMemo(() => notesData?.results ?? [], [notesData]);
+    const totalPages = notesData?.total_pages || 1;
+    const totalCount = notesData?.count || 0;
+
+    useEffect(() => {
+        if (onCount) {
+            onCount({ current: rows.length, total: totalCount });
+        }
+    }, [rows.length, totalCount, onCount]);
+
+    const { goToPage, changePageSize } = useSearchParamPaging('notes');
+
+    const relinkNotes = useBulkAction(
+        async (id) => {
+            const { error, response } = await fetchClient.POST(
+                '/notes/{note_id}/relink/',
+                {
+                    params: { path: { note_id: id } },
+                    body: undefined,
+                },
+            );
+            if (error) throw { response, error };
+        },
+        {
+            success: (n) => `Relinking ${pluralize(n, 'note')} in the background`,
+            partial: (done, failed) =>
+                `Relinking ${pluralize(done, 'note')}, ${failed} could not be started`,
+        },
+        {
+            meta: {
+                invalidateQueries: [
+                    { queryKey: queryKeys.notes.apiList() },
+                    { queryKey: queryKeys.notes.apiDetails() },
+                ],
+            },
+        },
+    );
+
+    const deleteNotes = useBulkDelete(
+        async (id) => {
+            const { error, response } = await fetchClient.DELETE('/notes/{note_id}/', {
+                params: { path: { note_id: id } },
+            });
+            if (error) throw { response, error };
+        },
+        { singular: 'note' },
+        {
+            meta: { invalidateQueries: [{ queryKey: queryKeys.notes.apiList() }] },
+        },
+    );
+
+    const confirmDelete = useCallback(
+        (item?: NoteRow) => {
+            if (item?.id) {
+                setPendingDeleteIds([String(item.id)]);
+                setIsDeleteOpen(true);
+                return;
+            }
+            if (checkedIds.length === 0) return;
+            setPendingDeleteIds(checkedIds);
+            setIsDeleteOpen(true);
+        },
+        [checkedIds],
+    );
+
+    const confirmRelink = useCallback(
+        (item?: NoteRow) => {
+            if (item?.id) {
+                setPendingRelinkIds([String(item.id)]);
+                setIsRelinkOpen(true);
+                return;
+            }
+            if (checkedIds.length === 0) return;
+            setPendingRelinkIds(checkedIds);
+            setIsRelinkOpen(true);
+        },
+        [checkedIds],
+    );
+
+    const renderPreview = useCallback((item: NoteRow) => {
+        return <NotePreviewContent note={item} />;
+    }, []);
+
+    const columns = useMemo<DataTableColumnDef<NoteRow>[]>(
+        () => [
+            selectColumn<NoteRow>(),
+            {
+                accessorKey: 'title',
+                id: 'title',
+                meta: { label: 'Note' },
+                header: 'Note',
+                cell: ({ row }) => {
+                    const item = row.original;
+                    const meta = item.metadata as NoteMetadata;
+                    const description = parseMarkdownInline(meta?.description);
+                    return (
+                        <PreviewTip
+                            content={renderPreview(item)}
+                            side='top'
+                            align='start'
+                            sideOffset={32}
+                            size='lg'
+                            openDelay={800}
+                        >
+                            <div
+                                className='flex w-md max-w-full cursor-pointer flex-col gap-0.5'
+                                onClick={() => {
+                                    if (item.id) {
+                                        router.navigate({
+                                            to: '/notes/$id',
+                                            params: { id: item.id.toString() },
+                                        });
+                                    }
+                                }}
+                            >
+                                <div className='flex min-w-0 items-center gap-2'>
+                                    <span className='truncate font-medium'>
+                                        {parseMarkdownInline(meta?.title) || '-'}
+                                    </span>
+                                    <StatusTag
+                                        status={
+                                            (item.fleeting
+                                                ? 'fleeting'
+                                                : item.status) as StatusType
+                                        }
+                                        detail={item.status_message}
+                                    />
+                                </div>
+                                {description && (
+                                    <span className='truncate text-xs text-muted-foreground'>
+                                        {description}
+                                    </span>
+                                )}
+                            </div>
+                        </PreviewTip>
+                    );
+                },
+            },
+            {
+                accessorKey: 'created_by',
+                id: 'author',
+                meta: { label: 'Author' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Author' />
+                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='truncate w-32'>
+                            {truncateText(item.created_by?.username || '', 16)}
+                        </div>
+                    );
+                },
+            },
+            {
+                accessorKey: 'updated_by',
+                id: 'editor',
+                meta: { label: 'Editor' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Editor' />
+                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='truncate w-32'>
+                            {truncateText(item.updated_by?.username || '', 16)}
+                        </div>
+                    );
+                },
+            },
+            {
+                accessorKey: 'created_at',
+                id: 'created_at',
+                meta: { label: 'Created At' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Created At' />
+                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
+                    );
+                },
+            },
+            {
+                accessorKey: 'updated_at',
+                id: 'updated_at',
+                meta: { label: 'Updated At' },
+                header: ({ column }) => (
+                    <DataTableColumnHeader column={column} label='Updated At' />
+                ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div className='w-36'>
+                            {formatDateTime(item.updated_at, '-')}
+                        </div>
+                    );
+                },
+            },
+            {
+                id: 'actions',
+                header: '',
+                size: 40,
+                minSize: 40,
+                maxSize: 40,
+                cell: ({ row }) => {
+                    const item = row.original;
+                    return (
+                        <div
+                            className='text-right flex justify-end'
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {item.id && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                        render={
+                                            <Button
+                                                variant='ghost'
+                                                size='icon-sm'
+                                                className='text-muted-foreground hover:text-foreground'
+                                                aria-label='Actions'
+                                            />
+                                        }
+                                    >
+                                        <DotsThreeIcon
+                                            weight='bold'
+                                            aria-hidden='true'
+                                        />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align='end'>
+                                        {isAdmin && (
+                                            <DropdownMenuItem
+                                                onClick={() => confirmRelink(item)}
+                                            >
+                                                <ArrowClockwiseIcon weight='bold' />
+                                                Relink
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuItem
+                                            onClick={() => {
+                                                setReportNotes([
+                                                    {
+                                                        id: String(item.id),
+                                                        title:
+                                                            (
+                                                                item.metadata as NoteMetadata
+                                                            )?.title ||
+                                                            item.title ||
+                                                            'Untitled',
+                                                    },
+                                                ]);
+                                                setIsReportOpen(true);
+                                            }}
+                                        >
+                                            <ExportIcon weight='bold' />
+                                            Export
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onClick={() => {
+                                                setEnrichNotes([
+                                                    {
+                                                        id: String(item.id),
+                                                        title:
+                                                            (
+                                                                item.metadata as NoteMetadata
+                                                            )?.title ||
+                                                            item.title ||
+                                                            'Untitled',
+                                                        entities: item.entities || [],
+                                                    },
+                                                ]);
+                                                setIsEnrichOpen(true);
+                                            }}
+                                        >
+                                            <SparkleIcon weight='bold' />
+                                            Enrich
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            variant='destructive'
+                                            onClick={() => confirmDelete(item)}
+                                        >
+                                            <TrashIcon weight='bold' />
+                                            Delete
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </div>
+                    );
+                },
+                enableSorting: false,
+            },
+        ],
+        [
+            router,
+            confirmRelink,
+            setReportNotes,
+            setIsReportOpen,
+            setEnrichNotes,
+            setIsEnrichOpen,
+            confirmDelete,
+            renderPreview,
+            isAdmin,
+        ],
+    );
+
+    const tableColumns = useMemo<DataTableColumnDef<NoteListItem>[]>(
+        () =>
+            columns.map((column) => ({
+                ...(column as unknown as DataTableColumnDef<NoteListItem>),
+                cell: (
+                    context: CellContext<DataTableFeatures, NoteListItem, unknown>,
+                ) => {
+                    const columnId = column.id ?? '';
+                    if (
+                        context.row.original.accessible ||
+                        RESTRICTED_VISIBLE_COLUMNS.has(columnId)
+                    ) {
+                        const noteContext = context as unknown as CellContext<
+                            DataTableFeatures,
+                            NoteRow,
+                            unknown
+                        >;
+                        return column.cell
+                            ? flexRender(column.cell, noteContext)
+                            : context.renderValue();
+                    }
+                    if (columnId === 'title') return <RestrictedTitle />;
+                    if (columnId === 'actions') {
+                        return (
+                            <RestrictedNoteActions noteId={context.row.original.id} />
+                        );
+                    }
+                    if (columnId === 'select') return null;
+                    return <CensoredValue />;
+                },
+            })),
+        [columns],
+    );
+
+    const table = useServerTable({
+        data: rows,
+        columns: tableColumns,
+        state: {
+            rowSelection,
+            columnPinning: {
+                start: [],
+                end: ['actions'],
+            },
+        },
+        getRowId: (row, index) => String(row.id ?? index),
+        onRowSelectionChange: setRowSelection,
+        page,
+        pageSize,
+        onPageChange: goToPage,
+        onPageSizeChange: changePageSize,
+        enableRowSelection: (row) => row.original.accessible,
+        pageCount: totalPages,
+        rowCount: notesData?.count,
+    });
+
+    const noteById = useMemo(() => {
+        const map = new Map<string, NoteRow>();
+        for (const item of rows) {
+            if (item.accessible && item.id) {
+                map.set(String(item.id), item);
+            }
+        }
+        return map;
+    }, [rows]);
+
+    const report = useCallback(() => {
+        if (checkedIds.length === 0) return;
+        const items = checkedIds.map((id) => {
+            const item = noteById.get(id);
+            return {
+                id,
+                title:
+                    (item?.metadata as NoteMetadata)?.title ||
+                    item?.title ||
+                    'Untitled',
+            };
+        });
+        setReportNotes(items);
+        setIsReportOpen(true);
+    }, [noteById, checkedIds]);
+
+    const enrich = useCallback(() => {
+        if (checkedIds.length === 0) return;
+        const items = checkedIds.map((id) => {
+            const item = noteById.get(id);
+            return {
+                id,
+                title:
+                    (item?.metadata as NoteMetadata)?.title ||
+                    item?.title ||
+                    'Untitled',
+                entities: item?.entities || [],
+            };
+        });
+        setEnrichNotes(items);
+        setIsEnrichOpen(true);
+    }, [noteById, checkedIds]);
+
+    return (
+        <>
+            <div ref={containerRef} className='flex flex-col space-y-4'>
+                {isPaused && (
+                    <div className='mb-4'>
+                        <OfflineIndicator />
+                    </div>
+                )}
+
+                <div className='grid grid-cols-1 gap-2'>
+                    <DataTable
+                        table={table}
+                        {...tableLoadError(notesQuery)}
+                        showViewOptions
+                        isLoading={isLoading}
+                        onRowClick={(item) =>
+                            router.navigate({ to: `/notes/${item.id}` as any })
+                        }
+                        getRowHref={(item) => `/notes/${item.id}`}
+                    >
+                        <div className='flex min-w-0 flex-1 items-center gap-2'>
+                            {onCreateNote && hideActionBar && (
+                                <ActionBarButton
+                                    tooltip='Create new note'
+                                    shortcut='Ctrl+N'
+                                    variant='circle'
+                                    icon={<PlusCircleIcon width={18} height={18} />}
+                                    iconActive={true}
+                                    onClick={onCreateNote}
+                                    disabled={isLoading}
+                                />
+                            )}
+                            {searchField && (
+                                <SearchInput
+                                    schema={
+                                        hideFleetingNotes
+                                            ? NOTES_SEARCH_SCHEMA_NO_FLEETING
+                                            : NOTES_SEARCH_SCHEMA
+                                    }
+                                    value={searchField.value}
+                                    onApply={searchField.onApply}
+                                    placeholder='Search notes...'
+                                />
+                            )}
+                        </div>
+                    </DataTable>
+                </div>
+            </div>
+            <ActionBar
+                open={checkedIds.length > 0}
+                onOpenChange={(open) => {
+                    if (!open) clearSelection();
+                }}
+            >
+                <ActionBarSelection>
+                    {pluralize(checkedIds.length, 'note')} selected
+                </ActionBarSelection>
+                <ActionBarSeparator />
+                <ActionBarGroup>
+                    {isAdmin && (
+                        <ActionBarItem
+                            onClick={() => confirmRelink()}
+                            disabled={
+                                isLoading ||
+                                rows.length === 0 ||
+                                checkedIds.length === 0
+                            }
+                        >
+                            <ArrowClockwiseIcon width={18} height={18} />
+                            Relink
+                        </ActionBarItem>
+                    )}
+                    <ActionBarItem
+                        onClick={report}
+                        disabled={
+                            isLoading || rows.length === 0 || checkedIds.length === 0
+                        }
+                    >
+                        <ExportIcon width={18} height={18} />
+                        Export
+                    </ActionBarItem>
+                    <ActionBarItem
+                        onClick={enrich}
+                        disabled={
+                            isLoading || rows.length === 0 || checkedIds.length === 0
+                        }
+                    >
+                        <SparkleIcon width={18} height={18} />
+                        Enrich
+                    </ActionBarItem>
+                    <ActionBarItem
+                        onClick={() => confirmDelete()}
+                        disabled={
+                            isLoading || rows.length === 0 || checkedIds.length === 0
+                        }
+                        className='text-destructive'
+                    >
+                        <TrashIcon width={18} height={18} />
+                        Delete
+                    </ActionBarItem>
+                </ActionBarGroup>
+                <ActionBarSeparator />
+                <ActionBarClose className='px-2 text-sm'>Clear</ActionBarClose>
+            </ActionBar>
+            <ConfirmDialog
+                open={isDeleteOpen}
+                onOpenChange={(open) => {
+                    setIsDeleteOpen(open);
+                    if (!open) setPendingDeleteIds([]);
+                }}
+                description={
+                    <>
+                        Are you sure you want to delete{' '}
+                        {pluralize(pendingDeleteIds.length, 'note')}? This action is
+                        irreversible.
+                    </>
+                }
+                onConfirm={() => {
+                    if (pendingDeleteIds.length > 0) {
+                        deleteNotes.mutate(pendingDeleteIds);
+                        setPendingDeleteIds([]);
+                    }
+                }}
+            />
+            <ReportGenerationDialog
+                open={isReportOpen}
+                onOpenChange={setIsReportOpen}
+                notes={reportNotes}
+            />
+            <EnrichmentRequestDialog
+                open={isEnrichOpen}
+                onOpenChange={setIsEnrichOpen}
+                notes={enrichNotes}
+            />
+            <ConfirmDialog
+                open={isRelinkOpen}
+                onOpenChange={setIsRelinkOpen}
+                title='Confirm Relinking'
+                description={
+                    <>
+                        Are you sure you want to relink{' '}
+                        {pluralize(pendingRelinkIds.length, 'note')}? This will
+                        reprocess the relationships between{' '}
+                        {pendingRelinkIds.length > 1 ? 'these notes' : 'this note'} and
+                        entities.
+                    </>
+                }
+                confirmLabel='Relink'
+                variant='default'
+                onConfirm={() => relinkNotes.mutate(pendingRelinkIds)}
+            />
+        </>
+    );
+}

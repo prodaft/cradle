@@ -1,0 +1,548 @@
+import {
+    SettingsHeaderActionsPortal,
+    SettingsSaveButton,
+} from '@/components/base/settings-header-actions/settings-header-actions';
+import { MultiCombobox } from '@/components/custom/combobox';
+import { SelectContent } from '@/components/custom/select';
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { invalidate, queryKeys } from '@/hooks/query';
+import { setFormFieldErrors } from '@/lib/api';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {} from '@phosphor-icons/react';
+import { fetchClient } from '@services/openapi/client';
+import { fetchNdjson } from '@services/openapi/ndjson-stream';
+import type { components } from '@services/openapi/schema';
+import { useMutation } from '@tanstack/react-query';
+import startCase from 'lodash/startCase';
+import { useEffect, useId, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import * as z from 'zod';
+
+interface EnrichmentSettingsFormProps {
+    enricher: components['schemas']['EnrichmentSettings'];
+}
+
+type PatchedEnrichmentSettingsRequest =
+    components['schemas']['PatchedEnrichmentSettingsRequest'];
+
+interface FormField {
+    type: 'string' | 'number' | 'choice' | 'options' | 'boolean' | 'url';
+    required?: boolean;
+    options?: string[];
+    description?: string;
+}
+
+interface FormFields {
+    [key: string]: FormField;
+}
+
+const createEnrichmentSchema = (form_fields: FormFields) => {
+    const settingsShape = Object.entries(form_fields || {}).reduce(
+        (acc, [key, field]) => {
+            let validator: z.ZodType = z.string();
+
+            if (field.type === 'number') {
+                validator = z.coerce.number();
+            } else if (field.type === 'boolean') {
+                validator = z.boolean();
+            } else if (field.type === 'url') {
+                const urlValidator = z.url({ error: `${key} must be a valid URL` });
+                validator = field.required
+                    ? urlValidator
+                    : z.union([z.literal(''), urlValidator]);
+            }
+
+            if (field.required) {
+                if (
+                    field.type === 'string' ||
+                    field.type === 'choice' ||
+                    field.type === 'options' ||
+                    field.type === 'url'
+                ) {
+                    validator = (validator as z.ZodString).min(1, {
+                        error: `${key} is required`,
+                    });
+                } else if (field.type === 'number') {
+                    validator = (validator as z.ZodNumber).min(0, {
+                        error: `${key} is required`,
+                    });
+                }
+            }
+
+            acc[key] = validator;
+            return acc;
+        },
+        {} as Record<string, z.ZodType>,
+    );
+
+    return z.object({
+        for_eclasses: z
+            .array(z.object({ value: z.string(), label: z.string() }))
+            .default([]),
+        enabled: z.boolean().default(false),
+        id: z.string().optional(),
+        settings: z.object(settingsShape),
+    });
+};
+
+export default function EnrichmentSettingsForm({
+    enricher,
+}: EnrichmentSettingsFormProps) {
+    const formId = useId();
+    const enricherType = enricher.enricher_type ?? '';
+    const fetchClasses = useMutation({
+        mutationFn: async (q: string) => {
+            const results = await fetchNdjson({
+                path: '/entry-classes/stream/',
+                params: {
+                    query: {
+                        search: q || undefined,
+                    },
+                },
+            });
+            return results.map((entry) => ({
+                value: entry.subtype,
+                label: entry.subtype,
+            }));
+        },
+        meta: {
+            suppressNotification: true,
+        },
+    });
+
+    const saveSettings = useMutation({
+        mutationFn: async (formatted_data: PatchedEnrichmentSettingsRequest) => {
+            const { error, response } = await fetchClient.PATCH(
+                '/enrichers/{enricher_type}/',
+                {
+                    params: { path: { enricher_type: enricherType } },
+                    body: formatted_data,
+                },
+            );
+            if (error) throw { response, error };
+        },
+        onError: (error) => setFormFieldErrors(error, form.setError, ['enabled']),
+        meta: {
+            successMessage: 'Enrichment settings saved successfully',
+            invalidateQueries: invalidate(
+                queryKeys.enrichment.enrichers.list(),
+                queryKeys.enrichment.enrichers.details(),
+            ),
+        },
+    });
+    const [validationSchema, setValidationSchema] = useState(
+        createEnrichmentSchema({}),
+    );
+    const form = useForm<z.infer<ReturnType<typeof createEnrichmentSchema>>>({
+        resolver: ((values, context, options) =>
+            zodResolver(validationSchema)(values, context, options)) as any,
+        defaultValues: {
+            for_eclasses: [],
+            enabled: false,
+            settings: {},
+        },
+    });
+
+    const {
+        control,
+        reset,
+        formState: { isSubmitting, isDirty },
+    } = form;
+
+    useEffect(() => {
+        const formFields = (enricher.form_fields ?? {}) as FormFields;
+        const savedSettings = (enricher.settings ?? {}) as Record<
+            string,
+            string | number | boolean | undefined
+        >;
+        setValidationSchema(createEnrichmentSchema(formFields));
+
+        const initialSettings: Record<string, string | number | boolean> = {};
+        Object.entries(formFields).forEach(([key, field]) => {
+            if (field.type === 'boolean') {
+                initialSettings[key] = savedSettings[key] ?? false;
+            } else {
+                initialSettings[key] = savedSettings[key] ?? '';
+            }
+        });
+
+        const eclassesDetail = enricher.for_eclasses ?? [];
+        const formattedEclasses = eclassesDetail.map((eclass) => ({
+            value: eclass.subtype,
+            label: eclass.subtype,
+        }));
+
+        const values = {
+            for_eclasses: formattedEclasses,
+            enabled: enricher.enabled || false,
+            settings: initialSettings,
+            id: enricher.id,
+        };
+        reset(values);
+    }, [enricher, reset]);
+
+    const formFields = (enricher.form_fields ?? {}) as FormFields;
+
+    const onSubmit = async (
+        values: z.infer<ReturnType<typeof createEnrichmentSchema>>,
+    ) => {
+        const { for_eclasses, ...rest } = values;
+        const formatted_data = {
+            ...rest,
+            for_eclass_subtypes: for_eclasses?.map((item) => item.value),
+        };
+        await saveSettings.mutateAsync(formatted_data);
+    };
+
+    const renderSettingsFields = () => {
+        const entries = Object.entries(formFields);
+        return entries.map(([key, field], index) => {
+            const label = (
+                <>
+                    {startCase(key)}
+                    {field.required && <span className='text-destructive ml-1'>*</span>}
+                </>
+            );
+
+            const content = (
+                <div>
+                    {field.type === 'boolean' ? (
+                        <Controller
+                            control={control}
+                            name={`settings.${key}` as any}
+                            render={({ field: controllerField, fieldState }) => (
+                                <Field
+                                    orientation='responsive'
+                                    data-invalid={fieldState.invalid}
+                                >
+                                    <FieldContent>
+                                        <FieldLabel htmlFor={`settings.${key}`}>
+                                            {label}
+                                        </FieldLabel>
+                                        {field.description && (
+                                            <FieldDescription>
+                                                {field.description}
+                                            </FieldDescription>
+                                        )}
+                                    </FieldContent>
+                                    <Switch
+                                        id={`settings.${key}`}
+                                        name={controllerField.name}
+                                        checked={controllerField.value ?? false}
+                                        onCheckedChange={controllerField.onChange}
+                                        className='self-start md:self-center'
+                                        aria-invalid={fieldState.invalid}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? `settings.${key}-error`
+                                                : undefined
+                                        }
+                                    />
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </Field>
+                            )}
+                        />
+                    ) : field.type === 'choice' || field.type === 'options' ? (
+                        <Controller
+                            control={control}
+                            name={`settings.${key}`}
+                            render={({ field: controllerField, fieldState }) => {
+                                const options = field.options || [];
+                                const stringValue =
+                                    (typeof controllerField.value === 'string'
+                                        ? controllerField.value
+                                        : '') ?? '';
+                                return (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor={`settings.${key}`}>
+                                                {label}
+                                            </FieldLabel>
+                                            {field.description && (
+                                                <FieldDescription>
+                                                    {field.description}
+                                                </FieldDescription>
+                                            )}
+                                        </FieldContent>
+                                        <div className='w-72 shrink-0 self-start md:self-center'>
+                                            <Select
+                                                value={stringValue}
+                                                onValueChange={controllerField.onChange}
+                                            >
+                                                <SelectTrigger
+                                                    className='w-full'
+                                                    id={`settings.${key}`}
+                                                    aria-invalid={fieldState.invalid}
+                                                    aria-describedby={
+                                                        fieldState.invalid
+                                                            ? `settings.${key}-error`
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <SelectValue
+                                                        placeholder={`Select ${startCase(key)}...`}
+                                                    />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {options.map((opt) => (
+                                                        <SelectItem
+                                                            key={opt}
+                                                            value={opt}
+                                                        >
+                                                            {opt}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        {fieldState.invalid && (
+                                            <FieldError className='text-sm mt-1'>
+                                                {fieldState.error?.message}
+                                            </FieldError>
+                                        )}
+                                    </Field>
+                                );
+                            }}
+                        />
+                    ) : field.type === 'url' ? (
+                        <Controller
+                            control={control}
+                            name={`settings.${key}` as any}
+                            render={({ field: controllerField, fieldState }) => (
+                                <Field
+                                    orientation='responsive'
+                                    data-invalid={fieldState.invalid}
+                                >
+                                    <FieldContent>
+                                        <FieldLabel htmlFor={`settings.${key}`}>
+                                            {label}
+                                        </FieldLabel>
+                                        {field.description && (
+                                            <FieldDescription>
+                                                {field.description}
+                                            </FieldDescription>
+                                        )}
+                                    </FieldContent>
+                                    <Input
+                                        {...controllerField}
+                                        id={`settings.${key}`}
+                                        type='url'
+                                        className='w-64 shrink-0 self-start md:self-center'
+                                        value={(controllerField.value as string) ?? ''}
+                                        onChange={(e) =>
+                                            controllerField.onChange(e.target.value)
+                                        }
+                                        aria-invalid={fieldState.invalid}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? `settings.${key}-error`
+                                                : undefined
+                                        }
+                                    />
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </Field>
+                            )}
+                        />
+                    ) : (
+                        <Controller
+                            control={control}
+                            name={`settings.${key}` as any}
+                            render={({ field: controllerField, fieldState }) => (
+                                <Field
+                                    orientation='responsive'
+                                    data-invalid={fieldState.invalid}
+                                >
+                                    <FieldContent>
+                                        <FieldLabel htmlFor={`settings.${key}`}>
+                                            {label}
+                                        </FieldLabel>
+                                        {field.description && (
+                                            <FieldDescription>
+                                                {field.description}
+                                            </FieldDescription>
+                                        )}
+                                    </FieldContent>
+                                    <Input
+                                        {...controllerField}
+                                        id={`settings.${key}`}
+                                        type={
+                                            field.type === 'number' ? 'number' : 'text'
+                                        }
+                                        className='w-64 shrink-0 self-start md:self-center'
+                                        value={
+                                            (controllerField.value as
+                                                string | number) ?? ''
+                                        }
+                                        onChange={(e) =>
+                                            controllerField.onChange(e.target.value)
+                                        }
+                                        aria-invalid={fieldState.invalid}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? `settings.${key}-error`
+                                                : undefined
+                                        }
+                                    />
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </Field>
+                            )}
+                        />
+                    )}
+                </div>
+            );
+            return (
+                <div key={key} className='space-y-4'>
+                    {content}
+                    {index < entries.length - 1 && (
+                        <Separator data-orientation='horizontal' role='none' />
+                    )}
+                </div>
+            );
+        });
+    };
+
+    return (
+        <>
+            <SettingsHeaderActionsPortal>
+                <SettingsSaveButton
+                    isDirty={isDirty}
+                    saving={isSubmitting}
+                    form={formId}
+                />
+            </SettingsHeaderActionsPortal>
+            <form id={formId} onSubmit={form.handleSubmit(onSubmit)}>
+                <div className='flex flex-col gap-6'>
+                    {/* General Information */}
+                    <FieldSet id='general'>
+                        <div className='space-y-4'>
+                            <FieldLegend className='mb-0'>
+                                General Information
+                            </FieldLegend>
+                            <Separator className='mt-4' />
+                        </div>
+                        <FieldGroup className='gap-4'>
+                            <Controller
+                                name='enabled'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor='enabled'>
+                                                Enabled
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Enable or disable this enrichment source
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <Switch
+                                            id='enabled'
+                                            name={field.name}
+                                            checked={field.value ?? false}
+                                            onCheckedChange={field.onChange}
+                                            className='self-start md:self-center'
+                                            aria-invalid={fieldState.invalid}
+                                            aria-describedby={
+                                                fieldState.invalid
+                                                    ? 'enabled-error'
+                                                    : undefined
+                                            }
+                                        />
+                                        {fieldState.invalid && (
+                                            <FieldError className='text-sm mt-1'>
+                                                {fieldState.error?.message}
+                                            </FieldError>
+                                        )}
+                                    </Field>
+                                )}
+                            />
+
+                            <Separator />
+
+                            <Controller
+                                name='for_eclasses'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor='for_eclasses'>
+                                                Entry Classes
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Entry classes to apply this enrichment
+                                                to
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <div className='w-64 shrink-0 self-start md:self-center'>
+                                            <MultiCombobox
+                                                value={field.value ?? []}
+                                                placeholder='Select entry classes...'
+                                                searchOnOpen
+                                                onSearch={fetchClasses.mutateAsync}
+                                                onChange={field.onChange}
+                                                emptyText='No entry classes found'
+                                                inputProps={{ id: 'for_eclasses' }}
+                                            />
+                                        </div>
+                                        {fieldState.invalid && (
+                                            <FieldError className='text-sm mt-1'>
+                                                {fieldState.error?.message}
+                                            </FieldError>
+                                        )}
+                                    </Field>
+                                )}
+                            />
+                        </FieldGroup>
+                    </FieldSet>
+
+                    {Object.keys(formFields).length > 0 && (
+                        <FieldSet id='settings'>
+                            <div className='space-y-4'>
+                                <FieldLegend className='mb-0'>
+                                    Enrichment Parameters
+                                </FieldLegend>
+                                <Separator className='mt-4' />
+                            </div>
+                            <FieldGroup className='gap-4'>
+                                {renderSettingsFields()}
+                            </FieldGroup>
+                        </FieldSet>
+                    )}
+                </div>
+            </form>
+        </>
+    );
+}

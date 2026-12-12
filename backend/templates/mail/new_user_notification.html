@@ -1,14 +1,24 @@
 {% extends "mail/base_email.html" %}
 
 {% block content %}
+    {% if new_user.is_active %}
+    <h2>New User Registered</h2>
+    <p>Hello <strong>{{ admin.username }}</strong>,</p>
+    <p>A new user has created an account in CRADLE. The account is already active:</p>
+    {% else %}
     <h2>New User Awaiting Activation</h2>
     <p>Hello <strong>{{ admin.username }}</strong>,</p>
     <p>A new user has created an account in CRADLE and is awaiting your approval:</p>
+    {% endif %}
     <ul>
       <li><strong>Username:</strong> {{ new_user.username }}</li>
       <li><strong>Email:</strong> {{ new_user.email }}</li>
     </ul>
+    {% if new_user.is_active %}
+    <p>You can review this user by opening their account:</p>
+    {% else %}
     <p>Please activate this user by editing their account:</p>
+    {% endif %}
     <p style="text-align:center;">
       <a class="button" href="{{ activate_url }}" target="_blank">Edit Account</a>
     </p>

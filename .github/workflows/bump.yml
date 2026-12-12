@@ -18,10 +18,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Git config
         run: |
@@ -60,7 +60,7 @@ jobs:
       - name: Bump version
         id: bump
         if: steps.determine_bump.outputs.bump_type != 'none'
-        uses: callowayproject/bump-my-version@master
+        uses: callowayproject/bump-my-version@1.8.7
         env:
           BUMPVERSION_TAG: "true"
         with:

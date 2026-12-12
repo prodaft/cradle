@@ -1,0 +1,71 @@
+import { sentryVitePlugin } from '@sentry/vite-plugin';
+import tailwindcss from '@tailwindcss/vite';
+import { tanstackRouter } from '@tanstack/router-plugin/vite';
+import react from '@vitejs/plugin-react';
+import { execSync } from 'child_process';
+import dns from 'dns';
+import { readFileSync } from 'fs';
+import path from 'path';
+import { visualizer } from 'rollup-plugin-visualizer';
+import { defineConfig, loadEnv } from 'vite';
+
+dns.setDefaultResultOrder('verbatim');
+
+function git(args: string): string {
+    try {
+        return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] })
+            .toString()
+            .trim();
+    } catch {
+        return '';
+    }
+}
+
+const appVersion: string = JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf-8'),
+).version;
+const gitBranch = (
+    process.env.GIT_BRANCH ?? git('rev-parse --abbrev-ref HEAD')
+).replace(/^HEAD$/, '');
+const gitCommit = (process.env.GIT_COMMIT || git('rev-parse HEAD')).slice(0, 8);
+const gitRef = gitCommit && (gitBranch ? `${gitBranch}@${gitCommit}` : gitCommit);
+const appVersionLabel = `v${appVersion}${gitRef ? ` · ${gitRef}` : ''}`;
+
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), '');
+    const sentryAuthToken = env.SENTRY_AUTH_TOKEN || process.env.SENTRY_AUTH_TOKEN;
+    const sentryOrg = env.SENTRY_ORG || process.env.SENTRY_ORG;
+    const sentryProject = env.SENTRY_PROJECT || process.env.SENTRY_PROJECT;
+    const sentryUpload = Boolean(sentryAuthToken && sentryOrg && sentryProject);
+
+    return {
+        base: '/',
+        cacheDir: '.vite-cache',
+        plugins: [
+            tanstackRouter({ autoCodeSplitting: true }),
+            tailwindcss(),
+            react(),
+            ...(process.env.ANALYZE === '1' ? [visualizer()] : []),
+            ...(sentryUpload
+                ? [
+                      sentryVitePlugin({
+                          org: sentryOrg,
+                          project: sentryProject,
+                          authToken: sentryAuthToken,
+                          sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+                      }),
+                  ]
+                : []),
+        ],
+        build: { sourcemap: sentryUpload ? 'hidden' : false },
+        define: {
+            __APP_VERSION_LABEL__: JSON.stringify(appVersionLabel),
+        },
+        server: {
+            host: env.CRADLE_DEV_HOST || 'localhost',
+            port: 5173,
+            strictPort: true,
+        },
+        resolve: { tsconfigPaths: true },
+    };
+});

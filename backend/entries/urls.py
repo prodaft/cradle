@@ -1,47 +1,47 @@
-from django.urls import path
+"""URL routing for the entries app, mounted at the API root: entries, entry classes, entities and relations."""
 
+from django.urls import include, path
 
-from .views import entry_view
-from .views import entity_views
-from .views import entry_class_views
-from .views import relation_view
-from .views import enrich_view
+from access.views.request_access import RequestEntitiesAccess
+
+from .views import entities, entries, entry_classes, relations, streams
 
 urlpatterns = [
+    path("entries/", entries.EntryView.as_view(), name="entry_create"),
+    path("entries/<int:entry_id>/", entries.EntryDetailView.as_view(), name="entry_detail"),
     path(
-        "entry_classes/",
-        entry_class_views.EntryClassList.as_view(),
+        "entry-classes/stream/",
+        streams.EntryClassListStreamView.as_view(),
+        name="entry_class_list_stream",
+    ),
+    path(
+        "entry-classes/",
+        entry_classes.EntryClassList.as_view(),
         name="entry_class_list",
     ),
     path(
-        "entry_classes/<path:class_subtype>/",
-        entry_class_views.EntryClassDetail.as_view(),
-        name="entry_class_detail",
-    ),
-    path("entities/", entity_views.EntityList.as_view(), name="entity_list"),
-    path(
-        "entities/<int:entity_id>/",
-        entity_views.EntityDetail.as_view(),
-        name="entity_detail",
-    ),
-    path(
-        "next_name/<path:class_subtype>/",
-        entry_class_views.NextName.as_view(),
+        "entry-classes/<path:class_subtype>/next-name/",
+        entry_classes.NextName.as_view(),
         name="next_name",
     ),
-    path("entries/", entry_view.EntryView.as_view(), name="entry-list-create"),
     path(
-        "entries/<uuid:id>/", entry_view.EntryDetailView.as_view(), name="entry-detail"
-    ),
-    path("relations/", relation_view.RelationListView.as_view(), name="relation-list"),
-    path(
-        "relations/<uuid:relation_id>/",
-        relation_view.RelationDetailView.as_view(),
-        name="relation-detail",
+        "entry-classes/<path:class_subtype>/",
+        entry_classes.EntryClassDetail.as_view(),
+        name="entry_class_detail",
     ),
     path(
-        "entries/<int:entry_id>/enrich/",
-        enrich_view.EntryEnrichersView.as_view(),
-        name="entry-enrichers",
+        "entities/stream/",
+        streams.EntityListStreamView.as_view(),
+        name="entity_list_stream",
     ),
+    path("entities/", entities.EntityList.as_view(), name="entity_list"),
+    path("entities/access/requests/", RequestEntitiesAccess.as_view(), name="request_entities_access"),
+    path(
+        "entities/<int:entity_id>/",
+        entities.EntityDetail.as_view(),
+        name="entity_detail",
+    ),
+    path("entities/<int:entity_id>/", include("access.entity_urls")),
+    path("entities/<int:entity_id>/", include("teams.entity_urls")),
+    path("relations/", relations.RelationListView.as_view(), name="relation_list"),
 ]
