@@ -61,26 +61,11 @@ export default defineConfig(({ mode }) => {
         define: {
             __APP_VERSION_LABEL__: JSON.stringify(appVersionLabel),
         },
-        server: { port: 5173 },
-        resolve: {
-            tsconfigPaths: true,
-            dedupe: [
-                '@codemirror/state',
-                '@codemirror/view',
-                '@codemirror/language',
-                '@codemirror/commands',
-                '@codemirror/autocomplete',
-                '@codemirror/search',
-                '@codemirror/lint',
-                '@codemirror/lang-markdown',
-                '@codemirror/lang-yaml',
-                '@codemirror/collab',
-                '@codemirror/language-data',
-                '@lezer/common',
-                '@lezer/highlight',
-                '@lezer/lr',
-                '@lezer/markdown',
-            ],
+        server: {
+            host: env.CRADLE_DEV_HOST || 'localhost',
+            port: 5173,
+            strictPort: true,
         },
+        resolve: { tsconfigPaths: true },
     };
 });

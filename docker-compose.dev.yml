@@ -6,7 +6,7 @@ services:
     command: postgres -c log_statement=all
     restart: unless-stopped
     ports:
-      - "127.0.0.1:5432:5432"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:5432:5432"
     environment:
       POSTGRES_DB: cradle
       POSTGRES_USER: cradle
@@ -23,7 +23,7 @@ services:
     image: redis:8-alpine
     restart: unless-stopped
     ports:
-      - "127.0.0.1:6379:6379"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -37,8 +37,8 @@ services:
     restart: unless-stopped
     hostname: rabbitmq
     ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:5672:5672"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: cradle
       RABBITMQ_DEFAULT_PASS: cradle
@@ -56,8 +56,8 @@ services:
     command: server --console-address ":9001" /data
     restart: unless-stopped
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:9000:9000"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:9001:9001"
     environment:
       MINIO_ROOT_USER: admin
       MINIO_ROOT_PASSWORD: cradle_minio
@@ -76,7 +76,7 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@cradle.sh
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - "127.0.0.1:5050:80"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:5050:80"
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,8 +90,9 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: admin
       KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_HTTPS: "false"
+      CRADLE_DEV_HOST: ${CRADLE_DEV_HOST:-localhost}
     ports:
-      - "127.0.0.1:8081:8080"
+      - "${CRADLE_DEV_HOST:-127.0.0.1}:8081:8080"
     volumes:
       - ./docker/keycloak-realm.json:/opt/keycloak/data/import/realm.json:ro
 
