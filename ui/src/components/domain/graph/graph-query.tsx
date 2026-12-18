@@ -1,10 +1,16 @@
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { XIcon } from 'lucide-react';
-import { type RefObject, ComponentType } from 'react';
+import {
+    type Dispatch,
+    type RefObject,
+    type SetStateAction,
+    ComponentType,
+} from 'react';
 import type { GraphSigma } from './graph';
+import type { GraphConfig } from './graph-config';
 import GraphControl from './graph-control';
-import { type Edge, type EdgeRelation, type Node } from './graph-filter-utils';
+import { type Edge, type GraphEdge, type Node } from './graph-filter-utils';
 
 interface Entry {
     id: string;
@@ -21,7 +27,7 @@ interface FetchProgress {
 }
 
 interface SearchComponentProps {
-    addEdges: (edges: EdgeRelation[]) => void;
+    addEdges: (edges: GraphEdge[]) => void;
     addNodes: (nodes: Node[]) => void;
     onLoadingChange?: (isLoading: boolean) => void;
     onFetchProgressChange?: (progress: FetchProgress | null) => void;
@@ -39,12 +45,13 @@ interface GraphQueryProps {
     setDisabledTypes: (
         types: Set<string> | ((prev: Set<string>) => Set<string>),
     ) => void;
-    config: any;
-    setConfig: (config: any) => void;
+    config: GraphConfig;
+    setConfig: Dispatch<SetStateAction<GraphConfig>>;
+    large: boolean;
     SearchComponent: ComponentType<SearchComponentProps>;
-    addEdges: (edges: EdgeRelation[]) => void;
+    addEdges: (edges: GraphEdge[]) => void;
     addNodes: (nodes: Node[]) => void;
-    addBoth?: (nodes: Node[], edges: EdgeRelation[]) => void;
+    addBoth?: (nodes: Node[], edges: GraphEdge[]) => void;
     nodes: Node[];
     edges: Edge[];
     activePanel: 'explorer' | 'display' | 'filters';
@@ -64,6 +71,7 @@ export default function GraphQuery({
     setDisabledTypes,
     config,
     setConfig,
+    large,
     SearchComponent,
     addEdges,
     addNodes,
@@ -82,6 +90,7 @@ export default function GraphQuery({
     const settingsProps = {
         config,
         setConfig,
+        large,
     };
 
     const panelTitle =

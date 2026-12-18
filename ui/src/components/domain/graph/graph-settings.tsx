@@ -6,44 +6,38 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InfoIcon } from '@phosphor-icons/react';
-
-interface GraphConfig {
-    nodeRadiusCoefficient: number;
-    linkWidthCoefficient: number;
-    showLinks?: boolean;
-    curvedLinks?: boolean;
-    simulationGravity: number;
-    simulationRepulsion: number;
-    simulationLinkSpring: number;
-    simulationLinkDistance: number;
-    simulationFriction: number;
-    simulationCluster: number;
-}
-
-const PRESET: Partial<GraphConfig> = {
-    // Spread out + untangle for dense graphs - optimized for minimal overlaps
-    simulationGravity: 0.15,
-    simulationRepulsion: 0,
-    simulationLinkSpring: 0.6,
-    simulationLinkDistance: 16,
-    simulationFriction: 0.75,
-};
+import { useState, type Dispatch, type SetStateAction } from 'react';
+import { DEFAULT_GRAPH_CONFIG, type GraphConfig } from './graph-config';
 
 /** Base UI passes a bare number for single-thumb pointer changes even when `value` is an array. */
 function sliderValue(values: number | readonly number[]): number | undefined {
     return typeof values === 'number' ? values : values[0];
 }
 
-interface GraphSettingsProps {
+export interface GraphSettingsProps {
     config: GraphConfig;
-    setConfig: (config: GraphConfig | ((prev: GraphConfig) => GraphConfig)) => void;
+    setConfig: Dispatch<SetStateAction<GraphConfig>>;
+    /** The graph is large (see isLargeGraph): Link Width applies once its slider is let go, as it redraws every link. */
+    large: boolean;
 }
 
-export default function GraphSettings({ config, setConfig }: GraphSettingsProps) {
+export default function GraphSettings({
+    config,
+    setConfig,
+    large,
+}: GraphSettingsProps) {
+    /** Link Width while its slider is held on a large graph, not applied yet. */
+    const [heldLinkWidth, setHeldLinkWidth] = useState<number | null>(null);
+    const linkWidth = heldLinkWidth ?? config.linkWidthCoefficient;
+
     const applyPreset = () => {
+        const { simulationGravity, simulationRepulsion, simulationFriction } =
+            DEFAULT_GRAPH_CONFIG;
         setConfig((prev) => ({
             ...prev,
-            ...PRESET,
+            simulationGravity,
+            simulationRepulsion,
+            simulationFriction,
         }));
     };
 
@@ -67,24 +61,6 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
             key: 'simulationRepulsion' as keyof GraphConfig,
         },
         {
-            label: 'Link Strength',
-            description: 'How strongly edges pull nodes together',
-            value: config.simulationLinkSpring,
-            min: 0,
-            max: 2,
-            step: 0.01,
-            key: 'simulationLinkSpring' as keyof GraphConfig,
-        },
-        {
-            label: 'Link Distance',
-            description: 'Preferred distance between connected nodes',
-            value: config.simulationLinkDistance,
-            min: 1,
-            max: 20,
-            step: 1,
-            key: 'simulationLinkDistance' as keyof GraphConfig,
-        },
-        {
             label: 'Friction',
             description: 'Resistance to movement',
             value: config.simulationFriction,
@@ -101,7 +77,6 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                 <TabsList className='flex-nowrap overflow-x-auto overflow-y-hidden w-full md:w-fit min-w-0 justify-start md:justify-center [&>button]:shrink-0 [&>button]:flex-none'>
                     <TabsTrigger value='appearance'>Appearance</TabsTrigger>
                     <TabsTrigger value='physics'>Physics</TabsTrigger>
-                    <TabsTrigger value='advanced'>Advanced</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value='appearance' className='mt-3'>
@@ -140,16 +115,29 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                         Link Width
                                     </FieldLabel>
                                     <span className='text-xs text-muted-foreground tabular-nums'>
-                                        {config.linkWidthCoefficient.toFixed(1)}x
+                                        {linkWidth.toFixed(1)}x
                                     </span>
                                 </div>
                                 <Slider
                                     min={0.5}
                                     max={2}
                                     step={0.1}
-                                    value={[config.linkWidthCoefficient]}
+                                    value={[linkWidth]}
                                     onValueChange={(values) => {
                                         const v = sliderValue(values);
+                                        if (v === undefined) return;
+                                        if (large) {
+                                            setHeldLinkWidth(v);
+                                            return;
+                                        }
+                                        setConfig((prev) => ({
+                                            ...prev,
+                                            linkWidthCoefficient: v,
+                                        }));
+                                    }}
+                                    onValueCommitted={(values) => {
+                                        const v = sliderValue(values);
+                                        setHeldLinkWidth(null);
                                         if (v === undefined) return;
                                         setConfig((prev) => ({
                                             ...prev,
@@ -172,7 +160,7 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                     <Switch
                                         id='showLinks'
                                         size='sm'
-                                        checked={config.showLinks ?? true}
+                                        checked={config.showLinks}
                                         onCheckedChange={(checked) =>
                                             setConfig((prev) => ({
                                                 ...prev,
@@ -194,7 +182,7 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                     <Switch
                                         id='curvedLinks'
                                         size='sm'
-                                        checked={config.curvedLinks ?? false}
+                                        checked={config.curvedLinks}
                                         onCheckedChange={(checked) =>
                                             setConfig((prev) => ({
                                                 ...prev,
@@ -249,10 +237,7 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                                     </TooltipHint>
                                                 </div>
                                                 <span className='text-xs text-muted-foreground tabular-nums w-12 text-right'>
-                                                    {typeof value === 'number' &&
-                                                    value >= 100
-                                                        ? value.toFixed(0)
-                                                        : value.toFixed(2)}
+                                                    {value.toFixed(2)}
                                                 </span>
                                             </div>
                                             <Slider
@@ -274,49 +259,6 @@ export default function GraphSettings({ config, setConfig }: GraphSettingsProps)
                                 )}
                             </FieldGroup>
                         </div>
-                    </ScrollArea>
-                </TabsContent>
-
-                <TabsContent value='advanced' className='mt-3'>
-                    <ScrollArea className='max-h-[50vh]'>
-                        <FieldGroup className='gap-4'>
-                            {/* Cluster Separation */}
-                            <Field>
-                                <div className='flex items-center justify-between w-full mb-1'>
-                                    <div className='flex items-center gap-1'>
-                                        <FieldLabel className='text-xs'>
-                                            Cluster Separation
-                                        </FieldLabel>
-                                        <TooltipHint
-                                            label='Force separating node clusters'
-                                            side='right'
-                                        >
-                                            <InfoIcon
-                                                className='size-3 text-muted-foreground cursor-help'
-                                                weight='bold'
-                                            />
-                                        </TooltipHint>
-                                    </div>
-                                    <span className='text-xs text-muted-foreground tabular-nums'>
-                                        {config.simulationCluster.toFixed(2)}
-                                    </span>
-                                </div>
-                                <Slider
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[config.simulationCluster]}
-                                    onValueChange={(values) => {
-                                        const v = sliderValue(values);
-                                        if (v === undefined) return;
-                                        setConfig((prev) => ({
-                                            ...prev,
-                                            simulationCluster: v,
-                                        }));
-                                    }}
-                                />
-                            </Field>
-                        </FieldGroup>
                     </ScrollArea>
                 </TabsContent>
             </Tabs>

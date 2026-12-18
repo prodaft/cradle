@@ -1,6 +1,7 @@
 import type { components } from '@services/openapi/schema';
+import { graphColors } from './graph-colors';
 
-export type EdgeRelation = components['schemas']['EdgeRelation'];
+export type GraphEdge = components['schemas']['GraphEdge'];
 
 export interface Node {
     id: string;
@@ -14,8 +15,24 @@ export interface Node {
 export interface Edge {
     source: string;
     target: string;
-    /** When set, graph loading uses this as the graphology edge key (parallel edges). */
-    id?: string;
+}
+
+/** The entries of a graph response as graph nodes, coloured by subtype (see graphColors). */
+export function graphNodes(graph: components['schemas']['SubGraph']): Node[] {
+    const colors = graphColors(graph.colors);
+    return graph.nodes.map((entry) => ({
+        id: String(entry.id),
+        degree: entry.degree,
+        type: entry.type,
+        subtype: entry.subtype,
+        name: entry.name,
+        noteId: entry.note_id ?? undefined,
+        label:
+            entry.subtype === 'note'
+                ? `note: ${entry.name || 'untitled'}`
+                : `${entry.subtype}: ${entry.name || entry.id}`,
+        color: colors[entry.subtype] || 'var(--color-primary)',
+    }));
 }
 
 /**
@@ -41,7 +58,7 @@ function filterNodes<T extends Node>(nodes: T[], disabledTypes: Set<string>): T[
  * @param filteredNodes - Filtered nodes array
  * @returns Filtered edges
  */
-function filterEdges<T extends Node, E extends EdgeRelation>(
+function filterEdges<T extends Node, E extends GraphEdge>(
     edges: E[],
     filteredNodes: T[],
 ): E[] {
@@ -68,7 +85,7 @@ function filterEdges<T extends Node, E extends EdgeRelation>(
  * @param disabledTypes - Set of disabled node types
  * @returns Object containing filtered nodes and edges
  */
-export function filterGraph<T extends Node, E extends EdgeRelation>(
+export function filterGraph<T extends Node, E extends GraphEdge>(
     nodes: T[],
     edges: E[],
     disabledTypes: Set<string>,

@@ -3,12 +3,31 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { type RefObject, ComponentType, useMemo, useState } from 'react';
 import ExplorerPanel, { ColorDot, displayName } from './explorer-panel';
 import type { GraphSigma } from './graph';
-import { type Edge, type EdgeRelation, type Node } from './graph-filter-utils';
+import { type Edge, type GraphEdge, type Node } from './graph-filter-utils';
 import GraphLegend from './graph-legend';
-import GraphSettings from './graph-settings';
+import GraphSettings, { type GraphSettingsProps } from './graph-settings';
 
 /** How wide (in pixels) Focus makes a node at least, zooming in as needed. */
 const FOCUS_PIXELS = 24;
+
+/**
+ * The camera ratio, below `ratio`, at which `zoomToSize` (sigma's zoomToSizeRatioFunction, which grows with the ratio)
+ * gives `target`. Sigma draws sizes divided by zoomToSize(ratio), whichever its itemSizesReference.
+ */
+function ratioForZoomToSize(
+    zoomToSize: (ratio: number) => number,
+    target: number,
+    ratio: number,
+): number {
+    let low = 0;
+    let high = ratio;
+    for (let step = 0; step < 40; step++) {
+        const middle = (low + high) / 2;
+        if (zoomToSize(middle) < target) low = middle;
+        else high = middle;
+    }
+    return high;
+}
 
 interface Entry {
     id: string;
@@ -25,9 +44,9 @@ interface FetchProgress {
 }
 
 interface SearchComponentProps {
-    addEdges: (edges: EdgeRelation[]) => void;
+    addEdges: (edges: GraphEdge[]) => void;
     addNodes: (nodes: Node[]) => void;
-    addBoth?: (nodes: Node[], edges: EdgeRelation[]) => void;
+    addBoth?: (nodes: Node[], edges: GraphEdge[]) => void;
     onLoadingChange?: (isLoading: boolean) => void;
     onFetchProgressChange?: (progress: FetchProgress | null) => void;
     onFetchControlsReady?: (controls: {
@@ -37,7 +56,7 @@ interface SearchComponentProps {
 }
 
 interface GraphControlProps {
-    settingsProps: any;
+    settingsProps: GraphSettingsProps;
     SearchComponent: ComponentType<SearchComponentProps>;
     entryGraphColors: Record<string, string>;
     disabledTypes: Set<string>;
@@ -45,8 +64,8 @@ interface GraphControlProps {
         types: Set<string> | ((prev: Set<string>) => Set<string>),
     ) => void;
     addNodes: (nodes: Node[]) => void;
-    addEdges: (edges: EdgeRelation[]) => void;
-    addBoth?: (nodes: Node[], edges: EdgeRelation[]) => void;
+    addEdges: (edges: GraphEdge[]) => void;
+    addBoth?: (nodes: Node[], edges: GraphEdge[]) => void;
     nodes: Node[];
     edges: Edge[];
     activePanel: 'explorer' | 'display' | 'filters';
@@ -105,14 +124,18 @@ export default function GraphControl({
     const focusNode = (node: Node) => {
         const sigma = sigmaRef.current;
         const data = sigma?.getNodeDisplayData(node.id);
-        if (!sigma || !data) return; // not drawn, such as when filtered out
+        if (!sigma || !data || data.visibility === 'hidden') return; // not drawn, such as when filtered out
         const camera = sigma.getCamera();
         const pixels = 2 * sigma.scaleSize(data.size);
-        const growth = sigma.getSetting('itemSizesReference') === 'positions' ? 1 : 2;
+        const zoomToSize = sigma.getSetting('zoomToSizeRatioFunction');
         const ratio =
             pixels >= FOCUS_PIXELS
                 ? camera.ratio
-                : camera.ratio * (pixels / FOCUS_PIXELS) ** growth;
+                : ratioForZoomToSize(
+                      zoomToSize,
+                      zoomToSize(camera.ratio) * (pixels / FOCUS_PIXELS),
+                      camera.ratio,
+                  );
         camera.animate({ x: data.x, y: data.y, ratio }, { duration: 250 });
     };
 

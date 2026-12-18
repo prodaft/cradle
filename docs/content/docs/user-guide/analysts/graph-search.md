@@ -23,19 +23,23 @@ treat connected nodes as the same node for graph traversal and grouping.
 ### Explore and focus
 Search within the graph to jump to a specific node, expand neighbors to trace
 related infrastructure or actors, and filter by entry subtype to reduce noise.
-Filtering also hides nodes left without any visible link. Each entity sits in
-the middle of its own area, with the entries around it on rings by how many
-links away they are; the layout is redone whenever the filter changes, and the
-play button loosens it with a force simulation. Hover a node to see
-its name. On large graphs, nodes grow as you zoom in, like places on a map, so
-zoom into a cluster to tell its nodes apart.
+Filtering also hides nodes left without any visible link. Densely linked
+entries are placed together in a cluster, and inside a cluster the entries of
+each subtype sit in their own group; filtering keeps the remaining nodes where
+they are, and the play button loosens the layout with a force simulation. Hover
+a node to see its name and its connections: the node, its links (in orange) and
+the nodes they lead to stand out while the rest of the graph is dimmed. On large
+graphs, nodes grow as you zoom in, like places on a map, so zoom into a cluster
+to tell its nodes apart.
 
 ### Inspect relationships
 Select a node to open it in the Explorer panel, which lists its connections
 grouped by entry class. **Focus** zooms the graph to the node and **Open** goes to its
-dashboard, or to the note for note entries. Select an edge to see both of its
-nodes; on graphs with 5,000 links or more, edges can't be selected, to keep the
-graph responsive.
+dashboard, or to the note for note entries. The connections of the selected
+nodes stay highlighted until you clear the selection or click an empty part of
+the graph; hovering another node meanwhile only shows its name. Select an edge
+to see both of its nodes; on graphs with 5,000 links or more, edges can't be
+selected, to keep the graph responsive.
 
 ## Entry search
 

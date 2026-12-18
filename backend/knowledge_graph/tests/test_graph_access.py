@@ -54,7 +54,18 @@ class GraphAccessTest(GraphTestCase):
 
     def full_graph_ids(self, headers):
         data = self.client.get(reverse("knowledge_graph"), **headers).json()
-        return {entry["id"] for group in data["entries"].values() for entries in group.values() for entry in entries}
+        return {node["id"] for node in data["nodes"]}
+
+    def linked_through_alias(self):
+        """Entities x, y and c, with x linked to y and c linked to y's alias: c is two hops from x."""
+        x, y, c = self.entity("x"), self.entity("y"), self.entity("c")
+        alias = self.artifact("9.9.9.9")
+        self.link(x, y)
+        y.aliases.add(alias)
+        y.reconnect_aliases()
+        self.link(c, alias)
+        self.refresh_edges()
+        return x, alias, c
 
     def test_pair_seen_only_in_unreadable_notes_is_hidden(self):
         x, y, z = self.entity("x"), self.entity("y"), self.entity("z")
@@ -106,15 +117,31 @@ class GraphAccessTest(GraphTestCase):
         self.assertIn(secret.id, self.neighbor_ids(alias, self.user_headers))
 
     def test_alias_neighbors_are_followed_beyond_the_first_hop(self):
-        x, y, c = self.entity("x"), self.entity("y"), self.entity("c")
-        alias = self.artifact("9.9.9.9")
-        self.link(x, y)
-        y.aliases.add(alias)
-        y.reconnect_aliases()
-        self.link(c, alias)
-        self.refresh_edges()
+        x, _, c = self.linked_through_alias()
 
         self.assertIn(c.id, self.neighbor_ids(x, self.headers, depth=2))
+
+    def test_alias_reached_through_its_entity_is_not_listed_again(self):
+        x, alias, _ = self.linked_through_alias()
+
+        self.assertNotIn(alias.id, self.neighbor_ids(x, self.headers, depth=3))
+
+    def test_inaccessible_lists_unreadable_entities_within_depth(self):
+        x, y, z = self.entity("x"), self.entity("y"), self.entity("z")
+        self.grant(x)
+        self.link(x, y)
+        self.link(y, z)
+        self.refresh_edges()
+
+        def inaccessible(depth):
+            response = self.client.get(
+                reverse("graph_inaccessible_query"), {"src": x.id, "depth": depth}, **self.user_headers
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return set(response.json()["inaccessible_ids"])
+
+        self.assertEqual(inaccessible(1), {y.id})
+        self.assertEqual(inaccessible(2), {y.id, z.id})
 
     def test_full_graph_has_one_edge_per_pair(self):
         x, y = self.entity("x"), self.entity("y")
@@ -124,6 +151,6 @@ class GraphAccessTest(GraphTestCase):
 
         data = self.client.get(reverse("knowledge_graph"), **self.headers).json()
 
-        ip_relations = [r for r in data["relations"] if ip.id in (r["src"], r["dst"]) and x.id in (r["src"], r["dst"])]
-        self.assertEqual(len(ip_relations), 1)
-        self.assertEqual(data["entries"]["artifacts"]["ip"][0]["degree"], 2)
+        ip_edges = [edge for edge in data["edges"] if {edge["src"], edge["dst"]} == {ip.id, x.id}]
+        self.assertEqual(len(ip_edges), 1)
+        self.assertEqual(next(node for node in data["nodes"] if node["id"] == ip.id)["degree"], 2)

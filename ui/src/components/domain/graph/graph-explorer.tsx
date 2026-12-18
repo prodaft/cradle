@@ -16,21 +16,9 @@ import {
 } from 'react';
 import { usePanelRef } from 'react-resizable-panels';
 import Graph, { type GraphSigma } from './graph';
-import { type EdgeRelation, filterGraph, type Node } from './graph-filter-utils';
+import { DEFAULT_GRAPH_CONFIG, type GraphConfig, isLargeGraph } from './graph-config';
+import { filterGraph, type GraphEdge, type Node } from './graph-filter-utils';
 import GraphQuery from './graph-query';
-
-interface GraphConfig {
-    nodeRadiusCoefficient: number;
-    linkWidthCoefficient: number;
-    showLinks?: boolean;
-    curvedLinks?: boolean;
-    simulationGravity: number;
-    simulationRepulsion: number;
-    simulationLinkSpring: number;
-    simulationLinkDistance: number;
-    simulationFriction: number;
-    simulationCluster: number;
-}
 
 interface FetchProgress {
     currentPage: number;
@@ -44,7 +32,7 @@ interface FetchControls {
 }
 
 interface SearchComponentProps {
-    addEdges: (edges: EdgeRelation[]) => void;
+    addEdges: (edges: GraphEdge[]) => void;
     addNodes: (nodes: Node[]) => void;
     onLoadingChange?: (isLoading: boolean) => void;
     onFetchProgressChange?: (progress: FetchProgress | null) => void;
@@ -55,25 +43,16 @@ interface GraphExplorerProps {
     GraphSearchComponent: ComponentType<SearchComponentProps>;
 }
 
+const edgeId = (edge: GraphEdge) => `${edge.src}-${edge.dst}`;
+
 export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerProps) {
     const [nodes, setNodes] = useState<Node[]>([]);
-    const [edges, setEdges] = useState<EdgeRelation[]>([]);
+    const [edges, setEdges] = useState<GraphEdge[]>([]);
     const [disabledTypes, setDisabledTypes] = useState<Set<string>>(new Set());
     const [entryGraphColors, setEntryGraphColors] = useState<Record<string, string>>(
         {},
     );
-    const [config, setConfig] = useState<GraphConfig>({
-        nodeRadiusCoefficient: 1,
-        linkWidthCoefficient: 1,
-        showLinks: true,
-        curvedLinks: false,
-        simulationGravity: 0.15,
-        simulationRepulsion: 0,
-        simulationLinkSpring: 0.6,
-        simulationLinkDistance: 16,
-        simulationFriction: 0.75,
-        simulationCluster: 0.1,
-    });
+    const [config, setConfig] = useState<GraphConfig>(DEFAULT_GRAPH_CONFIG);
     const [selectedNodes, setSelectedNodes] = useState<Set<Node>>(new Set());
     const [activePanel, setActivePanel] = useState<
         'explorer' | 'display' | 'filters' | null
@@ -106,7 +85,7 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
      */
     const addNodesAndEdges = (
         newNodes: Node[] | Node,
-        newEdges: EdgeRelation[] | EdgeRelation,
+        newEdges: GraphEdge[] | GraphEdge,
     ) => {
         const nodesToProcess = Array.isArray(newNodes) ? newNodes : [newNodes];
         const edgesToProcess = Array.isArray(newEdges) ? newEdges : [newEdges];
@@ -125,16 +104,8 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
 
         // Filter valid edges (must reference existing or new nodes)
         const edgesToAdd = edgesToProcess.filter((edge) => {
-            // Validate required properties
-            if (!edge.id || edge.src == null || edge.dst == null) {
-                logger.warn('Skipping graph edge with missing id, src, or dst', {
-                    edge,
-                });
-                return false;
-            }
-
             // Check for duplicates
-            if (edgeIds.has(edge.id)) {
+            if (edgeIds.has(edgeId(edge))) {
                 return false;
             }
 
@@ -148,7 +119,6 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
 
             if (!srcExists || !dstExists) {
                 logger.warn('Skipping graph edge with unknown endpoint', {
-                    edgeId: edge.id,
                     src: edge.src,
                     dst: edge.dst,
                     srcExists,
@@ -185,7 +155,7 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
                 setEdges((prevEdges) => [...prevEdges, ...edgesToAdd]);
                 setEdgeIds((prevIds) => {
                     const newIds = new Set(prevIds);
-                    edgesToAdd.forEach((edge) => edge.id && newIds.add(edge.id));
+                    edgesToAdd.forEach((edge) => newIds.add(edgeId(edge)));
                     return newIds;
                 });
             }
@@ -197,7 +167,7 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
         addNodesAndEdges(nodesToProcess, []);
     };
 
-    const addEdges = (newEdges: EdgeRelation[] | EdgeRelation) => {
+    const addEdges = (newEdges: GraphEdge[] | GraphEdge) => {
         const edgesToProcess = Array.isArray(newEdges) ? newEdges : [newEdges];
         addNodesAndEdges([], edgesToProcess);
     };
@@ -206,37 +176,43 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
      * Add both nodes and edges together atomically.
      * This is the preferred method when you have both nodes and edges to add.
      */
-    const addBoth = (
-        newNodes: Node[] | Node,
-        newEdges: EdgeRelation[] | EdgeRelation,
-    ) => {
+    const addBoth = (newNodes: Node[] | Node, newEdges: GraphEdge[] | GraphEdge) => {
         const nodesToProcess = Array.isArray(newNodes) ? newNodes : [newNodes];
         const edgesToProcess = Array.isArray(newEdges) ? newEdges : [newEdges];
         addNodesAndEdges(nodesToProcess, edgesToProcess);
     };
 
-    // Filter nodes and edges based on disabled types
-    const { nodes: filteredNodes, edges: filteredEdges } = useMemo(() => {
-        const { nodes: filteredNodes, edges: filteredEdges } = filterGraph(
-            nodes,
-            edges,
-            disabledTypes,
-        );
-        return {
-            nodes: filteredNodes,
-            edges: filteredEdges.map((edge) => ({
+    // Links as the graph takes them, made again only when the links change, not on every filter change.
+    const links = useMemo(
+        () =>
+            edges.map((edge) => ({
                 ...edge,
                 source: edge.src.toString(),
                 target: edge.dst.toString(),
             })),
-        };
-    }, [nodes, edges, disabledTypes]);
+        [edges],
+    );
+
+    // The graph keeps all nodes and links and hides what the filters leave out (hiddenNodeIds); the panels list
+    // only what is shown.
+    const { nodes: filteredNodes, edges: filteredEdges } = useMemo(
+        () => filterGraph(nodes, links, disabledTypes),
+        [nodes, links, disabledTypes],
+    );
+    const hiddenNodeIds = useMemo(() => {
+        if (filteredNodes.length === nodes.length) return undefined;
+        const shown = new Set(filteredNodes.map((node) => node.id));
+        return new Set(
+            nodes.filter((node) => !shown.has(node.id)).map((node) => node.id),
+        );
+    }, [nodes, filteredNodes]);
 
     const graphQueryProps = {
         selectedEntries: selectedNodes,
         setSelectedEntries: setSelectedNodes,
         config,
         setConfig,
+        large: isLargeGraph(nodes.length, links.length),
         SearchComponent: GraphSearchComponent,
         entryGraphColors,
         disabledTypes,
@@ -309,8 +285,9 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
                                 setEntryGraphColors({});
                             }}
                             config={config}
-                            nodes={filteredNodes}
-                            edges={filteredEdges}
+                            nodes={nodes}
+                            edges={links}
+                            hiddenNodeIds={hiddenNodeIds}
                             activePanel={activePanel}
                             onTogglePanel={(panel) =>
                                 setActivePanel(activePanel === panel ? null : panel)

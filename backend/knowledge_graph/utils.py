@@ -5,58 +5,70 @@ from typing import Callable, Iterator, List, Optional
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.db.models import IntegerField, Q, QuerySet, Value
+from django.db.models import F, IntegerField, Lookup, QuerySet, Value
 
 from entries.models import Edge, Entry
 
 User = get_user_model()
 
 
+class EqualsAny(Lookup):
+    """``lhs = ANY(%s)`` with the values sent as one array, several times faster than a long ``IN (...)`` list."""
+
+    prepare_rhs = False
+
+    def as_sql(self, compiler, connection):
+        lhs, lhs_params = self.process_lhs(compiler, connection)
+        rhs, rhs_params = self.process_rhs(compiler, connection)
+        return f"{lhs} = ANY({rhs})", (*lhs_params, *rhs_params)
+
+
+def _entries(ids: set[int]) -> QuerySet:
+    """The entries ``ids``."""
+    return Entry.objects.filter(EqualsAny(F("id"), list(ids)))
+
+
 class _Traversal:
-    """Level-by-level traversal of the edges a user can see, optionally collapsing virtual (alias) edges."""
+    """Level-by-level traversal of the edges a user can see, optionally collapsing virtual (alias) edges.
+
+    Each level is read once into a set of ids. Building a level on the previous levels' querysets instead nests them,
+    so the SQL grows about four times per hop and, on a large graph, Postgres runs out of shared memory from depth 4.
+    """
 
     def __init__(self, user: Optional[User], skip_virtual: bool):
         self.user = user
         self.skip_virtual = skip_virtual
 
-    def _edges(self, *args, **kwargs) -> QuerySet:
-        """Edges matching the filters, restricted to those the user can see."""
-        edges = Edge.objects.filter(*args, **kwargs)
-        return edges.accessible(user=self.user) if self.user else edges
-
-    def _virtual_destinations(self, level: QuerySet) -> QuerySet:
-        """Ids of the entries reached from ``level`` through virtual (alias) edges the user can see."""
-        return self._edges(src__in=level, virtual=True).values_list("dst", flat=True).distinct()
-
-    def _next_level(self, level: QuerySet, visited: list) -> QuerySet:
-        """Compute raw next level of neighbors from ``level``, excluding visited nodes."""
-        if self.skip_virtual:
-            virt_ids = self._virtual_destinations(level)
-            edges = self._edges(Q(src__in=level, virtual=False) | Q(src__in=virt_ids))
-        else:
-            edges = self._edges(src__in=level)
-
-        dst_ids = edges.values_list("dst", flat=True).distinct()
-        qs = Entry.objects.filter(id__in=dst_ids)
-        for v in visited:
-            qs = qs.exclude(pk__in=v)
-        return qs.distinct()
+    def _destinations(self, sources: set[int], **filters) -> set[int]:
+        """Ids of the entries reached from ``sources`` through the edges matching ``filters`` that the user can see."""
+        if not sources:
+            return set()
+        edges = Edge.objects.filter(EqualsAny(F("src"), list(sources)), **filters)
+        if self.user:
+            edges = edges.accessible(user=self.user)
+        return set(edges.values_list("dst", flat=True))
 
     def levels(self, sourceset: QuerySet, depth: int) -> Iterator[QuerySet]:
         """Yield the source set, then each level of neighbors up to ``depth`` hops away.
 
         Each level excludes the entries of earlier levels (and, with ``skip_virtual``, those reached through their
-        virtual edges), so no entry is visited twice.
+        virtual edges), so no entry is visited twice. Each level is read only when it is asked for.
         """
-        visited: list = []
-        level = sourceset
-        for hop in range(depth + 1):
-            if hop:
-                level = self._next_level(level, visited)
-            visited.append(level)
+        level = set(sourceset.values_list("id", flat=True))
+        visited = set(level)
+        yield _entries(level)
+        for _ in range(depth):
             if self.skip_virtual:
-                visited.append(self._virtual_destinations(level))
-            yield level
+                aliases = self._destinations(level, virtual=True)
+                visited |= aliases
+                reached = self._destinations(level, virtual=False) | self._destinations(aliases)
+            else:
+                reached = self._destinations(level)
+            new = reached - visited
+            # Edges can still point at entries deleted since the edges view was last refreshed.
+            level = set(_entries(new).values_list("id", flat=True)) if new else set()
+            visited |= level
+            yield _entries(level)
 
 
 def get_neighbors(
@@ -118,8 +130,6 @@ def get_neighbors_paginated(
 
         def take_from_level(level_qs: QuerySet, depth_key: int) -> None:
             nonlocal skip_remaining, rows_left
-            if rows_left <= 0:
-                return
             qs = ordered_qs(level_qs)
             if not qs.exists():
                 return
@@ -143,9 +153,9 @@ def get_neighbors_paginated(
             rows_left -= chunk
 
         for hop, level in enumerate(levels):
+            take_from_level(level, hop)
             if rows_left <= 0:
                 break
-            take_from_level(level, hop)
 
         if not results:
             return Entry.objects.none()

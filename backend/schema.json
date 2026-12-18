@@ -32023,47 +32023,6 @@
                     "otp"
                 ]
             },
-            "EdgeRelation": {
-                "type": "object",
-                "description": "Edge between two entries for graph visualization.",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "description": "Edge ID"
-                    },
-                    "src": {
-                        "type": "integer",
-                        "maximum": 9223372036854775807,
-                        "minimum": -9223372036854775808,
-                        "format": "int64",
-                        "description": "Source entry ID"
-                    },
-                    "dst": {
-                        "type": "integer",
-                        "maximum": 9223372036854775807,
-                        "minimum": -9223372036854775808,
-                        "format": "int64",
-                        "description": "Destination entry ID"
-                    },
-                    "created_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "description": "When the relation was first observed"
-                    },
-                    "last_seen_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "description": "When the newest relation between the two entries was created"
-                    }
-                },
-                "required": [
-                    "created_at",
-                    "dst",
-                    "id",
-                    "last_seen_at",
-                    "src"
-                ]
-            },
             "EmailConfirmRequest": {
                 "type": "object",
                 "description": "Serializer for email confirmation. Validates token and fetches user.",
@@ -33497,77 +33456,6 @@
                     "type"
                 ]
             },
-            "EntryCompressedTreeObject": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": "string"
-                    },
-                    "id": {
-                        "type": "number"
-                    }
-                },
-                "additionalProperties": {
-                    "oneOf": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "number"
-                        }
-                    ]
-                },
-                "required": [
-                    "name",
-                    "id"
-                ],
-                "title": "EntryCompressedTreeObjectValue",
-                "description": "Entry object inside the compressed tree"
-            },
-            "EntryCompressedTreeValue": {
-                "oneOf": [
-                    {
-                        "type": "string",
-                        "description": "Entry name (when using single field)",
-                        "title": "EntryCompressedTreeStringValue"
-                    },
-                    {
-                        "$ref": "#/components/schemas/EntryCompressedTreeObject"
-                    }
-                ],
-                "title": "EntryCompressedTreeValue"
-            },
-            "EntryListCompressedTree": {
-                "type": "object",
-                "properties": {
-                    "entities": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/components/schemas/EntryCompressedTreeValue"
-                            }
-                        },
-                        "description": "Entities organized by subtype"
-                    },
-                    "artifacts": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/components/schemas/EntryCompressedTreeValue"
-                            }
-                        },
-                        "description": "Artifacts organized by subtype"
-                    }
-                },
-                "required": [
-                    "entities",
-                    "artifacts"
-                ],
-                "description": "A compressed tree representation of entries, organized by type (entities/artifacts) and subtype.",
-                "title": "EntryListCompressedTree"
-            },
             "EntryQueryPaginatedResponse": {
                 "type": "object",
                 "properties": {
@@ -34253,6 +34141,24 @@
                     }
                 }
             },
+            "GraphEdge": {
+                "type": "object",
+                "description": "A link between two entries in a graph, one per pair however many relations they share.",
+                "properties": {
+                    "src": {
+                        "type": "integer",
+                        "description": "Source entry ID"
+                    },
+                    "dst": {
+                        "type": "integer",
+                        "description": "Destination entry ID"
+                    }
+                },
+                "required": [
+                    "dst",
+                    "src"
+                ]
+            },
             "GraphInaccessibleResponse": {
                 "type": "object",
                 "description": "Serializer for graph inaccessible response.",
@@ -34267,6 +34173,50 @@
                 },
                 "required": [
                     "inaccessible_ids"
+                ]
+            },
+            "GraphNode": {
+                "type": "object",
+                "description": "An entry in a graph.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Entry ID"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Entry name, or the note's title for a note's hub entry"
+                    },
+                    "type": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EntryTypeEnum"
+                            }
+                        ],
+                        "description": "Entity or artifact\n\n* `entity` - Entity\n* `artifact` - Artifact"
+                    },
+                    "subtype": {
+                        "type": "string",
+                        "description": "Subtype of the entry class"
+                    },
+                    "note_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "The note a hub entry stands for; null for other entries"
+                    },
+                    "degree": {
+                        "type": "integer",
+                        "description": "How many other entries it is linked to in this graph"
+                    }
+                },
+                "required": [
+                    "degree",
+                    "id",
+                    "name",
+                    "note_id",
+                    "subtype",
+                    "type"
                 ]
             },
             "HistoryChanges": {
@@ -37894,33 +37844,34 @@
             },
             "SubGraph": {
                 "type": "object",
-                "description": "Graph data with entries, relations, and colors keyed by subtype.",
+                "description": "A graph: its entries, the links between them, and the colors of their entry classes.",
                 "properties": {
-                    "entries": {
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/EntryListCompressedTree"
-                            }
-                        ],
-                        "description": "Compressed tree of entries in the subgraph"
-                    },
-                    "relations": {
+                    "nodes": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/EdgeRelation"
+                            "$ref": "#/components/schemas/GraphNode"
                         },
-                        "description": "Edges between entries"
+                        "description": "Entries with at least one link in the graph"
+                    },
+                    "edges": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GraphEdge"
+                        },
+                        "description": "Links between the entries"
                     },
                     "colors": {
                         "type": "object",
-                        "additionalProperties": {},
+                        "additionalProperties": {
+                            "type": "string"
+                        },
                         "description": "Colors keyed by entry subtype"
                     }
                 },
                 "required": [
                     "colors",
-                    "entries",
-                    "relations"
+                    "edges",
+                    "nodes"
                 ]
             },
             "SystemSettings": {

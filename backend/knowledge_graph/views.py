@@ -293,16 +293,22 @@ class GraphNeighborsView(APIView):
 class GraphInaccessibleView(APIView):
     """List entity IDs that are reachable but inaccessible to the current user."""
 
+    @staticmethod
+    def _response(inaccessible_ids: list[int]) -> Response:
+        """The response listing ``inaccessible_ids``."""
+        data = GraphInaccessibleResponseSerializer({"inaccessible_ids": inaccessible_ids}).data
+        return Response(data, status=status.HTTP_200_OK)
+
     def get(self, request: Request) -> Response:
         source_id = validate_int_param(request.query_params.get("src"), param_name="src")
         depth = _validate_depth(request.query_params.get("depth"), default=0)
 
         if depth == 0:
-            return Response(
-                GraphInaccessibleResponseSerializer({"inaccessible_ids": []}).data, status=status.HTTP_200_OK
-            )
+            return self._response([])
 
         source_entry = get_readable_entry(request.user, source_id)
+        if request.user.is_admin:
+            return self._response([])
         sourceset = source_entry.aliasqs(request.user).non_virtual()
 
         entities = get_neighbors(
@@ -317,8 +323,7 @@ class GraphInaccessibleView(APIView):
         inaccessible = Access.objects.inaccessible_entries(
             request.user, entities, {AccessType.READ, AccessType.READ_WRITE}
         )
-        data = GraphInaccessibleResponseSerializer({"inaccessible_ids": [e.id for e in inaccessible]}).data
-        return Response(data, status=status.HTTP_200_OK)
+        return self._response([e.id for e in inaccessible])
 
 
 @extend_schema(

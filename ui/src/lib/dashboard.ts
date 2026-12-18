@@ -2,10 +2,6 @@
  * Dashboard utilities for organizing and rendering dashboard content
  */
 
-import type { components } from '@services/openapi/schema';
-
-type EntryListCompressedTree = components['schemas']['EntryListCompressedTree'];
-
 /**
  * Dashboard entry structure
  * Matches OptimizedEntryResponse fields used for navigation
@@ -133,54 +129,6 @@ export class SubtypeHierarchy {
         return (
             1 + Math.max(...Object.values(node).map((child) => this.getDepth(child)))
         );
-    }
-}
-
-/**
- * Link tree item structure
- */
-interface LinkTreeItem {
-    type: string;
-    subtype: string;
-    name: string;
-    [key: string]: any;
-}
-
-/**
- * Utility class for flattening 3-level link trees
- */
-export class LinkTreeFlattener {
-    /**
-     * Flattens a 3-level link tree into a list of objects
-     *
-     * @param tree - The 3-level link tree to flatten
-     * @returns A list of flattened objects, each with at least { type, subtype, name }
-     */
-    static flatten(tree: EntryListCompressedTree): LinkTreeItem[] {
-        const result: LinkTreeItem[] = [];
-        for (const type of Object.keys(tree)) {
-            for (const subtype of Object.keys(tree[type])) {
-                const items = tree[type][subtype];
-                for (const item of items) {
-                    if (typeof item === 'string') {
-                        result.push({
-                            type,
-                            subtype,
-                            name: item,
-                        });
-                    } else {
-                        result.push({
-                            type,
-                            subtype,
-                            name: item.name || '',
-                            ...item,
-                        });
-                    }
-                }
-            }
-        }
-
-        return result;
     }
 }
 

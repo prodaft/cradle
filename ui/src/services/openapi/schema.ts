@@ -3185,31 +3185,6 @@ export interface components {
             /** @description 6-digit TOTP code from authenticator app */
             otp: string;
         };
-        /** @description Edge between two entries for graph visualization. */
-        EdgeRelation: {
-            /** @description Edge ID */
-            id: string;
-            /**
-             * Format: int64
-             * @description Source entry ID
-             */
-            src: number;
-            /**
-             * Format: int64
-             * @description Destination entry ID
-             */
-            dst: number;
-            /**
-             * Format: date-time
-             * @description When the relation was first observed
-             */
-            created_at: string;
-            /**
-             * Format: date-time
-             * @description When the newest relation between the two entries was created
-             */
-            last_seen_at: string;
-        };
         /** @description Serializer for email confirmation. Validates token and fetches user. */
         EmailConfirmRequest: {
             /** @description Email confirmation token from the link */
@@ -3864,32 +3839,6 @@ export interface components {
             /** @description Subtypes of the child entry classes */
             child_subtypes?: string[];
         };
-        /**
-         * EntryCompressedTreeObjectValue
-         * @description Entry object inside the compressed tree
-         */
-        EntryCompressedTreeObject: {
-            name: string;
-            id: number;
-        } & {
-            [key: string]: string | number;
-        };
-        /** EntryCompressedTreeValue */
-        EntryCompressedTreeValue: string | components["schemas"]["EntryCompressedTreeObject"];
-        /**
-         * EntryListCompressedTree
-         * @description A compressed tree representation of entries, organized by type (entities/artifacts) and subtype.
-         */
-        EntryListCompressedTree: {
-            /** @description Entities organized by subtype */
-            entities: {
-                [key: string]: components["schemas"]["EntryCompressedTreeValue"][];
-            };
-            /** @description Artifacts organized by subtype */
-            artifacts: {
-                [key: string]: components["schemas"]["EntryCompressedTreeValue"][];
-            };
-        };
         EntryQueryPaginatedResponse: {
             /** @description Current page number */
             page: number;
@@ -4194,10 +4143,40 @@ export interface components {
             /** @description Note body. Uses default template if empty. */
             content?: string;
         };
+        /** @description A link between two entries in a graph, one per pair however many relations they share. */
+        GraphEdge: {
+            /** @description Source entry ID */
+            src: number;
+            /** @description Destination entry ID */
+            dst: number;
+        };
         /** @description Serializer for graph inaccessible response. */
         GraphInaccessibleResponse: {
             /** @description List of inaccessible entry IDs */
             inaccessible_ids: number[];
+        };
+        /** @description An entry in a graph. */
+        GraphNode: {
+            /** @description Entry ID */
+            id: number;
+            /** @description Entry name, or the note's title for a note's hub entry */
+            name: string;
+            /**
+             * @description Entity or artifact
+             *
+             *     * `entity` - Entity
+             *     * `artifact` - Artifact
+             */
+            type: components["schemas"]["EntryTypeEnum"];
+            /** @description Subtype of the entry class */
+            subtype: string;
+            /**
+             * Format: uuid
+             * @description The note a hub entry stands for; null for other entries
+             */
+            note_id: string | null;
+            /** @description How many other entries it is linked to in this graph */
+            degree: number;
         };
         /** @description Size of the note revision an event points at. */
         HistoryChanges: {
@@ -5846,15 +5825,15 @@ export interface components {
             /** @description Current password (required for password-based accounts) */
             password?: string;
         };
-        /** @description Graph data with entries, relations, and colors keyed by subtype. */
+        /** @description A graph: its entries, the links between them, and the colors of their entry classes. */
         SubGraph: {
-            /** @description Compressed tree of entries in the subgraph */
-            entries: components["schemas"]["EntryListCompressedTree"];
-            /** @description Edges between entries */
-            relations: components["schemas"]["EdgeRelation"][];
+            /** @description Entries with at least one link in the graph */
+            nodes: components["schemas"]["GraphNode"][];
+            /** @description Links between the entries */
+            edges: components["schemas"]["GraphEdge"][];
             /** @description Colors keyed by entry subtype */
             colors: {
-                [key: string]: unknown;
+                [key: string]: string;
             };
         };
         /** @description All settings by section, with defaults applied. */

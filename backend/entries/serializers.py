@@ -3,8 +3,7 @@
 from collections.abc import Mapping
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
-from drf_spectacular.plumbing import ResolvedComponent
-from drf_spectacular.utils import Direction, extend_schema_field
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
@@ -27,92 +26,6 @@ from .exceptions import (
     InvalidEntryException,
 )
 from .models import Entry, EntryClass, Relation
-
-
-class EntryListCompressedTreeSerializerExtension(OpenApiSerializerExtension):
-    """OpenAPI schema extension for EntryListCompressedTreeSerializer."""
-
-    target_class = "entries.serializers.EntryListCompressedTreeSerializer"
-
-    def map_serializer(self, auto_schema, direction: Direction):
-        entry_obj_schema = {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string"},
-                "id": {"type": "number"},
-            },
-            "additionalProperties": {
-                "oneOf": [
-                    {"type": "string"},
-                    {"type": "number"},
-                ]
-            },
-            "required": ["name", "id"],
-            "title": "EntryCompressedTreeObjectValue",
-            "description": "Entry object inside the compressed tree",
-        }
-
-        component = ResolvedComponent(
-            name="EntryCompressedTreeObject",
-            type=ResolvedComponent.SCHEMA,
-            object="EntryCompressedTreeObject",
-            schema=entry_obj_schema,
-        )
-        auto_schema.registry.register_on_missing(component)
-
-        entry_value_schema = {
-            "oneOf": [
-                {
-                    "type": "string",
-                    "description": "Entry name (when using single field)",
-                    "title": "EntryCompressedTreeStringValue",
-                },
-                {"$ref": "#/components/schemas/EntryCompressedTreeObject"},
-            ],
-            "title": "EntryCompressedTreeValue",
-        }
-
-        entry_value_component = ResolvedComponent(
-            name="EntryCompressedTreeValue",
-            type=ResolvedComponent.SCHEMA,
-            object="EntryCompressedTreeValue",
-            schema=entry_value_schema,
-        )
-        auto_schema.registry.register_on_missing(entry_value_component)
-
-        item_schema = {"$ref": "#/components/schemas/EntryCompressedTreeValue"}
-
-        return {
-            "type": "object",
-            "properties": {
-                "entities": {
-                    "type": "object",
-                    "additionalProperties": {"type": "array", "items": item_schema},
-                    "description": "Entities organized by subtype",
-                },
-                "artifacts": {
-                    "type": "object",
-                    "additionalProperties": {"type": "array", "items": item_schema},
-                    "description": "Artifacts organized by subtype",
-                },
-            },
-            "required": ["entities", "artifacts"],
-            "description": (
-                "A compressed tree representation of entries, organized by type (entities/artifacts) and subtype."
-            ),
-            "title": "EntryListCompressedTree",
-        }
-
-    def get_schema_operation_parameters(self, auto_schema, *args, **kwargs):
-        return [
-            {
-                "name": "fields",
-                "in": "query",
-                "description": "Comma-separated list of fields to include in the serialized output",
-                "schema": {"type": "string"},
-                "example": "name,id,description",
-            }
-        ]
 
 
 def flatten_entry_class_schema(auto_schema, schema: dict, serializer) -> dict:
@@ -145,47 +58,6 @@ class EntrySerializerMinimalExtension(OpenApiSerializerExtension):
         if direction == "response":
             flatten_entry_class_schema(auto_schema, schema, self.target)
         return schema
-
-
-class EntryListCompressedTreeSerializer(serializers.BaseSerializer):
-    """Serialize entries as a tree grouped by type and subtype."""
-
-    def __init__(self, *args, fields=("name",), **kwargs):
-        self.fields = fields
-        super().__init__(*args, **kwargs)
-
-    def serialize_entry(self, entry):
-        """Serialize a single entry to a value or dict based on configured fields."""
-        if len(self.fields) == 1:
-            return getattr(entry, self.fields[0])
-
-        return {
-            field: (
-                None
-                if not hasattr(entry, field)
-                else getattr(entry, field)
-                if field != "location"
-                else [entry.location.x, entry.location.y]
-                if entry.location
-                else None
-            )
-            for field in self.fields
-        }
-
-    def add_to_tree(self, tree, entry):
-        """Add entry to the tree under entities or artifacts by subtype."""
-        if entry.entry_class.type == EntryType.ENTITY:
-            tree["entities"].setdefault(entry.entry_class.subtype, []).append(self.serialize_entry(entry))
-        else:
-            tree["artifacts"].setdefault(entry.entry_class.subtype, []).append(self.serialize_entry(entry))
-
-    def to_representation(self, data):
-        tree = {"entities": {}, "artifacts": {}}
-
-        for entry in data:
-            self.add_to_tree(tree, entry)
-
-        return tree
 
 
 class FlattenEntryClassMixin:

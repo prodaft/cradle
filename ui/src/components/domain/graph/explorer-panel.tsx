@@ -42,13 +42,12 @@ const SHOWN_NODE_KEYS = new Set([
     'degree',
     'type',
     'subtype',
-    'location',
 ]);
 
-/** `Node.type` values (the compressed entry tree's keys) as shown to people. */
+/** `Node.type` values as shown to people. */
 const TYPE_LABELS: Record<string, string> = {
-    entities: 'Entity',
-    artifacts: 'Artifact',
+    entity: 'Entity',
+    artifact: 'Artifact',
 };
 
 /** Connections listed per type before "Show more", and how many more each click adds. */

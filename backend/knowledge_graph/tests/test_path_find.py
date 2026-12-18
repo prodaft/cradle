@@ -38,12 +38,12 @@ class GraphPathFindTest(GraphTestCase):
             )
 
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(len(response.json()["relations"]), 1)
+        self.assertEqual(len(response.json()["edges"]), 1)
 
     def test_path_query_count_does_not_grow_with_path_length(self):
         self.link(self.src, self.dst)
         short, short_queries = self.find_path(self.dst)
-        self.assertEqual(len(short["relations"]), 1)
+        self.assertEqual(len(short["edges"]), 1)
 
         prev = self.src
         far = self.entity("far")
@@ -52,7 +52,7 @@ class GraphPathFindTest(GraphTestCase):
             prev = hop
         long, long_queries = self.find_path(far)
 
-        self.assertEqual(len(long["relations"]), 4)
+        self.assertEqual(len(long["edges"]), 4)
         self.assertEqual(short_queries, long_queries)
 
     def test_degree_counts_links_within_the_path(self):
@@ -61,5 +61,5 @@ class GraphPathFindTest(GraphTestCase):
         self.link(mid, self.dst)
         data, _ = self.find_path(self.dst)
 
-        degrees = {e["name"]: e["degree"] for group in data["entries"]["entities"].values() for e in group}
+        degrees = {node["name"]: node["degree"] for node in data["nodes"]}
         self.assertEqual(degrees, {"a": 1, "mid": 2, "b": 1})

@@ -93,33 +93,20 @@ function ExpandedRowContent({
     const pathSteps = useMemo(() => {
         if (!paths) return [];
 
-        const nodes = new Map<
-            number,
-            { id: number; name: string; subtype: string; color?: string }
-        >();
-
-        const processEntries = (
-            entryMap: components['schemas']['EntryListCompressedTree']['entities'],
-        ) => {
-            Object.entries(entryMap).forEach(([subtype, entries]) => {
-                entries.forEach((entry) => {
-                    if (typeof entry === 'object' && entry !== null) {
-                        nodes.set(entry.id, {
-                            id: entry.id,
-                            name: entry.name,
-                            subtype: subtype,
-                            color: (paths.colors as Record<string, string>)[subtype],
-                        });
-                    }
-                });
-            });
-        };
-
-        processEntries(paths.entries.entities);
-        processEntries(paths.entries.artifacts);
+        const nodes = new Map(
+            paths.nodes.map((node) => [
+                node.id,
+                {
+                    id: node.id,
+                    name: node.name,
+                    subtype: node.subtype,
+                    color: paths.colors[node.subtype],
+                },
+            ]),
+        );
 
         const adj = new Map<number, number[]>();
-        paths.relations.forEach((rel) => {
+        paths.edges.forEach((rel) => {
             if (!adj.has(rel.src)) adj.set(rel.src, []);
             if (!adj.has(rel.dst)) adj.set(rel.dst, []);
             adj.get(rel.src)!.push(rel.dst);
@@ -531,21 +518,17 @@ export default function Relations({ obj }: RelationsProps) {
                 size: 50,
                 enableHiding: false,
                 enableSorting: false,
-                cell: ({ row }) => {
-                    const isSameEntry =
-                        row.original.id !== undefined && row.original.id === obj.id;
-                    const isExpandable = !isSameEntry && row.original.id !== undefined;
-                    return isExpandable ? (
+                cell: ({ row }) =>
+                    row.getCanExpand() ? (
                         <div className='flex items-center justify-end'>
                             <CaretDownIcon
                                 className={`size-4 text-muted-foreground transition-transform ${row.getIsExpanded() ? 'rotate-180' : ''}`}
                             />
                         </div>
-                    ) : null;
-                },
+                    ) : null,
             },
         ],
-        [obj.id],
+        [],
     );
 
     const table = useServerTable({
@@ -562,6 +545,8 @@ export default function Relations({ obj }: RelationsProps) {
         onColumnVisibilityChange: setColumnVisibility,
         onExpandedChange: setExpanded,
         autoResetExpanded: false,
+        getRowCanExpand: (row) =>
+            row.original.id !== undefined && row.original.id !== obj.id,
         page,
         pageSize,
         onPageChange: setPage,
@@ -594,23 +579,14 @@ export default function Relations({ obj }: RelationsProps) {
     }, [table]);
 
     const toggleRow = useCallback(
-        (row: DataTableRow<RelationEntry>) => {
-            const result = row.original;
-            const isSameEntry = result.id !== undefined && result.id === obj.id;
-            const isExpandable = !isSameEntry && result.id !== undefined;
-            if (isExpandable) row.toggleExpanded();
-        },
-        [obj.id],
+        (row: DataTableRow<RelationEntry>) => row.toggleExpanded(),
+        [],
     );
 
     const getRowClassName = useCallback(
-        (row: DataTableRow<RelationEntry>) => {
-            const result = row.original;
-            const isSameEntry = result.id !== undefined && result.id === obj.id;
-            const isExpandable = !isSameEntry && result.id !== undefined;
-            return !isExpandable ? 'opacity-70' : undefined;
-        },
-        [obj.id],
+        (row: DataTableRow<RelationEntry>) =>
+            row.getCanExpand() ? undefined : 'opacity-70',
+        [],
     );
 
     const getCellProps = useCallback(
