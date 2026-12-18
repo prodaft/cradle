@@ -1,0 +1,197 @@
+"""Views for entities: list, create, retrieve, update, delete."""
+
+from django.db import transaction
+from django.db.utils import IntegrityError
+from django.urls import reverse
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import status
+from rest_framework.generics import ListCreateAPIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from access.enums import AccessType
+from access.models import Access
+from core.exceptions import PermissionDeniedException
+from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
+from core.pagination import TotalPagesPagination
+from teams.exceptions import TeamErrorCodes
+from user.permissions import EntityDetailPermission, EntityListPermission
+
+from ..exceptions import (
+    AdminOnlyEntityDeleteException,
+    AdminOnlyEntityPublicStatusException,
+    DuplicateEntityException,
+    EntriesErrorCodes,
+)
+from ..lookup import get_readable_entity
+from ..models import Entry
+from ..serializers import EntitySerializer, EntryResponseSerializer
+from ..tasks import refresh_edges_materialized_view
+
+
+@extend_schema_view(
+    get=extend_schema(
+        summary="List entities",
+        description="Returns a paginated list of entities. For managers, returns only entities they have access to. For admin users, returns all entities.",  # noqa: E501
+        parameters=[
+            *pagination_parameters(),
+        ],
+        responses={
+            200: TotalPagesPagination().get_paginated_response_serializer(EntryResponseSerializer),
+            **get_error_responses(
+                *PAGINATION_ERRORS,
+            ),
+        },
+    ),
+    post=extend_schema(
+        summary="Create entity",
+        description=(
+            "Creates a new entity. Admins can create any entity; team leads can create entities owned by a "
+            "team they lead (`team_id`). An entity class linked to teams can only be created, by non-admins, for one of "
+            "those teams."
+        ),
+        request=EntitySerializer,
+        responses={
+            201: EntitySerializer,
+            **get_error_responses(
+                EntriesErrorCodes.ENTRY_CLASS_REQUIRED,
+                EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_TYPE_MISMATCH,
+                EntriesErrorCodes.DUPLICATE_ENTITY,
+                EntriesErrorCodes.ADMIN_ONLY_ENTITY_CREATE,
+                EntriesErrorCodes.ENTRY_CLASS_TEAM_RESTRICTED,
+                EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
+                EntriesErrorCodes.INVALID_ALIAS_TARGET,
+                EntriesErrorCodes.INVALID_ENTRY,
+                EntriesErrorCodes.ENTITY_LIMIT_EXCEEDED,
+                TeamErrorCodes.TEAM_NOT_FOUND,
+                include_validation_error=True,
+            ),
+        },
+    ),
+)
+class EntityList(ListCreateAPIView):
+    """List or create entities. Admins see all; others see accessible only."""
+
+    permission_classes = [IsAuthenticated, EntityListPermission]
+    pagination_class = TotalPagesPagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Entry.entities.none()
+        return (
+            Entry.entities.readable_entities(self.request.user)
+            .select_related("entry_class")
+            .prefetch_related("entry_class__children")
+        )
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return EntitySerializer
+        return EntryResponseSerializer
+
+    def perform_create(self, serializer):
+        try:
+            with transaction.atomic():
+                serializer.save()
+                serializer.instance.log_create(self.request.user)
+        except IntegrityError:
+            raise DuplicateEntityException(detail="An entity with this name already exists.")
+
+        refresh_edges_materialized_view.apply_async()
+
+    def get_success_headers(self, data):
+        return {"Location": self.request.build_absolute_uri(reverse("entity_detail", kwargs={"entity_id": data["id"]}))}
+
+
+@extend_schema_view(
+    get=extend_schema(
+        summary="Get entity details",
+        description=(
+            "Returns an entity with its aliases and owning team. Anyone who can read the entity may fetch it; "
+            "entities the user cannot read return 404."
+        ),
+        responses={
+            200: EntitySerializer,
+            **get_error_responses(EntriesErrorCodes.ENTITY_NOT_FOUND),
+        },
+    ),
+    delete=extend_schema(
+        summary="Delete entity",
+        description="Deletes an entity. Only available to admin users.",
+        responses={
+            204: {"description": "Entity successfully deleted"},
+            **get_error_responses(
+                EntriesErrorCodes.ADMIN_ONLY_ENTITY_DELETE,
+                EntriesErrorCodes.ENTITY_NOT_FOUND,
+            ),
+        },
+    ),
+    patch=extend_schema(
+        summary="Update entity",
+        description="Partially updates an entity: only the fields sent are changed.",
+        request=EntitySerializer,
+        responses={
+            200: EntitySerializer,
+            **get_error_responses(
+                EntriesErrorCodes.ENTITY_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_CLASS_NOT_FOUND,
+                EntriesErrorCodes.ENTRY_TYPE_MISMATCH,
+                EntriesErrorCodes.DUPLICATE_ENTITY,
+                EntriesErrorCodes.ENTRY_CLASS_TEAM_RESTRICTED,
+                EntriesErrorCodes.INVALID_ALIAS_TARGET,
+                EntriesErrorCodes.ADMIN_ONLY_ENTITY_PUBLIC_STATUS,
+                EntriesErrorCodes.INVALID_ENTRY,
+                EntriesErrorCodes.ENTITY_LIMIT_EXCEEDED,
+                include_validation_error=True,
+            ),
+        },
+    ),
+)
+class EntityDetail(APIView):
+    """Retrieve, update, or delete an entity."""
+
+    permission_classes = [IsAuthenticated, EntityDetailPermission]
+
+    def get(self, request: Request, entity_id: int) -> Response:
+        """Return entity details; requires access permission."""
+        entity = get_readable_entity(request.user, entity_id)
+        serializer = EntitySerializer(entity)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def delete(self, request: Request, entity_id: int) -> Response:
+        """Delete entity and remap note links (admin only)."""
+        entity = get_readable_entity(request.user, entity_id)
+        if not request.user.is_admin:
+            raise AdminOnlyEntityDeleteException(detail="Only administrators can delete entities.")
+        entity.delete_renaming(request.user.id)
+        refresh_edges_materialized_view.apply_async()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def patch(self, request: Request, entity_id: int) -> Response:
+        """Update entity; is_public change requires admin."""
+        entity = get_readable_entity(request.user, entity_id)
+        if not Access.objects.has_access_to_entities(request.user, {entity}, {AccessType.READ_WRITE}):
+            raise PermissionDeniedException(detail="You do not have write access to this entity.")
+
+        serializer = EntitySerializer(entity, data=request.data, partial=True, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+
+        if (
+            serializer.validated_data.get("is_public", entity.is_public) != entity.is_public
+            and not request.user.is_admin
+        ):
+            raise AdminOnlyEntityPublicStatusException(
+                detail="Only administrators can change the public status of entities."
+            )
+
+        with transaction.atomic():
+            serializer.save()
+            serializer.instance.log_edit(request.user)
+
+        refresh_edges_materialized_view.apply_async()
+
+        return Response(serializer.data, status=status.HTTP_200_OK)

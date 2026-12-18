@@ -1,203 +1,145 @@
+"""Custom managers and querysets for EntryClass, Entry, Relation, and Edge models."""
+
 from django.apps import apps
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models.expressions import F
+from django.db.models import BooleanField, Case, Exists, OuterRef, Value, When
 from django.db.models.query_utils import Q
 
 from user.models import CradleUser
 
-from .enums import EntryType
-
-from core.fields import BitStringField
-
-fieldtype = BitStringField(max_length=2048, null=False, default=1, varying=False)
+from .constants import INTERNAL_ENTRY_CLASS_DEFAULTS, INTERNAL_SUBTYPES
+from .enums import EntryType, RelationReason
 
 
 class EntryQuerySet(models.QuerySet):
-    def with_entry_class(self):
-        return self
+    """QuerySet with entry-specific filters and access control."""
 
     def is_artifact(self) -> models.QuerySet:
-        """
-        Get artifacts
-        """
+        """Filter to artifact entries only."""
         return self.filter(entry_class__type=EntryType.ARTIFACT)
 
     def is_entity(self) -> models.QuerySet:
-        """
-        Get entity
-        """
+        """Filter to entity entries only."""
         return self.filter(entry_class__type=EntryType.ENTITY)
 
     def unreferenced(self) -> models.QuerySet:
-        """
-        Get entries that are not referenced by any relation
-        """
-        return self.filter(Q(relations_1=None) & Q(relations_2=None))
+        """Filter to entries nothing points at: no relations, no notes, not an alias, and not an internal type."""
+        return self.filter(relations_1=None, relations_2=None, notes=None, aliased_by=None).exclude(
+            entry_class__subtype__in=INTERNAL_SUBTYPES
+        )
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
-        """
-        Filter all entries accessible to a user
-        """
+        """Filter to entries accessible to the user (via edges, or by being an entity)."""
         Edge = apps.get_model("entries", "Edge")
-        accessible_vertices = Edge.objects.accessible(user).values_list(
-            "src", flat=True
-        )
-        return self.filter(
-            Q(id__in=accessible_vertices) | Q(entry_class__type=EntryType.ENTITY)
+        accessible_vertices = Edge.objects.accessible(user).values_list("src", flat=True)
+        return self.filter(Q(id__in=accessible_vertices) | Q(entry_class__type=EntryType.ENTITY))
+
+    def readable_entities(self, user: CradleUser) -> models.QuerySet:
+        """Filter to entities the user has read access to (all entities for admins)."""
+        entities = self.is_entity()
+        if user.is_admin:
+            return entities
+        Access = apps.get_model("access", "Access")
+        return entities.filter(id__in=Access.objects.get_accessible_entity_ids(user.id))
+
+    def readable(self, user: CradleUser) -> models.QuerySet:
+        """Filter to entries the user may read: accessible entries, with entities also needing read access."""
+        accessible = self.accessible(user)
+        if user.is_admin:
+            return accessible
+        Access = apps.get_model("access", "Access")
+        return accessible.filter(
+            ~Q(entry_class__type=EntryType.ENTITY) | Q(id__in=Access.objects.get_accessible_entity_ids(user.id))
         )
 
     def non_virtual(self) -> models.QuerySet:
-        """
-        Get non virtual entries
-        """
-        return self.exclude(
-            Q(entry_class__subtype="virtual") | Q(entry_class__subtype="file")
-        )
+        """Exclude internal/virtual entry classes."""
+        return self.exclude(entry_class__subtype__in=INTERNAL_SUBTYPES)
 
 
 class RelationQuerySet(models.QuerySet):
+    """QuerySet with access-vector filtering for relations."""
+
     def accessible(self, user: CradleUser) -> models.QuerySet:
+        """Filter to relations accessible to the user.
+
+        Relations with reason NOTE must reference a note that passes ``Note``
+        access rules (access-vector alone is insufficient for orphan notes).
         """
-        Filter all relations accessible to a user
-        """
-        return self.extra(
-            where=["(access_vector & %s) = %s"],
-            params=[user.access_vector_inv, fieldtype.get_prep_value(0)],
-        )
+        qs = self.filter(user.covers_access_vector())
+        if user.is_admin:
+            return qs
+
+        Note = apps.get_model("notes", "Note")
+        note_ct_id = ContentType.objects.get_for_model(Note).id
+        accessible_note = Note.objects.accessible(user).filter(pk=OuterRef("object_id"))
+        return qs.annotate(
+            _note_accessible=Case(
+                When(~Q(reason=RelationReason.NOTE), then=Value(True)),
+                When(~Q(content_type_id=note_ct_id), then=Value(True)),
+                default=Exists(accessible_note),
+                output_field=BooleanField(),
+            ),
+        ).filter(_note_accessible=True)
 
 
 class EdgeQuerySet(models.QuerySet):
-    def accessible(self, user: CradleUser) -> models.QuerySet:
-        """
-        Filter all relations accessible to a user
-        """
-        return self.extra(
-            where=["(access_vector & %s) = %s"],
-            params=[user.access_vector_inv, fieldtype.get_prep_value(0)],
-        )
-
-    def remove_mirrors(self) -> models.QuerySet:
-        return self.filter(src__lt=F("dst"))
-
-
-class EntryManager(models.Manager):
-    def get_queryset(self):
-        """
-        Returns a queryset that uses the custom TeamQuerySet,
-        allowing access to its methods for all querysets retrieved by this manager.
-        """
-        return EntryQuerySet(self.model, using=self._db).with_entry_class()
-
-    def non_virtual(self) -> models.QuerySet:
-        """
-        Get non virtual entries
-        """
-        return self.get_queryset().non_virtual()
+    """QuerySet with access-vector filtering for edges."""
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
-        """
-        Filter all entities accessible to a user
-        """
-        return self.get_queryset().accessible(user)
+        """Filter to edges accessible to the user."""
+        return self.filter(user.covers_access_vector())
 
-    def is_artifact(self) -> models.QuerySet:
-        """
-        Get artifacts
-        """
-        return self.get_queryset().is_artifact()
 
-    def is_entity(self) -> models.QuerySet:
-        """
-        Get entity
-        """
-        return self.get_queryset().is_entity()
+class EntryClassManager(models.Manager):
+    """Manager for EntryClass with lookup of the internal (virtual) classes."""
 
-    def unreferenced(self) -> models.QuerySet:
-        """
-        Get entries that are not referenced by any note
-        """
-        return self.get_queryset().unreferenced()
+    def internal(self, subtype: str):
+        """Return the internal entry class ``subtype`` (one of INTERNAL_SUBTYPES), creating it if needed."""
+        entry_class, _ = self.get_or_create(subtype=subtype, defaults=INTERNAL_ENTRY_CLASS_DEFAULTS[subtype])
+        return entry_class
 
-    def get_filtered_entries(
-        self,
-        query_set: models.QuerySet,
-        entry_subtypes: list[str],
-        name_substr: str,
-    ) -> models.QuerySet:
-        """For a given initial query_set, a list of entry types, a list of entry
-        subtypes and a string, filter the initial query set to keep only
-        entries which have the entry type in entry_types, the artifacts which
-        have the the subtype in entry_subtypes and the name containing name_substr
-        as a substring. The check for containment ignores upper and lowerentity.
 
-        Args:
-            query_set: the query_set on which the additional filters are applied.
-            entrySubtypes: the entry subtypes on which the QuerySet is filtered.
-            name_prefix: the name_prefix on which the QuerySet is filtered.
+class EntryManager(models.Manager.from_queryset(EntryQuerySet)):
+    """Manager for Entry with access control and type-specific filters."""
 
-        Returns:
-            a QuerySet instance, filtered according to the entry types, entry
-            subtypes and name prefix specified
-        """
-        return (
-            # filter entries by entry type
-            query_set.filter(entry_class__subtype__in=entry_subtypes)
-            # filter name
-            .filter(name__icontains=name_substr)
-            .order_by("name")
-        )
-
-    def get_neighbours(self, user: CradleUser | None) -> models.QuerySet:
-        """
-        Get the neighbours of an entry
-        """
-        return self.get_queryset().get_neighbours(user)
+    def internal(self, subtype: str, name: str):
+        """Return the entry ``name`` of the internal entry class ``subtype``, creating both if needed."""
+        EntryClass = apps.get_model("entries", "EntryClass")
+        entry, _ = self.get_or_create(name=name, entry_class=EntryClass.objects.internal(subtype))
+        return entry
 
 
 class EntityManager(EntryManager):
+    """Manager for Entry querysets restricted to entities."""
+
     def get_queryset(self) -> models.QuerySet:
+        """Return queryset filtered to entity entries only."""
         return super().get_queryset().is_entity()
 
 
 class ArtifactManager(EntryManager):
+    """Manager for Entry querysets restricted to artifacts."""
+
     def get_queryset(self) -> models.QuerySet:
+        """Return queryset filtered to artifact entries only."""
         return super().get_queryset().is_artifact()
 
 
-class RelationManager(models.Manager):
-    def get_queryset(self):
-        """
-        Returns a queryset that uses the custom QuerySet
-        allowing access to its methods for all querysets retrieved by this manager.
-        """
-        return RelationQuerySet(self.model, using=self._db)
-
-    def accessible(self, user: CradleUser) -> models.QuerySet:
-        """
-        Filter all relations accessible to a user
-        """
-        return self.get_queryset().accessible(user)
+class RelationManager(models.Manager.from_queryset(RelationQuerySet)):
+    """Manager for Relation with access-vector filtering and e1/e2 normalization."""
 
     def bulk_create(self, objs, **kwargs):
+        """Bulk create relations: normalize e1/e2 order (e1.id <= e2.id), require them to be scoped (see is_scoped)."""
         for obj in objs:
             if obj.e1.id > obj.e2.id:
                 obj.e1, obj.e2 = obj.e2, obj.e1
+            if not self.model.is_scoped(obj.e1, obj.e2, obj.access_vector):
+                raise ValidationError("Each relation must involve an entity or carry an entity's access.")
         return super().bulk_create(objs, **kwargs)
 
 
-class EdgeManager(models.Manager):
-    def get_queryset(self):
-        """
-        Returns a queryset that uses the custom QuerySet
-        allowing access to its methods for all querysets retrieved by this manager.
-        """
-        return EdgeQuerySet(self.model, using=self._db)
-
-    def accessible(self, user: CradleUser) -> models.QuerySet:
-        """
-        Filter all relations accessible to a user
-        """
-        return self.get_queryset().accessible(user)
-
-    def remove_mirrors(self) -> models.QuerySet:
-        return self.get_queryset().remove_mirrors()
+class EdgeManager(models.Manager.from_queryset(EdgeQuerySet)):
+    """Manager for Edge materialized view with access filtering."""

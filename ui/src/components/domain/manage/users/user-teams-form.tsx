@@ -1,0 +1,330 @@
+import { SearchInput } from '@/components/base/search-input/search-input';
+import {
+    SettingsHeaderActionsPortal,
+    SettingsSaveButton,
+} from '@/components/base/settings-header-actions/settings-header-actions';
+import { DataTable } from '@/components/custom/data-table/data-table';
+import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
+import { SelectContent } from '@/components/custom/select';
+import SectionLoadError from '@/components/feedback/section-load-error';
+import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { invalidate, queryKeys } from '@/hooks/query';
+import { useBulkSave } from '@/hooks/use-bulk-action';
+import { usePaging } from '@/hooks/use-paged-search';
+import { useServerTable } from '@/hooks/use-server-table';
+import { type DataTableColumnDef } from '@/lib/data-table';
+import {
+    EMPTY_SEARCH_STATE,
+    FREE_TEXT_SCHEMA,
+    type SearchState,
+} from '@/lib/search-query/search-schema';
+import {} from '@phosphor-icons/react';
+import { $api, fetchClient } from '@services/openapi/client';
+import { type components } from '@services/openapi/schema';
+import { type QueryKey } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+
+type Membership = 'none' | components['schemas']['TeamRoleEnum'];
+
+const INVALIDATE_ON_CHANGE: { queryKey: QueryKey }[] = [
+    ...invalidate(...queryKeys.teams.all()),
+    { queryKey: queryKeys.access.entityUsers() },
+    { queryKey: queryKeys.access.users() },
+];
+
+const MEMBERSHIP_OPTIONS: { value: Membership; label: string }[] = [
+    { value: 'none', label: 'Not a member' },
+    { value: 'member', label: 'Member' },
+    { value: 'lead', label: 'Lead' },
+];
+
+interface UserTeamsFormProps {
+    userId: string;
+    readOnly?: boolean;
+}
+
+interface UserTeamRow {
+    teamId: string;
+    name: string;
+    memberCount: number;
+}
+
+export default function UserTeamsForm({
+    userId,
+    readOnly = false,
+}: UserTeamsFormProps) {
+    const [appliedSearch, setAppliedSearch] = useState('');
+    const [edits, setEdits] = useState<Record<string, Membership>>({});
+    const paging = usePaging();
+    const { onPageChange: setPage } = paging;
+
+    const {
+        data: memberships,
+        isPending: membershipsPending,
+        isFetching: membershipsFetching,
+        error: membershipsError,
+        refetch: refetchMemberships,
+    } = $api.useQuery('get', '/users/{user_id}/teams/', {
+        params: { path: { user_id: userId } },
+    });
+
+    const {
+        data: teamsPage,
+        isPending: teamsPending,
+        isFetching,
+        error: teamsError,
+        refetch: refetchTeams,
+    } = $api.useQuery(
+        'get',
+        '/teams/',
+        {
+            params: {
+                query: {
+                    page: paging.page,
+                    page_size: paging.pageSize,
+                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                },
+            },
+        },
+        { placeholderData: (previous) => previous },
+    );
+
+    useLayoutEffect(() => {
+        setEdits({});
+        setAppliedSearch('');
+        setPage(1);
+    }, [userId, setPage]);
+
+    useLayoutEffect(() => {
+        setPage(1);
+    }, [appliedSearch, setPage]);
+
+    const serverMembership = useMemo(() => {
+        const map: Record<string, Membership> = {};
+        for (const membership of memberships ?? []) {
+            map[membership.team.id as string] = membership.role ?? 'member';
+        }
+        return map;
+    }, [memberships]);
+
+    const teamRows: UserTeamRow[] = useMemo(
+        () =>
+            (teamsPage?.results ?? []).map((team) => ({
+                teamId: team.id as string,
+                name: team.name,
+                memberCount: team.member_count ?? 0,
+            })),
+        [teamsPage?.results],
+    );
+
+    const membershipOf = useCallback(
+        (teamId: string): Membership =>
+            edits[teamId] ?? serverMembership[teamId] ?? 'none',
+        [edits, serverMembership],
+    );
+
+    const changes = useMemo(
+        () =>
+            Object.entries(edits).filter(
+                ([teamId, membership]) =>
+                    membership !== (serverMembership[teamId] ?? 'none'),
+            ),
+        [edits, serverMembership],
+    );
+    const isDirty = changes.length > 0;
+
+    const updateMembership = useCallback((teamId: string, membership: Membership) => {
+        setEdits((prev) => ({ ...prev, [teamId]: membership }));
+    }, []);
+
+    const saveMemberships = useBulkSave(
+        async (teamId) => {
+            const membership = edits[teamId]!;
+            const current = serverMembership[teamId] ?? 'none';
+            const path = { team_id: teamId, user_id: userId };
+            const { error, response } =
+                membership === 'none'
+                    ? await fetchClient.DELETE('/teams/{team_id}/members/{user_id}/', {
+                          params: { path },
+                      })
+                    : current === 'none'
+                      ? await fetchClient.POST('/teams/{team_id}/members/', {
+                            params: { path: { team_id: teamId } },
+                            body: { user_id: userId, role: membership },
+                        })
+                      : await fetchClient.PATCH('/teams/{team_id}/members/{user_id}/', {
+                            params: { path },
+                            body: { role: membership },
+                        });
+            if (error) throw { response, error };
+        },
+        'Teams updated',
+        {
+            meta: { invalidateQueries: INVALIDATE_ON_CHANGE },
+            onSuccess: ({ done }) =>
+                setEdits((prev) => {
+                    const next = { ...prev };
+                    for (const teamId of done) delete next[teamId];
+                    return next;
+                }),
+        },
+    );
+
+    const searchState = useMemo<SearchState>(
+        () =>
+            appliedSearch
+                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
+                : EMPTY_SEARCH_STATE,
+        [appliedSearch],
+    );
+    const applySearch = useCallback((state: SearchState) => {
+        setAppliedSearch(state.q ?? '');
+    }, []);
+
+    const columns = useMemo<DataTableColumnDef<UserTeamRow>[]>(
+        () => [
+            {
+                accessorKey: 'teamId',
+                header: 'ID',
+                meta: { label: 'ID' },
+                cell: ({ row }) => (
+                    <span className='text-muted-foreground'>
+                        {row.original.teamId.slice(0, 8)}
+                    </span>
+                ),
+                size: 60,
+            },
+            {
+                accessorKey: 'name',
+                header: 'Team',
+                meta: { label: 'Team' },
+                cell: ({ row }) => (
+                    <Link
+                        to={`/manage/teams/${row.original.teamId}` as any}
+                        className='font-medium hover:underline'
+                    >
+                        {row.original.name}
+                    </Link>
+                ),
+                size: 240,
+            },
+            {
+                accessorKey: 'memberCount',
+                header: 'Members',
+                meta: { label: 'Members' },
+                cell: ({ row }) => (
+                    <span className='text-muted-foreground'>
+                        {row.original.memberCount}
+                    </span>
+                ),
+                size: 100,
+            },
+            {
+                id: 'membership',
+                header: 'Team role',
+                meta: { label: 'Team role' },
+                enableHiding: false,
+                cell: ({ row }) => {
+                    const { teamId } = row.original;
+                    return (
+                        <div onClick={(e) => e.stopPropagation()}>
+                            <Select
+                                items={MEMBERSHIP_OPTIONS}
+                                value={membershipOf(teamId)}
+                                onValueChange={(v) =>
+                                    v !== null &&
+                                    updateMembership(teamId, v as Membership)
+                                }
+                                disabled={readOnly || saveMemberships.isPending}
+                            >
+                                <SelectTrigger className='w-[140px]'>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {MEMBERSHIP_OPTIONS.map((option) => (
+                                        <SelectItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    );
+                },
+                size: 160,
+            },
+        ],
+        [membershipOf, updateMembership, readOnly, saveMemberships.isPending],
+    );
+
+    const table = useServerTable({
+        ...paging,
+        data: teamRows,
+        columns,
+        pageCount: Math.max(1, teamsPage?.total_pages ?? 1),
+        rowCount: teamsPage?.count,
+        getRowId: (row) => row.teamId,
+    });
+
+    if (membershipsPending || teamsPending) {
+        return (
+            <div className='flex items-center justify-center min-h-[200px] text-foreground'>
+                <Spinner className='size-10' />
+            </div>
+        );
+    }
+
+    const loadError = membershipsError ?? teamsError;
+    if (loadError) {
+        return (
+            <SectionLoadError
+                title="Couldn't load teams"
+                error={loadError}
+                onRetry={() => {
+                    if (membershipsError) void refetchMemberships();
+                    if (teamsError) void refetchTeams();
+                }}
+                retrying={membershipsFetching || isFetching}
+            />
+        );
+    }
+
+    return (
+        <>
+            {!readOnly && (
+                <SettingsHeaderActionsPortal>
+                    <SettingsSaveButton
+                        isDirty={isDirty}
+                        saving={saveMemberships.isPending}
+                        onSave={() =>
+                            saveMemberships.mutate(changes.map(([teamId]) => teamId))
+                        }
+                    />
+                </SettingsHeaderActionsPortal>
+            )}
+            <DataTable
+                table={table}
+                density='compact'
+                emptyMessage={
+                    appliedSearch
+                        ? 'No teams found matching your search'
+                        : 'No teams available'
+                }
+                showPagination={(teamsPage?.count ?? 0) > 0 || isFetching}
+                toolbarEnd={<DataTableViewOptions table={table} />}
+            >
+                <SearchInput
+                    schema={FREE_TEXT_SCHEMA}
+                    value={searchState}
+                    onApply={applySearch}
+                    placeholder='Search teams...'
+                />
+            </DataTable>
+        </>
+    );
+}
