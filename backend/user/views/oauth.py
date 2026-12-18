@@ -48,6 +48,7 @@ _FLOW_SALT = "user.oauth.flow"
 _FLOW_MAX_AGE = 600
 _TWO_FACTOR_SALT = "user.oauth.2fa"
 _TWO_FACTOR_MAX_AGE = 300
+_AUTHORIZATION_DEFAULTS = {"response_type": "code", "scope": "openid email profile"}
 
 
 class OAuthFlow:
@@ -64,8 +65,13 @@ class OAuthFlow:
         self.user_id = user_id
 
     def start(self, redirect_uri: str) -> Response:
-        """Answer with the provider's sign-in URL, and keep the flow's state and PKCE verifier in the flow cookie."""
-        authorization_url = self._config().get("authorization_url")
+        """Answer with the provider's sign-in URL, and keep the flow's state and PKCE verifier in the flow cookie.
+
+        The configured ``client_id`` replaces one in the URL; ``response_type`` and ``scope`` default to an OpenID
+        Connect code flow when the URL leaves them out.
+        """
+        config = self._config()
+        authorization_url = config.get("authorization_url")
         if not authorization_url:
             raise self._failed("This sign-in method is not available.", "This provider is not available.")
 
@@ -78,8 +84,12 @@ class OAuthFlow:
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         }
+        if config.get("client_id"):
+            ours["client_id"] = config["client_id"]
         url = urlsplit(authorization_url)
         query = [(key, value) for key, value in parse_qsl(url.query, keep_blank_values=True) if key not in ours]
+        given = {key for key, _ in query}
+        query += [(key, value) for key, value in _AUTHORIZATION_DEFAULTS.items() if key not in given]
         query += ours.items()
 
         response = Response({"authorization_url": urlunsplit(url._replace(query=urlencode(query)))})

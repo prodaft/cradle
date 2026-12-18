@@ -121,6 +121,16 @@ class OAuthFlowTest(OAuthTestCase):
         self.assertGreaterEqual(len(query["state"][0]), 32)
         self.assertNotEqual(query["state"], parse_qs(urlsplit(self._start(self._browser(), "login")).query)["state"])
 
+    def test_start_fills_in_client_id_and_code_flow_defaults(self):
+        for authorization_url in ("https://idp.example/auth", "https://idp.example/auth?client_id=a&client_id=b"):
+            providers = {"idp": {**PROVIDERS["idp"], "authorization_url": authorization_url}}
+            with self.subTest(authorization_url), override_settings(OAUTH_PROVIDERS=providers):
+                query = parse_qs(urlsplit(self._start(self._browser(), "login")).query)
+
+                self.assertEqual(query["client_id"], ["cradle"])
+                self.assertEqual(query["response_type"], ["code"])
+                self.assertEqual(query["scope"], ["openid email profile"])
+
     def test_connect_then_login(self):
         self._link(self.victim, "victim-sub")
         self.assertTrue(ExternalIdentity.objects.filter(user=self.victim, subject="victim-sub").exists())
