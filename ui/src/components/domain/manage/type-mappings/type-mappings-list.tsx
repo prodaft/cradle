@@ -5,14 +5,14 @@ import { DataTableColumnHeader } from '@/components/custom/data-table/data-table
 import { DataTableRowActions } from '@/components/custom/data-table/data-table-row-actions';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { PencilIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 
 type MappingTypeRow = components['schemas']['MappingSubclass'];
@@ -25,12 +25,15 @@ export default function TypeMappingsList() {
         icon: 'manage-type-mappings',
     });
     const router = useRouter();
-    const pathname = useRouterState({ select: (state) => state.location.pathname });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.mappings_page ?? 1) || 1;
-    const pageSize = Number(search?.mappings_pagesize ?? 20) || 20;
-    const applied = ((search?.mappings_search ?? '') as string).trim();
-    const { goToPage, changePageSize } = useSearchParamPaging('mappings');
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch();
+    const applied = searchState.q;
 
     const typesQuery = $api.useQuery('get', '/mappings/', {
         params: {
@@ -42,6 +45,7 @@ export default function TypeMappingsList() {
         },
     });
     const { data: typesPage, isPending } = typesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, typesQuery);
     const rows = useMemo(() => typesPage?.results ?? [], [typesPage]);
 
     const openEditor = useCallback(
@@ -102,16 +106,11 @@ export default function TypeMappingsList() {
         getRowId: (row) => row.class_name,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         pageCount: typesPage?.total_pages ?? 1,
         rowCount: typesPage?.count,
     });
-
-    const searchState = useMemo<SearchState>(
-        () => ({ q: applied || undefined, values: {}, dates: {} }),
-        [applied],
-    );
 
     return (
         <div className='w-full h-full'>
@@ -124,9 +123,9 @@ export default function TypeMappingsList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(typesQuery)}
+                            {...(outOfRange ? {} : tableLoadError(typesQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             emptyMessage={
                                 applied
                                     ? 'No mapping types match your search'
@@ -138,17 +137,7 @@ export default function TypeMappingsList() {
                             <SearchInput
                                 schema={FREE_TEXT_SCHEMA}
                                 value={searchState}
-                                onApply={(state) =>
-                                    router.navigate({
-                                        to: pathname as any,
-                                        search: ((prev: any) => ({
-                                            ...prev,
-                                            mappings_page: 1,
-                                            mappings_search: state.q || undefined,
-                                        })) as any,
-                                        replace: true,
-                                    })
-                                }
+                                onApply={applySearch}
                                 placeholder='Search mapping types...'
                             />
                         </DataTable>

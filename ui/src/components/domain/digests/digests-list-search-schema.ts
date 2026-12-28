@@ -1,21 +1,10 @@
 import type { SearchSchema } from '@/lib/search-query/search-schema';
-import { digestStatusEnumValues } from '@services/openapi/schema';
+import { pagedSearchParamsShape } from '@/lib/search-query/url-state';
+import { type components, digestStatusEnumValues } from '@services/openapi/schema';
 import startCase from 'lodash/startCase';
 import * as z from 'zod';
 
-export const validateSearchSchema = z.object({
-    digests_page: z.coerce.number().optional(),
-    digests_sort_field: z.string().optional(),
-    digests_sort_direction: z.enum(['asc', 'desc']).optional().catch(undefined),
-    digests_pagesize: z.coerce.number().optional(),
-    title: z.string().optional(),
-    user: z.string().optional(),
-    created_at_gte: z.string().optional(),
-    created_at_lte: z.string().optional(),
-    status: z.enum(digestStatusEnumValues).optional().catch(undefined),
-});
-
-export const SEARCH_SCHEMA: SearchSchema = {
+const SEARCH_SCHEMA: SearchSchema = {
     qualifiers: [
         {
             key: 'status',
@@ -43,3 +32,27 @@ export const SEARCH_SCHEMA: SearchSchema = {
         { value: 'created', label: 'Created At', api: 'created_at' },
     ],
 };
+
+export function digestsSearchSchema(
+    digestTypes: readonly components['schemas']['DigestSubclass'][],
+): SearchSchema {
+    return {
+        ...SEARCH_SCHEMA,
+        qualifiers: [
+            ...SEARCH_SCHEMA.qualifiers!,
+            {
+                key: 'type',
+                kind: 'enum',
+                description: 'digest type',
+                values: digestTypes.map((type) => ({
+                    value: type.class_name,
+                    label: type.name,
+                })),
+            },
+        ],
+    };
+}
+
+export const validateSearchSchema = z.object(
+    pagedSearchParamsShape(digestsSearchSchema([])),
+);

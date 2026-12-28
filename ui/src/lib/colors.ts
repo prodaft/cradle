@@ -13,7 +13,6 @@ export class GoldenRatioColorGenerator {
         private saturation: number = 0.5,
         private lightness: number = 0.5,
     ) {
-        // Initialize with a random hue value
         this.hue = Math.random();
     }
 
@@ -51,7 +50,6 @@ export class GoldenRatioColorGenerator {
             b = hue2rgb(p, q, h - 1 / 3);
         }
 
-        // Convert to 0-255 range and return
         return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
     }
 
@@ -70,17 +68,12 @@ export class GoldenRatioColorGenerator {
         return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
     }
 
-    /**
-     * Generates and returns the next color as a hex string.
-     * @returns A hex color string.
-     */
     public nextHexColor(): string {
         // Convert current hue to degrees
         const h = Math.floor(this.hue * 360);
         const rgb = this.hslToRgb(h, this.saturation, this.lightness);
         const hexColor = this.rgbToHex(...rgb);
 
-        // Update hue for the next color using the golden ratio conjugate
         this.hue = (this.hue + this.goldenRatioConjugate) % 1;
         return hexColor;
     }

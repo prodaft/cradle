@@ -3,7 +3,6 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Q
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import status
@@ -14,12 +13,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
+from core.openapi import (
+    PAGINATION_ERRORS,
+    date_range_parameters,
+    get_error_responses,
+    pagination_parameters,
+    search_parameter,
+)
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search, filter_matching, search_q
-from core.utils import apply_ordering
+from core.utils import apply_date_range, apply_ordering
 from core.validators import validate_choice_param, validate_optional_int_param
-from entries.models import Entry
+from entries.models import Entry, Relation
 from query.exceptions import InvalidSearchSyntaxException, QueryErrorCodes
 from query.utils import parse_query
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
@@ -225,6 +230,7 @@ class EnrichmentSettingsAPIView(GenericAPIView):
                 required=False,
                 default="-created_at",
             ),
+            *date_range_parameters("creation time"),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EnrichmentRequestListSerializer),
@@ -275,13 +281,10 @@ class EnrichmentAPIView(APIView):
 
         entry_id = validate_optional_int_param(request.query_params.get("entry_id"), param_name="entry_id")
         if entry_id is not None:
-            try:
-                entry = Entry.objects.get(id=entry_id)
-                related = Q(relations__e1=entry) | Q(relations__e2=entry)
-                related_ids = EnrichmentRequest.objects.filter(related).values("id")
-                queryset = queryset.filter(id__in=related_ids)
-            except Entry.DoesNotExist:
-                queryset = queryset.filter(id__in=[])
+            related = Relation.objects.involving([entry_id])
+            queryset = queryset.filter(id__in=EnrichmentRequest.objects.filter(relations__in=related).values("id"))
+
+        queryset = apply_date_range(queryset, request.query_params)
 
         valid_order_fields = {
             "created_at": "created_at",
@@ -433,7 +436,7 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
         summary="Retrieve relations created by enrichment",
         description=(
             "Retrieve the relations created by an enrichment request, from all of its enrichers "
-            "or only the ones given in `enricher`."
+            "or only the ones given in `enricher`, newest first."
         ),
         parameters=[
             OpenApiParameter(
@@ -471,6 +474,7 @@ class EnrichmentRestartAPIView(EnrichmentRequestObjectMixin, APIView):
                 "Search either endpoint's name or subtype, or the JSON `details`.",
                 note="When set, `query` and `details` are ignored.",
             ),
+            *date_range_parameters("creation time"),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(EnrichmentRelationSerializer),
@@ -510,7 +514,7 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
 
         entry_id = validate_optional_int_param(request.query_params.get("entry_id"), param_name="entry_id")
         if entry_id is not None:
-            relations = relations.filter(Q(e1__id=entry_id) | Q(e2__id=entry_id))
+            relations = relations.involving([entry_id])
 
         search = search_q(request.query_params.get("search"), INTELIO_RELATION_SEARCH_FIELDS)
         if search is not None:
@@ -526,13 +530,14 @@ class EnrichmentRelationsAPIView(EnrichmentRequestObjectMixin, APIView):
                     ) from e
 
                 entries_qs = Entry.objects.filter(query_filter)
-                relations = relations.filter(Q(e1__in=entries_qs) | Q(e2__in=entries_qs))
+                relations = relations.involving(entries_qs)
 
             details = request.query_params.get("details")
             if details:
                 relations = relations.filter(details__icontains=details)
 
-        relations = relations.order_by("id")
+        relations = apply_date_range(relations, request.query_params)
+        relations = relations.order_by("-created_at", "id")
         relations = relations.select_related("e1", "e2")
 
         paginator = self.pagination_class(max_page_size=100)

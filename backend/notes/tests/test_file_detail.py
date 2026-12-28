@@ -91,6 +91,11 @@ class FileEntriesTest(FileFixtures):
         self.assertEqual(response.status_code, 200)
         self.assertEqual({e["name"] for e in response.json()["results"]}, {"case-a", "1.1.1.1", "apt"})
 
+    def test_leaves_out_internal_entries(self):
+        self.note.entries.add(Entry.objects.internal("file", "a.bin"))
+        names = {e["name"] for e in self._get(self.file.id).json()["results"]}
+        self.assertEqual(names, {"case-a", "1.1.1.1", "apt"})
+
     def test_paginates(self):
         data = self._get(self.file.id, page_size=2).json()
         self.assertEqual((data["count"], data["total_pages"], len(data["results"])), (3, 2, 2))

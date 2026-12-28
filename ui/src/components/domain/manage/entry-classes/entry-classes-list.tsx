@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import {
@@ -29,11 +30,11 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -42,10 +43,11 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import AddEntryClassForm from './add-entry-class-form';
+import { SEARCH_SCHEMA } from './entry-classes-list-search-schema';
 
 type EntryClass = components['schemas']['EntryClass'];
 type EntryClassRow = components['schemas']['EntryClassSerializerCount'] & {
@@ -60,16 +62,17 @@ function countLabel(count?: number): string {
 export default function EntryClassesList() {
     useDockPanelTab({ title: 'Entry classes', icon: 'manage-entry-classes' });
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.entry_classes_page ?? 1) || 1;
-    const pageSize = Number(search?.entry_classes_pagesize ?? 20) || 20;
-    const applied = (search?.entry_classes_search ?? '') as string;
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
 
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
-        usePageRowSelection([page, pageSize, applied]);
+        usePageRowSelection([page, pageSize, searchState]);
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -77,14 +80,17 @@ export default function EntryClassesList() {
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
     const listQuery = useMemo(() => {
-        const trimmed = applied.trim();
+        const { q, values, dates } = searchState;
         return {
             show_count: true,
             page,
             page_size: pageSize,
-            ...(trimmed ? { search: trimmed } : {}),
+            search: q,
+            type: values.type?.[0] as 'entity' | 'artifact' | undefined,
+            created_at_gte: dayStartIso(dates.created?.after),
+            created_at_lte: dayEndIso(dates.created?.before),
         };
-    }, [page, pageSize, applied]);
+    }, [page, pageSize, searchState]);
     const entryClassesQuery = $api.useQuery(
         'get',
         '/entry-classes/',
@@ -100,6 +106,7 @@ export default function EntryClassesList() {
         },
     );
     const { data: entryClasses, isPending } = entryClassesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, entryClassesQuery);
 
     const rows = useMemo<EntryClassRow[]>(() => {
         const results = entryClasses?.results ?? [];
@@ -148,27 +155,6 @@ export default function EntryClassesList() {
         () => Math.max(1, entryClasses?.total_pages ?? 1),
         [entryClasses?.total_pages],
     );
-
-    const searchState = useMemo<SearchState>(
-        () => ({ q: applied.trim() || undefined, values: {}, dates: {} }),
-        [applied],
-    );
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    entry_classes_page: 1,
-                    entry_classes_search: state.q || undefined,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
-
-    const { goToPage, changePageSize } = useSearchParamPaging('entry_classes');
 
     const columns = useMemo<DataTableColumnDef<EntryClassRow>[]>(
         () => [
@@ -230,7 +216,7 @@ export default function EntryClassesList() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='w-36'>
-                        {formatDateTime(row.original.created_at, '-')}
+                        <DateTime value={row.original.created_at} fallback='-' />
                     </div>
                 ),
                 enableSorting: false,
@@ -291,8 +277,8 @@ export default function EntryClassesList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: entryClasses?.count,
@@ -331,16 +317,16 @@ export default function EntryClassesList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(entryClassesQuery)}
+                            {...(outOfRange ? {} : tableLoadError(entryClassesQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             onRowClick={(item) => openSettings(item.subtype)}
                             getRowHref={(item) =>
                                 `/manage/entry-classes/${encodeURIComponent(item.subtype)}`
                             }
                         >
                             <SearchInput
-                                schema={FREE_TEXT_SCHEMA}
+                                schema={SEARCH_SCHEMA}
                                 value={searchState}
                                 onApply={applySearch}
                                 placeholder='Search entry classes...'

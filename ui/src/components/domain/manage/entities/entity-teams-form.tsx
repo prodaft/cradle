@@ -14,18 +14,18 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { useBulkSave } from '@/hooks/use-bulk-action';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+
+import {
+    ENTITY_TEAMS_PARAM_PREFIX,
+    ENTITY_TEAMS_SEARCH_SCHEMA,
+} from './entity-settings-search-schema';
 
 type AccessLevel = (typeof ACCESS_OPTIONS)[number]['value'];
 
@@ -42,10 +42,11 @@ interface EntityTeamRow {
 }
 
 export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
-    const [appliedSearch, setAppliedSearch] = useState('');
     const [edits, setEdits] = useState<Record<string, AccessLevel>>({});
-    const paging = usePaging();
-    const { onPageChange: setPage } = paging;
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: ENTITY_TEAMS_SEARCH_SCHEMA,
+        prefix: ENTITY_TEAMS_PARAM_PREFIX,
+    });
 
     const {
         data: grants,
@@ -71,22 +72,26 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 query: {
                     page: paging.page,
                     page_size: paging.pageSize,
-                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                    search: applied.q,
+                    ...(applied.values.access
+                        ? {
+                              entity: entityId,
+                              access: applied.values.access[0] as AccessLevel,
+                          }
+                        : {}),
                 },
             },
         },
         { placeholderData: (previous) => previous },
     );
+    const outOfRange = useInRangePage(paging.page, paging.onPageChange, {
+        data: teamsPage,
+        error: teamsError,
+    });
 
     useLayoutEffect(() => {
         setEdits({});
-        setAppliedSearch('');
-        setPage(1);
-    }, [entityId, setPage]);
-
-    useLayoutEffect(() => {
-        setPage(1);
-    }, [appliedSearch, setPage]);
+    }, [entityId]);
 
     const serverAccess = useMemo(() => {
         const map: Record<string, { access: AccessLevel; isOwner: boolean }> = {};
@@ -165,17 +170,6 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 }),
         },
     );
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
-    );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-    }, []);
 
     const columns = useMemo<DataTableColumnDef<EntityTeamRow>[]>(
         () => [
@@ -262,7 +256,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
         getRowId: (row) => row.teamId,
     });
 
-    if (grantsPending || teamsPending) {
+    if (grantsPending || teamsPending || outOfRange) {
         return (
             <div className='flex items-center justify-center min-h-[200px] text-foreground'>
                 <Spinner className='size-10' />
@@ -298,7 +292,7 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 table={table}
                 density='compact'
                 emptyMessage={
-                    appliedSearch
+                    applied.q || applied.values.access
                         ? 'No teams found matching your search'
                         : 'No teams available'
                 }
@@ -306,8 +300,8 @@ export default function EntityTeamsForm({ entityId }: EntityTeamsFormProps) {
                 toolbarEnd={<DataTableViewOptions table={table} />}
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={ENTITY_TEAMS_SEARCH_SCHEMA}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search teams...'
                 />

@@ -321,7 +321,7 @@ export interface paths {
         };
         /**
          * List digest relations
-         * @description Relations created by a digest that the current user can access, oldest first.
+         * @description Relations created by a digest that the current user can access, newest first.
          */
         get: operations["digests_relations_list"];
         put?: never;
@@ -493,7 +493,7 @@ export interface paths {
         };
         /**
          * Retrieve relations created by enrichment
-         * @description Retrieve the relations created by an enrichment request, from all of its enrichers or only the ones given in `enricher`.
+         * @description Retrieve the relations created by an enrichment request, from all of its enrichers or only the ones given in `enricher`, newest first.
          */
         get: operations["enrichments_relations_list"];
         put?: never;
@@ -857,7 +857,7 @@ export interface paths {
         };
         /**
          * Stream entry classes (NDJSON)
-         * @description Returns all entry classes as NDJSON (one object per line). Supports the same ``search`` and ``show_count`` query parameters as the paginated list.
+         * @description Returns all entry classes as NDJSON (one object per line). Supports the same ``search``, ``type`` and ``show_count`` query parameters as the paginated list.
          */
         get: operations["entry_classes_stream_list"];
         put?: never;
@@ -1800,6 +1800,46 @@ export interface paths {
         patch: operations["notifications_partial_update"];
         trace?: never;
     };
+    "/notifications/{notification_id}/deny/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny access request
+         * @description Denies the access request this notification is about, for everyone it was sent to, and tells the requesting user. Anyone who may grant the requester read access to the entity may deny it. Denying a request that is already denied changes nothing; a requester who has the access they asked for by now cannot be denied. The requester may ask again later.
+         */
+        post: operations["notifications_deny_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notification_id}/grant/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant access request
+         * @description Gives the requesting user of this access request notification direct access to its entity. It only raises access: when the user already has that access or more, nothing changes and the response is 409. The same rules apply as for setting a user's access to the entity.
+         */
+        post: operations["notifications_grant_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/mark-read/": {
         parameters: {
             query?: never;
@@ -2129,7 +2169,7 @@ export interface paths {
         };
         /**
          * List teams
-         * @description Returns teams visible to the requester: all teams for admins and managers, otherwise the teams the requester belongs to. Use mine=true to list only the requester's teams.
+         * @description Returns teams visible to the requester: all teams for admins and managers, otherwise the teams the requester belongs to. Use mine=true to list only the requester's teams, entity and access to filter by a team's access to an entity (managers and the leads of the entity's owning team), and user and role to filter by a user's role in each team (admins).
          */
         get: operations["teams_list"];
         put?: never;
@@ -2864,8 +2904,15 @@ export interface components {
              * @default none
              */
             team_access_type: components["schemas"]["AccessTypeEnum"];
-            /** @description Strongest access from any source (direct, teams, public) */
-            readonly effective_access_type?: components["schemas"]["AccessTypeEnum"];
+            /**
+             * @description Strongest access from any source (direct, teams, public)
+             *
+             *     * `none` - No access
+             *     * `read` - Read access
+             *     * `read-write` - Read-write access
+             * @default none
+             */
+            effective_access_type: components["schemas"]["AccessTypeEnum"];
         };
         /** @description Serializer for access granted notifications. */
         AccessGrantedNotification: {
@@ -2910,6 +2957,14 @@ export interface components {
             type: "access_request_notification";
             /** @description Human-readable notification text. */
             message: string;
+            /**
+             * @description Lowest access that satisfies the request; null on requests made before it was recorded.
+             *
+             *     * `none` - No access
+             *     * `read` - Read access
+             *     * `read-write` - Read-write access
+             */
+            requested_access: components["schemas"]["AccessTypeEnum"] | null;
             /** @description Whether the notification is unread: not yet seen, or marked unread by the user. */
             readonly is_unread?: boolean;
             /** @description ID of the entity access was requested for. */
@@ -2919,11 +2974,20 @@ export interface components {
              * @description ID of the user who requested access.
              */
             requesting_user_id: string;
+            /** @description User who denied the request; null while it is open or if they were deleted. */
+            denied_by: components["schemas"]["EssentialUserRetrieve"] | null;
             /**
              * Format: date-time
              * @description When the notification was created.
              */
             readonly created_at?: string;
+            /**
+             * Format: date-time
+             * @description When the request was denied; null while it is open.
+             */
+            denied_at: string | null;
+            /** @description The access the requesting user has to the entity now, from any source. */
+            readonly requester_access?: components["schemas"]["AccessTypeEnum"];
         };
         /** @description A team through which a user gets access to an entity. */
         AccessTeamGrant: {
@@ -4143,6 +4207,17 @@ export interface components {
             /** @description Note body. Uses default template if empty. */
             content?: string;
         };
+        /** @description Body of a grant on an access request notification. */
+        GrantAccessRequest: {
+            /**
+             * @description Access to give the requesting user.
+             *
+             *     * `read` - read
+             *     * `read-write` - read-write
+             * @enum {string}
+             */
+            access_type: "read" | "read-write";
+        };
         /** @description A link between two entries in a graph, one per pair however many relations they share. */
         GraphEdge: {
             /** @description Source entry ID */
@@ -5348,6 +5423,16 @@ export interface components {
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
             /**
+             * @description How dates and times are shown
+             *
+             *     * `day_first` - Day first
+             *     * `month_first` - Month first
+             *     * `month_name` - Month name
+             *     * `iso` - ISO 8601
+             * @enum {string}
+             */
+            date_format?: "day_first" | "month_first" | "month_name" | "iso";
+            /**
              * @description User role for access control
              *
              *     * `admin` - Admin
@@ -6069,6 +6154,16 @@ export interface components {
             password: string;
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
+            /**
+             * @description How dates and times are shown
+             *
+             *     * `day_first` - Day first
+             *     * `month_first` - Month first
+             *     * `month_name` - Month name
+             *     * `iso` - ISO 8601
+             * @enum {string}
+             */
+            date_format?: "day_first" | "month_first" | "month_name" | "iso";
         };
         /** @description Admin serializer for user creation/update. Skips password validation, allows role/status fields. */
         UserCreateSerializerAdminRequest: {
@@ -6083,6 +6178,16 @@ export interface components {
             password: string;
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
+            /**
+             * @description How dates and times are shown
+             *
+             *     * `day_first` - Day first
+             *     * `month_first` - Month first
+             *     * `month_name` - Month name
+             *     * `iso` - ISO 8601
+             * @enum {string}
+             */
+            date_format?: "day_first" | "month_first" | "month_name" | "iso";
             /**
              * @description User role for access control
              *
@@ -6138,6 +6243,16 @@ export interface components {
             };
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
+            /**
+             * @description How dates and times are shown
+             *
+             *     * `day_first` - Day first
+             *     * `month_first` - Month first
+             *     * `month_name` - Month name
+             *     * `iso` - ISO 8601
+             * @enum {string}
+             */
+            date_format?: "day_first" | "month_first" | "month_name" | "iso";
             /**
              * Format: date-time
              * @description When the account was created
@@ -6276,7 +6391,7 @@ export interface components {
          * @description Machine-readable error code
          * @enum {string}
          */
-        ErrorCodeEnum: "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_CLASSES_NOT_FOUND" | "ENTRY_CLASS_NOT_FOUND" | "ENTRY_CLASS_REQUIRED" | "ENTRY_CLASS_TEAM_RESTRICTED" | "ENTRY_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_CLASS_SETTINGS" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "METHOD_NOT_ALLOWED" | "NOTES_NOT_FOUND" | "NOTE_AUTHOR_ONLY" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_NOT_PUBLISHED" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ACCEPTABLE" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_CONNECT_FAILED" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PASSWORD_REQUIRED" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SHARE_NOT_FOUND" | "SHARING_DISABLED" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "SYSTEM_SNIPPET_READ_ONLY" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_CLASSES" | "TOO_MANY_REQUESTS" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UNSUPPORTED_MEDIA_TYPE" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_INACTIVE" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
+        ErrorCodeEnum: "ACCESS_ALREADY_GRANTED" | "ACCESS_CHANGE_NOT_ALLOWED" | "ACCOUNT_NOT_ACTIVATED" | "ACCOUNT_NOT_LINKED" | "ACTION_NOT_ALLOWED" | "ADMIN_ONLY_ENTITY_CREATE" | "ADMIN_ONLY_ENTITY_DELETE" | "ADMIN_ONLY_ENTITY_PUBLIC_STATUS" | "ADMIN_ONLY_ENTRY_TYPE_CHANGE" | "ADMIN_ONLY_VIEW_COUNT" | "ALREADY_UPLOADING" | "BAD_REQUEST" | "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS" | "CANNOT_EDIT_NOTE" | "CURRENT_PASSWORD_INCORRECT" | "DATA_CONFLICT" | "DEPTH_OUT_OF_RANGE" | "DIGEST_NOT_FOUND" | "DIGEST_UPLOAD_EXPIRED" | "DIGEST_UPLOAD_INCOMPLETE" | "DIGEST_UPLOAD_NOT_FOUND" | "DUPLICATE_ENTITY" | "DUPLICATE_ENTRY" | "DUPLICATE_TEAM" | "EMAIL_ALREADY_CONFIRMED" | "EMAIL_CONFIRMATION_FAILED" | "EMAIL_DELIVERY_UNAVAILABLE" | "EMAIL_NOT_CONFIRMED" | "ENRICHMENT_NOT_FOUND" | "ENRICHMENT_OPTION_NOT_FOUND" | "ENRICHMENT_RUNNING" | "ENTITY_LIMIT_EXCEEDED" | "ENTITY_NOT_FOUND" | "ENTRIES_NOT_FOUND" | "ENTRY_CLASSES_NOT_FOUND" | "ENTRY_CLASS_NOT_FOUND" | "ENTRY_CLASS_REQUIRED" | "ENTRY_CLASS_TEAM_RESTRICTED" | "ENTRY_NOT_FOUND" | "ENTRY_TYPE_MISMATCH" | "EXTERNAL_ACCOUNT_IN_USE" | "FILE_ACCESS_DENIED" | "FILE_NOT_UPLOADED" | "FILE_REFERENCE_NOT_FOUND" | "FILE_TRANSFER_NOTE_NOT_FOUND" | "FILE_UPLOAD_ACCESS_DENIED" | "INTERNAL_SERVER_ERROR" | "INVALID_ALIAS_TARGET" | "INVALID_DATE_FORMAT" | "INVALID_ENTRY" | "INVALID_ENTRY_CLASS_SETTINGS" | "INVALID_ENTRY_HIERARCHY" | "INVALID_ENTRY_TYPE" | "INVALID_FILE_NAME" | "INVALID_FILE_SIZE" | "INVALID_MAPPING_SELECTION" | "INVALID_PAGE" | "INVALID_PAGE_SIZE" | "INVALID_PASSWORD" | "INVALID_PASSWORD_RESET_LINK" | "INVALID_PATTERN" | "INVALID_REFERENCE_COUNT" | "INVALID_RELATED_ENTRIES" | "INVALID_REQUEST" | "INVALID_SEARCH_SYNTAX" | "INVALID_TWO_FACTOR_CODE" | "MAPPING_NOT_FOUND" | "MAX_LENGTH_EXCEEDED" | "METHOD_NOT_ALLOWED" | "NOTES_NOT_FOUND" | "NOTE_AUTHOR_ONLY" | "NOTE_EDIT_CONFLICT" | "NOTE_IS_EMPTY" | "NOTE_IS_PROCESSING" | "NOTE_NOT_FLEETING" | "NOTE_NOT_FOUND" | "NOTE_NOT_PUBLISHED" | "NOTE_REFERENCE_NOT_ALLOWED" | "NOTIFICATION_NOT_FOUND" | "NOT_ACCEPTABLE" | "NOT_ENOUGH_REFERENCES" | "NOT_FOUND" | "NO_ACCESS_TO_ENTRIES" | "OAUTH_CONNECT_FAILED" | "OAUTH_SIGN_IN_FAILED" | "PAGE_SIZE_TOO_LARGE" | "PASSWORD_REQUIRED" | "PERMISSION_DENIED" | "QUOTA_EXCEEDED" | "REGISTRATION_UNAVAILABLE" | "RELATED_ENTRIES_REQUIRED" | "REPORT_ALREADY_COMPLETED" | "REPORT_ALREADY_GENERATING" | "REPORT_DELETE_FAILED" | "REPORT_NOT_FOUND" | "REPORT_TEMPLATE_ASSET_NOT_FOUND" | "REPORT_TEMPLATE_NOT_FOUND" | "REPORT_TEMPLATE_READ_ONLY" | "REVISION_NOT_FOUND" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_FOUND" | "SESSION_RENEWAL_FAILED" | "SHARE_LINK_NOT_FOUND" | "SHARE_NOT_FOUND" | "SHARING_DISABLED" | "SIGN_IN_FAILED" | "SNIPPET_NOT_FOUND" | "STORED_FILE_NOT_FOUND" | "SYSTEM_SNIPPET_READ_ONLY" | "TEAM_ACCESS_CHANGE_NOT_ALLOWED" | "TEAM_CHANGE_NOT_ALLOWED" | "TEAM_MEMBER_ALREADY_EXISTS" | "TEAM_MEMBER_NOT_FOUND" | "TEAM_NOT_FOUND" | "TEAM_RESERVES_ENTRY_CLASSES" | "TOO_MANY_REQUESTS" | "TWO_FACTOR_ALREADY_ENABLED" | "TWO_FACTOR_CODE_INCORRECT" | "TWO_FACTOR_NOT_ENABLED" | "TWO_FACTOR_REQUIRED" | "UNAUTHENTICATED" | "UNKNOWN_ENRICHMENT_OPTION" | "UNKNOWN_ERROR" | "UNKNOWN_MAPPING" | "UNSUPPORTED_MEDIA_TYPE" | "UPLOAD_EXPIRED" | "UPLOAD_NOT_FOUND" | "USERNAME_UNAVAILABLE" | "USER_ALREADY_EXISTS" | "USER_INACTIVE" | "USER_NOT_FOUND" | "VALIDATION_ERROR";
         ErrorResponse: {
             /**
              * @description URI reference identifying the problem type
@@ -7078,6 +7193,8 @@ export interface operations {
                 created_at_gte?: string;
                 /** @description Filter by creation date less than or equal to (ISO datetime format) */
                 created_at_lte?: string;
+                /** @description Filter by digest format: a class_name from /digest-types/ */
+                digest_type?: string;
                 /** @description Order digests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status, digest_type. Default: -created_at */
                 order_by?: string;
                 /** @description Page number */
@@ -7865,6 +7982,10 @@ export interface operations {
     enrichments_list: {
         parameters: {
             query?: {
+                /** @description Only items whose creation time is on or after this ISO 8601 date and time. */
+                created_at_gte?: string;
+                /** @description Only items whose creation time is on or before this ISO 8601 date and time. */
+                created_at_lte?: string;
                 /** @description Filter by entries that have results for this entry */
                 entry_id?: string;
                 /** @description Order enrichment requests by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, user, status. Default: -created_at */
@@ -8111,6 +8232,10 @@ export interface operations {
     enrichments_relations_list: {
         parameters: {
             query?: {
+                /** @description Only items whose creation time is on or after this ISO 8601 date and time. */
+                created_at_gte?: string;
+                /** @description Only items whose creation time is on or before this ISO 8601 date and time. */
+                created_at_lte?: string;
                 /** @description Filter by details, matched with a simple contains search (ignored if `search` is set) */
                 details?: string;
                 /** @description Only relations created by these enricher types (repeat to give several) */
@@ -8661,6 +8786,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -8806,6 +8940,8 @@ export interface operations {
     entities_access_users_list: {
         parameters: {
             query?: {
+                /** @description Only rows whose effective access (strongest of direct, teams and public) is this */
+                access?: components["schemas"]["AccessTypeEnum"];
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
@@ -8830,7 +8966,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedAccessUserSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9086,6 +9222,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -9282,6 +9427,10 @@ export interface operations {
     entry_classes_list: {
         parameters: {
             query?: {
+                /** @description Classes created on or after this datetime. */
+                created_at_gte?: string;
+                /** @description Classes created on or before this datetime. */
+                created_at_lte?: string;
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
@@ -9290,6 +9439,13 @@ export interface operations {
                 search?: string;
                 /** @description Show the count of entries in each class */
                 show_count?: boolean;
+                /**
+                 * @description Entity or artifact classes.
+                 *
+                 *     * `entity` - Entity
+                 *     * `artifact` - Artifact
+                 */
+                type?: components["schemas"]["EntryTypeEnum"];
             };
             header?: never;
             path?: never;
@@ -9672,6 +9828,8 @@ export interface operations {
                 search?: string;
                 /** @description Annotate entry counts (admin only, same as paginated list). */
                 show_count?: boolean;
+                /** @description Only entity or only artifact classes. */
+                type?: components["schemas"]["EntryTypeEnum"];
             };
             header?: never;
             path?: never;
@@ -9729,9 +9887,9 @@ export interface operations {
     files_list: {
         parameters: {
             query?: {
-                /** @description Only files whose note was created at or after this time (ISO datetime format) */
+                /** @description Only items whose upload time is on or after this ISO 8601 date and time. */
                 created_at_gte?: string;
-                /** @description Only files whose note was created at or before this time (ISO datetime format) */
+                /** @description Only items whose upload time is on or before this ISO 8601 date and time. */
                 created_at_lte?: string;
                 /** @description Only files whose note is linked to this entry */
                 linked_to?: string;
@@ -11897,6 +12055,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
                 headers: {
@@ -13542,6 +13709,153 @@ export interface operations {
             };
         };
     };
+    notifications_deny_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification ID. */
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTIFICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCESS_ALREADY_GRANTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    notifications_grant_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification ID. */
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantAccessRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOTIFICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCESS_ALREADY_GRANTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     notifications_mark_read_create: {
         parameters: {
             query?: never;
@@ -13637,6 +13951,12 @@ export interface operations {
     query_list: {
         parameters: {
             query?: {
+                /** @description Entries created on or after this datetime. */
+                created_at_gte?: string;
+                /** @description Entries created on or before this datetime. */
+                created_at_lte?: string;
+                /** @description Public (true) or private (false) entries. */
+                is_public?: boolean;
                 name?: string[];
                 name_exact?: string[];
                 /** @description Page number */
@@ -13831,6 +14151,12 @@ export interface operations {
     reports_list: {
         parameters: {
             query?: {
+                /** @description Only anonymized (true) or only non-anonymized (false) reports */
+                anonymized?: boolean;
+                /** @description Only items whose creation time is on or after this ISO 8601 date and time. */
+                created_at_gte?: string;
+                /** @description Only items whose creation time is on or before this ISO 8601 date and time. */
+                created_at_lte?: string;
                 /** @description Order reports by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: created_at, title, status, strategy, anonymized, user. Default: -created_at */
                 order_by?: string;
                 /** @description Page number */
@@ -13841,6 +14167,8 @@ export interface operations {
                 search?: string;
                 /** @description Filter reports by status (e.g. done, working, error) */
                 status?: components["schemas"]["ReportStatusEnum"];
+                /** @description Filter reports by export format strategy */
+                strategy?: components["schemas"]["DownloadStrategyEnum"];
             };
             header?: never;
             path?: never;
@@ -14788,14 +15116,26 @@ export interface operations {
     teams_list: {
         parameters: {
             query?: {
+                /** @description Only teams with this access to `entity` (none: no grant). Requires `entity`. */
+                access?: components["schemas"]["AccessTypeEnum"];
+                /** @description Only items whose creation time is on or after this ISO 8601 date and time. */
+                created_at_gte?: string;
+                /** @description Only items whose creation time is on or before this ISO 8601 date and time. */
+                created_at_lte?: string;
+                /** @description Entity whose team access `access` filters by. Requires `access`. */
+                entity?: number;
                 /** @description Only teams the requester belongs to */
                 mine?: boolean;
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
+                /** @description Only teams where `user` has this role (none: not a member). Requires `user`. */
+                role?: "lead" | "member" | "none";
                 /** @description Search by team name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
+                /** @description User whose team role `role` filters by. Requires `role`. */
+                user?: string;
             };
             header?: never;
             path?: never;
@@ -14831,6 +15171,15 @@ export interface operations {
             };
             /** @description PERMISSION_DENIED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ENTITY_NOT_FOUND; USER_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15125,12 +15474,16 @@ export interface operations {
     teams_access_list: {
         parameters: {
             query?: {
+                /** @description Only entities the team has this access to */
+                access?: "read" | "read-write";
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
                 /** @description Search entities by name. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
+                /** @description Only entities of these entity classes (repeat for several: ?subtype=a&subtype=b) */
+                subtype?: string[];
             };
             header?: never;
             path: {
@@ -15149,7 +15502,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamAccessSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15277,6 +15630,8 @@ export interface operations {
                 page?: number;
                 /** @description Number of results per page. Max 200. */
                 page_size?: number;
+                /** @description Only members with this team role */
+                role?: components["schemas"]["TeamRoleEnum"];
                 /** @description Search members by username. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
             };
@@ -15297,7 +15652,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedTeamMemberSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15560,6 +15915,12 @@ export interface operations {
     users_list: {
         parameters: {
             query?: {
+                /** @description Users who joined on or after this datetime. */
+                date_joined_gte?: string;
+                /** @description Users who joined on or before this datetime. */
+                date_joined_lte?: string;
+                /** @description Order users by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: username, role, last_active_at, date_joined. Users who were never active come last. Default: username */
+                order_by?: string;
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
@@ -15574,6 +15935,13 @@ export interface operations {
                 role?: components["schemas"]["UserRoleEnum"];
                 /** @description Search username, email or role. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
+                /**
+                 * @description active: users who can sign in; inactive: deactivated users.
+                 *
+                 *     * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
             };
             header?: never;
             path?: never;
@@ -15589,7 +15957,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedUserRetrieveSerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15903,6 +16271,8 @@ export interface operations {
     users_access_list: {
         parameters: {
             query?: {
+                /** @description Only rows whose effective access (strongest of direct, teams and public) is this */
+                access?: components["schemas"]["AccessTypeEnum"];
                 /** @description Page number */
                 page?: number;
                 /** @description Number of results per page. Max 200. */
@@ -15927,7 +16297,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedAccessEntitySerializerResponse"];
                 };
             };
-            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR */
+            /** @description INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17897,6 +18267,9 @@ export const pathsFilesGetParametersQueryStatusValues: ReadonlyArray<FlattenedDe
 export const pathsHistoryGetParametersQuerySourceValues: ReadonlyArray<FlattenedDeepRequired<paths>["/history/"]["get"]["parameters"]["query"]["source"]> = ["linked", "own"];
 export const pathsManagementActionsAction_namePostParametersPathAction_nameValues: ReadonlyArray<FlattenedDeepRequired<paths>["/management/actions/{action_name}/"]["post"]["parameters"]["path"]["action_name"]> = ["delete-hanging-artifacts", "propagate-access-vectors", "refresh-materialized-graph", "reprocess-all-files"];
 export const pathsNotesNote_idRevisionsGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/notes/{note_id}/revisions/"]["get"]["parameters"]["query"]["status"]> = ["fleeting", "published"];
+export const pathsTeamsGetParametersQueryRoleValues: ReadonlyArray<FlattenedDeepRequired<paths>["/teams/"]["get"]["parameters"]["query"]["role"]> = ["lead", "member", "none"];
+export const pathsTeamsTeam_idAccessGetParametersQueryAccessValues: ReadonlyArray<FlattenedDeepRequired<paths>["/teams/{team_id}/access/"]["get"]["parameters"]["query"]["access"]> = ["read", "read-write"];
+export const pathsUsersGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/users/"]["get"]["parameters"]["query"]["status"]> = ["active", "inactive"];
 export const accessGrantedNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessGrantedNotification"]["type"]> = ["access_granted_notification"];
 export const accessRequestNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessRequestNotification"]["type"]> = ["access_request_notification"];
 export const digestCompleteNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DigestCompleteNotification"]["type"]> = ["digest_complete_notification"];
@@ -17904,10 +18277,12 @@ export const digestErrorNotificationTypeValues: ReadonlyArray<FlattenedDeepRequi
 export const enrichmentCompleteNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentCompleteNotification"]["type"]> = ["enrichment_complete_notification"];
 export const enrichmentErrorNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EnrichmentErrorNotification"]["type"]> = ["enrichment_error_notification"];
 export const entityTeamAccessAccess_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntityTeamAccess"]["access_type"]> = ["read", "read-write"];
+export const grantAccessRequestAccess_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GrantAccessRequest"]["access_type"]> = ["read", "read-write"];
 export const messageNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MessageNotification"]["type"]> = ["message_notification"];
 export const newUserNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NewUserNotification"]["type"]> = ["new_user_notification"];
 export const noteSharedNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteSharedNotification"]["type"]> = ["note_shared_notification"];
 export const noteStatusIssueCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NoteStatusIssue"]["code"]> = ["not_allowed", "unknown_class", "missing_entry", "invalid_value"];
+export const patchedUserUpdateRequestDate_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PatchedUserUpdateRequest"]["date_format"]> = ["day_first", "month_first", "month_name", "iso"];
 export const publishReportRequestTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishReportRequest"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
 export const reportDetailTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportDetail"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
 export const reportListTlpValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportList"]["tlp"]> = ["clear", "green", "amber", "amber+strict", "red"];
@@ -17919,6 +18294,9 @@ export const reportTemplateDetailSourceValues: ReadonlyArray<FlattenedDeepRequir
 export const reportTemplateSummarySourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportTemplateSummary"]["source"]> = ["builtin", "system", "custom"];
 export const teamAccessAccess_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamAccess"]["access_type"]> = ["read", "read-write"];
 export const teamMembershipNotificationTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamMembershipNotification"]["type"]> = ["team_membership_notification"];
+export const userCreateRequestDate_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserCreateRequest"]["date_format"]> = ["day_first", "month_first", "month_name", "iso"];
+export const userCreateSerializerAdminRequestDate_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserCreateSerializerAdminRequest"]["date_format"]> = ["day_first", "month_first", "month_name", "iso"];
+export const userRetrieveDate_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRetrieve"]["date_format"]> = ["day_first", "month_first", "month_name", "iso"];
 export const accessTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessTypeEnum"]> = ["none", "read", "read-write"];
 export const digestStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DigestStatusEnum"]> = ["working", "warning", "done", "error"];
 export const downloadStrategyEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DownloadStrategyEnum"]> = ["html", "plain", "json", "pdf"];
@@ -17933,4 +18311,4 @@ export const relationReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const reportStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReportStatusEnum"]> = ["working", "done", "error"];
 export const teamRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TeamRoleEnum"]> = ["lead", "member"];
 export const userRoleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UserRoleEnum"]> = ["admin", "manager", "author"];
-export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_CLASSES_NOT_FOUND", "ENTRY_CLASS_NOT_FOUND", "ENTRY_CLASS_REQUIRED", "ENTRY_CLASS_TEAM_RESTRICTED", "ENTRY_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_CLASS_SETTINGS", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "METHOD_NOT_ALLOWED", "NOTES_NOT_FOUND", "NOTE_AUTHOR_ONLY", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_NOT_PUBLISHED", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ACCEPTABLE", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_CONNECT_FAILED", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PASSWORD_REQUIRED", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SERVICE_UNAVAILABLE", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SHARE_NOT_FOUND", "SHARING_DISABLED", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "SYSTEM_SNIPPET_READ_ONLY", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_CLASSES", "TOO_MANY_REQUESTS", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UNSUPPORTED_MEDIA_TYPE", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_INACTIVE", "USER_NOT_FOUND", "VALIDATION_ERROR"];
+export const errorCodeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCodeEnum"]> = ["ACCESS_ALREADY_GRANTED", "ACCESS_CHANGE_NOT_ALLOWED", "ACCOUNT_NOT_ACTIVATED", "ACCOUNT_NOT_LINKED", "ACTION_NOT_ALLOWED", "ADMIN_ONLY_ENTITY_CREATE", "ADMIN_ONLY_ENTITY_DELETE", "ADMIN_ONLY_ENTITY_PUBLIC_STATUS", "ADMIN_ONLY_ENTRY_TYPE_CHANGE", "ADMIN_ONLY_VIEW_COUNT", "ALREADY_UPLOADING", "BAD_REQUEST", "CANNOT_DELETE_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_BUILT_IN_ENTRY_CLASS", "CANNOT_EDIT_NOTE", "CURRENT_PASSWORD_INCORRECT", "DATA_CONFLICT", "DEPTH_OUT_OF_RANGE", "DIGEST_NOT_FOUND", "DIGEST_UPLOAD_EXPIRED", "DIGEST_UPLOAD_INCOMPLETE", "DIGEST_UPLOAD_NOT_FOUND", "DUPLICATE_ENTITY", "DUPLICATE_ENTRY", "DUPLICATE_TEAM", "EMAIL_ALREADY_CONFIRMED", "EMAIL_CONFIRMATION_FAILED", "EMAIL_DELIVERY_UNAVAILABLE", "EMAIL_NOT_CONFIRMED", "ENRICHMENT_NOT_FOUND", "ENRICHMENT_OPTION_NOT_FOUND", "ENRICHMENT_RUNNING", "ENTITY_LIMIT_EXCEEDED", "ENTITY_NOT_FOUND", "ENTRIES_NOT_FOUND", "ENTRY_CLASSES_NOT_FOUND", "ENTRY_CLASS_NOT_FOUND", "ENTRY_CLASS_REQUIRED", "ENTRY_CLASS_TEAM_RESTRICTED", "ENTRY_NOT_FOUND", "ENTRY_TYPE_MISMATCH", "EXTERNAL_ACCOUNT_IN_USE", "FILE_ACCESS_DENIED", "FILE_NOT_UPLOADED", "FILE_REFERENCE_NOT_FOUND", "FILE_TRANSFER_NOTE_NOT_FOUND", "FILE_UPLOAD_ACCESS_DENIED", "INTERNAL_SERVER_ERROR", "INVALID_ALIAS_TARGET", "INVALID_DATE_FORMAT", "INVALID_ENTRY", "INVALID_ENTRY_CLASS_SETTINGS", "INVALID_ENTRY_HIERARCHY", "INVALID_ENTRY_TYPE", "INVALID_FILE_NAME", "INVALID_FILE_SIZE", "INVALID_MAPPING_SELECTION", "INVALID_PAGE", "INVALID_PAGE_SIZE", "INVALID_PASSWORD", "INVALID_PASSWORD_RESET_LINK", "INVALID_PATTERN", "INVALID_REFERENCE_COUNT", "INVALID_RELATED_ENTRIES", "INVALID_REQUEST", "INVALID_SEARCH_SYNTAX", "INVALID_TWO_FACTOR_CODE", "MAPPING_NOT_FOUND", "MAX_LENGTH_EXCEEDED", "METHOD_NOT_ALLOWED", "NOTES_NOT_FOUND", "NOTE_AUTHOR_ONLY", "NOTE_EDIT_CONFLICT", "NOTE_IS_EMPTY", "NOTE_IS_PROCESSING", "NOTE_NOT_FLEETING", "NOTE_NOT_FOUND", "NOTE_NOT_PUBLISHED", "NOTE_REFERENCE_NOT_ALLOWED", "NOTIFICATION_NOT_FOUND", "NOT_ACCEPTABLE", "NOT_ENOUGH_REFERENCES", "NOT_FOUND", "NO_ACCESS_TO_ENTRIES", "OAUTH_CONNECT_FAILED", "OAUTH_SIGN_IN_FAILED", "PAGE_SIZE_TOO_LARGE", "PASSWORD_REQUIRED", "PERMISSION_DENIED", "QUOTA_EXCEEDED", "REGISTRATION_UNAVAILABLE", "RELATED_ENTRIES_REQUIRED", "REPORT_ALREADY_COMPLETED", "REPORT_ALREADY_GENERATING", "REPORT_DELETE_FAILED", "REPORT_NOT_FOUND", "REPORT_TEMPLATE_ASSET_NOT_FOUND", "REPORT_TEMPLATE_NOT_FOUND", "REPORT_TEMPLATE_READ_ONLY", "REVISION_NOT_FOUND", "SERVICE_UNAVAILABLE", "SESSION_NOT_FOUND", "SESSION_RENEWAL_FAILED", "SHARE_LINK_NOT_FOUND", "SHARE_NOT_FOUND", "SHARING_DISABLED", "SIGN_IN_FAILED", "SNIPPET_NOT_FOUND", "STORED_FILE_NOT_FOUND", "SYSTEM_SNIPPET_READ_ONLY", "TEAM_ACCESS_CHANGE_NOT_ALLOWED", "TEAM_CHANGE_NOT_ALLOWED", "TEAM_MEMBER_ALREADY_EXISTS", "TEAM_MEMBER_NOT_FOUND", "TEAM_NOT_FOUND", "TEAM_RESERVES_ENTRY_CLASSES", "TOO_MANY_REQUESTS", "TWO_FACTOR_ALREADY_ENABLED", "TWO_FACTOR_CODE_INCORRECT", "TWO_FACTOR_NOT_ENABLED", "TWO_FACTOR_REQUIRED", "UNAUTHENTICATED", "UNKNOWN_ENRICHMENT_OPTION", "UNKNOWN_ERROR", "UNKNOWN_MAPPING", "UNSUPPORTED_MEDIA_TYPE", "UPLOAD_EXPIRED", "UPLOAD_NOT_FOUND", "USERNAME_UNAVAILABLE", "USER_ALREADY_EXISTS", "USER_INACTIVE", "USER_NOT_FOUND", "VALIDATION_ERROR"];

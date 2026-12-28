@@ -1,12 +1,7 @@
 import { snippetCompletion } from '@codemirror/autocomplete';
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { yamlFrontmatter, yamlLanguage } from '@codemirror/lang-yaml';
-import {
-    ensureSyntaxTree,
-    syntaxTree,
-    type LanguageSupport,
-    type LRLanguage,
-} from '@codemirror/language';
+import { markdownLanguage } from '@codemirror/lang-markdown';
+import { yamlLanguage } from '@codemirror/lang-yaml';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -19,22 +14,10 @@ import { DynamicTrie } from './trie';
 
 type Snippet = components['schemas']['Snippet'];
 
-/*==============================================================================
-  HELPER FUNCTIONS
-==============================================================================*/
-
-/**
- * Replaces all '/' characters in a string with double underscores ('__').
- * Example: "path/to/example" becomes "path__to__example".
- */
 function replaceSlashWithDoubleUnderscore(str: string): string {
     return str.replace(/\//g, '__');
 }
 
-/**
- * Replaces all double underscores ('__') in a string with '/' characters.
- * Example: "path__to__example" becomes "path/to/example".
- */
 function replaceDoubleUnderscoreWithSlash(str: string): string {
     return str.replace(/__/g, '/');
 }
@@ -102,9 +85,6 @@ function yamlPairs(mapping: SyntaxNode | null | undefined, text: string) {
     });
 }
 
-/*==============================================================================
-  INTERFACES
-==============================================================================*/
 type LspEntryClass = components['schemas']['LspEntryClass'];
 
 interface LintingSuggestion {
@@ -139,21 +119,7 @@ interface AutocompleteResult {
  */
 const FIXED_LIST = /^\w*$/;
 
-interface MarkdownLanguageConfig {
-    base: LRLanguage;
-    codeLanguages?: readonly any[];
-    extensions?: readonly any[];
-}
-
-/*==============================================================================
-  CRADLE EDITOR CLASS
-  Provides autocomplete, linting, markdown integration, and link auto-
-  formatting functionalities for a text editor with LSP integration.
-==============================================================================*/
 export class CradleEditor {
-    /*---------------------------------------------------------------------------
-    Static Properties (Cache for EntryClasses, Tries, and Snippets)
-  ---------------------------------------------------------------------------*/
     private static entryClassesPromise: Promise<{
         [key: string]: LspEntryClass;
     }> | null = null;
@@ -167,9 +133,6 @@ export class CradleEditor {
     private static snippetsPromise: Promise<Snippet[]> | null = null;
     private static cachedSnippets: Snippet[] | null = null;
 
-    /*---------------------------------------------------------------------------
-    Instance Properties
-  ---------------------------------------------------------------------------*/
     private entryClasses: { [key: string]: LspEntryClass } | null;
     private tries: { [key: string]: DynamicTrie } | null;
     private bigTrie: DynamicTrie | null;
@@ -181,9 +144,6 @@ export class CradleEditor {
     private combinedRegex: RegExp | null = null; // for scanning large text
     private combinedWordRegex: RegExp | null = null; // for whole-word matching
 
-    /*---------------------------------------------------------------------------
-    Constructor & Initialization
-  ---------------------------------------------------------------------------*/
     constructor(
         onLspLoaded: ((bool: boolean) => void) | null,
         onError: ((error: Error) => void) | null = null,
@@ -215,7 +175,7 @@ export class CradleEditor {
         for (const [type, criteria] of Object.entries(this.entryClasses)) {
             if (criteria.format === 'regex' && criteria.regex) {
                 const group = replaceSlashWithDoubleUnderscore(type);
-                // Scanning: find occurrences in larger text (with word boundaries)
+                // Scanning: between whitespace or the ends of the text
                 scanPatterns.push(`(?<${group}>(?<=^|\\s)${criteria.regex}(?=$|\\s))`);
                 // Whole word: match only the word itself (anchored, no global flag)
                 wordPatterns.push(`(?<${group}>${criteria.regex})`);
@@ -234,7 +194,6 @@ export class CradleEditor {
      */
     private async initializeEntryClassesTriesAndSnippets(): Promise<boolean> {
         try {
-            // Fetch entry classes
             if (CradleEditor.cachedEntryClasses) {
                 this.entryClasses = CradleEditor.cachedEntryClasses;
             } else {
@@ -251,7 +210,6 @@ export class CradleEditor {
                 CradleEditor.cachedEntryClasses = entryClasses;
             }
 
-            // Fetch tries
             if (CradleEditor.cachedTries) {
                 this.tries = CradleEditor.cachedTries;
             } else {
@@ -340,7 +298,6 @@ export class CradleEditor {
                 CradleEditor.cachedBigTrie = bigTrie;
             }
 
-            // Fetch snippets
             if (CradleEditor.cachedSnippets) {
                 this.snippets = CradleEditor.cachedSnippets;
             } else {
@@ -366,27 +323,8 @@ export class CradleEditor {
         }
     }
 
-    /**
-     * Returns a promise that resolves when the editor is ready.
-     */
     ready(): Promise<boolean> {
         return this._ready;
-    }
-
-    /**
-     * Returns the cached snippets once they are loaded.
-     * Should be called after ensuring the editor is ready.
-     */
-    getSnippets(): Snippet[] | null {
-        return this.snippets;
-    }
-
-    /**
-     * Static method to get cached snippets without needing an instance.
-     * Returns null if snippets haven't been fetched yet.
-     */
-    static getCachedSnippets(): Snippet[] | null {
-        return CradleEditor.cachedSnippets;
     }
 
     /**
@@ -399,38 +337,6 @@ export class CradleEditor {
     }
 
     /**
-     * Instance method to refresh snippets from the server.
-     * This will update both the instance and static cache.
-     */
-    async refreshSnippets(): Promise<Snippet[]> {
-        try {
-            CradleEditor.invalidateSnippetsCache();
-            const { data, error, response } = await fetchClient.GET('/notes/snippets/');
-            if (error) throw { response, error };
-            const snippets = data || [];
-            this.snippets = snippets;
-            CradleEditor.cachedSnippets = snippets;
-            return snippets;
-        } catch (error) {
-            console.error('Error refreshing snippets:', error);
-            if (this._onError) this._onError(error as Error);
-            throw error;
-        }
-    }
-
-    /**
-     * Public method to get snippet completions for testing or external use.
-     * @param filter Optional filter string to match against snippet names
-     */
-    getSnippetCompletions(filter?: string): Array<any> {
-        return this.createSnippetCompletions(filter);
-    }
-
-    /*============================================================================
-    AUTOCOMPLETE METHODS
-  =============================================================================*/
-
-    /**
      * Creates snippet completion objects from cached snippets.
      * Converts snippet content into CodeMirror snippet completions with placeholders.
      * @param filter Optional filter string to match against snippet names
@@ -440,7 +346,6 @@ export class CradleEditor {
 
         let filteredSnippets = this.snippets;
 
-        // Filter snippets by name if filter is provided
         if (filter && filter.trim().length > 0) {
             const filterLower = filter.toLowerCase();
             filteredSnippets = this.snippets.filter((snippet) =>
@@ -457,10 +362,6 @@ export class CradleEditor {
         );
     }
 
-    /**
-     * Public method to retrieve the autocomplete extension.
-     * It registers the autocomplete function with the markdown language.
-     */
     autocomplete(): any {
         return [
             markdownLanguage.data.of({
@@ -473,9 +374,8 @@ export class CradleEditor {
     }
 
     /**
-     * Returns suggestions for a chunk of text using an optimized approach.
-     * This method first builds a combined regex with named groups from all entry classes
-     * that have a regex. Then it runs a simplified Aho–Corasick algorithm using the bigTrie.
+     * Entries found in a chunk of text: matches of the entry classes' regexes
+     * (combinedRegex), then known entity names, walking the bigTrie from each word start.
      */
     private getSuggestionsForText(text: string): LintingSuggestion[] {
         const suggestions: LintingSuggestion[] = [];
@@ -513,7 +413,7 @@ export class CradleEditor {
             // Only start a match if this position is a word (or line) boundary.
             const prev = i > 0 ? text[i - 1] : undefined;
             if (prev !== undefined && /\w/.test(prev)) {
-                continue; // Not at the beginning of a word.
+                continue;
             }
 
             let currentNode = this.bigTrie.root;
@@ -608,7 +508,6 @@ export class CradleEditor {
             label: `[[${s.type}:${s.match}]]`,
         }));
 
-        // Add snippet completions with filtering based on current word
         const snippetCompletions = this.createSnippetCompletions(word.text);
 
         return {
@@ -715,7 +614,6 @@ export class CradleEditor {
                 },
             ];
 
-            // Add snippet completions for YAML context
             const snippetCompletions = this.createSnippetCompletions();
 
             return {
@@ -732,9 +630,6 @@ export class CradleEditor {
         return { from: context.pos, options: snippetCompletions };
     }
 
-    /**
-     * Provides autocomplete suggestions based on the cursor context.
-     */
     private async provideAutocompleteSuggestions(
         context: AutocompleteContext,
     ): Promise<AutocompleteResult> {
@@ -850,10 +745,6 @@ export class CradleEditor {
         return { from, to, options, validFor };
     }
 
-    /*============================================================================
-    SHARED TREE TRAVERSAL LOGIC
-  =============================================================================*/
-
     private traverseTreeForSuggestions(
         editor: any,
         start: number,
@@ -877,10 +768,8 @@ export class CradleEditor {
                 if (!node.firstChild) {
                     if (!nodeText.trim()) return;
 
-                    // Get all suggestions for the entire node text.
                     const suggestions = this.getSuggestionsForText(nodeText);
 
-                    // Process suggestions
                     for (const s of suggestions) {
                         const absoluteStart = node.from + s.from;
                         const absoluteEnd = absoluteStart + s.match.length;
@@ -889,7 +778,6 @@ export class CradleEditor {
                 } else if (node.name === 'Paragraph') {
                     if (!nodeText.trim()) return;
 
-                    // Get all suggestions for the entire node text.
                     const suggestions = this.getSuggestionsForText(nodeText);
 
                     const childRanges: Array<{ from: number; to: number }> = [];
@@ -914,10 +802,6 @@ export class CradleEditor {
             },
         });
     }
-
-    /*============================================================================
-    AUTO-FORMAT LINK METHODS
-  =============================================================================*/
 
     /**
      * The changes that turn plain text in [start, end] into cradle links and date
@@ -1007,7 +891,6 @@ export class CradleEditor {
         }> = [];
         const tree = fullSyntaxTree(editor.state);
 
-        // Collect all cradle links and classify them as artifacts or entities
         tree.iterate({
             from: 0,
             to: editor.state.doc.length,
@@ -1051,10 +934,6 @@ export class CradleEditor {
         return { artifacts, entities };
     }
 
-    /*============================================================================
-    LINTING METHODS
-  =============================================================================*/
-
     /**
      * Returns a CodeMirror lint extension that checks for valid cradle links and
      * suggests link formatting.
@@ -1092,7 +971,6 @@ export class CradleEditor {
                         }
                         return false;
                     } else if (node.name === 'CradleLinkValue') {
-                        // Validate link value.
                         const sibling = node.prevSibling;
                         if (!sibling) return false;
                         const t = text.slice(sibling.from, sibling.to);
@@ -1266,10 +1144,6 @@ export class CradleEditor {
         return diagnostics;
     }
 
-    /*============================================================================
-    MARKDOWN LANGUAGE INTEGRATION
-  =============================================================================*/
-
     static extension(): MarkdownExtension {
         const CradleLinkExtension = {
             defineNodes: [
@@ -1318,7 +1192,6 @@ export class CradleEditor {
                         }
                         if (end >= cx.end) return -1;
 
-                        // Parse the link content
                         let content = '';
                         for (let i = start; i < end; i++) {
                             content += String.fromCharCode(cx.char(i));
@@ -1409,7 +1282,6 @@ export class CradleEditor {
                                     timestamp += String.fromCharCode(cx.char(i));
                                 }
 
-                                // Add timestamp node if valid format
                                 const timeRegex =
                                     /^(?:(\d{2}:\d{2}\s+))?\d{2}-\d{2}-\d{4}$/;
                                 if (timeRegex.test(timestamp)) {
@@ -1434,19 +1306,6 @@ export class CradleEditor {
         };
 
         return CradleLinkExtension as any;
-    }
-
-    /**
-     * Creates a cradle markdown language with support for [[type:value|alias]] links.
-     */
-    markdown(config: MarkdownLanguageConfig): LanguageSupport {
-        return yamlFrontmatter({
-            content: markdown({
-                base: config.base,
-                codeLanguages: config.codeLanguages || [],
-                extensions: [CradleEditor.extension(), ...(config.extensions || [])],
-            }),
-        });
     }
 
     public static clearCache() {

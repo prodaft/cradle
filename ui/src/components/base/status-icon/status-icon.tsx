@@ -27,9 +27,6 @@ interface StatusIconProps {
     className?: string;
 }
 
-/**
- * Unified status icon component with consistent colors for all status types across the application
- */
 export function StatusIcon({ status, size = 18, className }: StatusIconProps) {
     switch (status) {
         case 'healthy':

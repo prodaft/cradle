@@ -1,4 +1,6 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { TooltipHint } from '@/components/custom/tooltip';
+import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
 import { toastReportUnavailable } from '@/components/domain/reports/report-availability';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,7 +15,7 @@ import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 import React, { useEffect, useState } from 'react';
 
 type Notification = components['schemas']['Notification'];
@@ -27,6 +29,7 @@ type EnrichmentErrorNotification = components['schemas']['EnrichmentErrorNotific
 type DigestCompleteNotification = components['schemas']['DigestCompleteNotification'];
 type DigestErrorNotification = components['schemas']['DigestErrorNotification'];
 type AccessType = components['schemas']['AccessTypeEnum'];
+type GrantAccessType = components['schemas']['GrantAccessRequest']['access_type'];
 
 interface NotificationCardProps {
     notification: Notification;
@@ -50,6 +53,12 @@ export default function NotificationCard({
         ? 'destructive'
         : 'default';
 
+    const refreshNotifications = () => {
+        for (const queryKey of queryKeys.notifications.all()) {
+            void queryClient.invalidateQueries({ queryKey });
+        }
+    };
+
     const updateUnreadStatus = useMutation({
         mutationFn: async ({ id, is_unread }: { id: string; is_unread: boolean }) => {
             const { error, response } = await fetchClient.PATCH(
@@ -63,34 +72,41 @@ export default function NotificationCard({
         },
         onSuccess: (_data, variables) => {
             setUnreadStatus(variables.is_unread);
-            for (const queryKey of queryKeys.notifications.all()) {
-                void queryClient.invalidateQueries({ queryKey });
-            }
+            refreshNotifications();
         },
     });
 
-    const updateAccess = useMutation({
+    const grantRequest = useMutation({
         mutationFn: async ({
-            userId,
-            entityId,
+            notificationId,
             accessType,
         }: {
-            userId: string;
-            entityId: number;
-            accessType: AccessType;
+            notificationId: string;
+            accessType: GrantAccessType;
         }) => {
-            const { error, response } = await fetchClient.PUT(
-                '/entities/{entity_id}/access/users/{user_id}/',
+            const { error, response } = await fetchClient.POST(
+                '/notifications/{notification_id}/grant/',
                 {
-                    params: { path: { user_id: userId, entity_id: entityId } },
+                    params: { path: { notification_id: notificationId } },
                     body: { access_type: accessType },
                 },
             );
             if (error) throw { response, error };
         },
-        meta: {
-            successMessage: 'Access level changed successfully',
+        onSettled: refreshNotifications,
+        meta: { successMessage: 'Access granted' },
+    });
+
+    const denyRequest = useMutation({
+        mutationFn: async (notificationId: string) => {
+            const { error, response } = await fetchClient.POST(
+                '/notifications/{notification_id}/deny/',
+                { params: { path: { notification_id: notificationId } } },
+            );
+            if (error) throw { response, error };
         },
+        onSettled: refreshNotifications,
+        meta: { successMessage: 'Access request denied' },
     });
 
     const activateUser = useMutation({
@@ -141,14 +157,31 @@ export default function NotificationCard({
         updateUnreadStatus.mutate({ id, is_unread: next });
     };
 
-    const grantAccess = (access: Exclude<AccessType, 'none'>) => () => {
-        const notif = notification as AccessRequestNotification;
-        if (!notif.requesting_user_id || !notif.entity_id) return;
-        updateAccess.mutate({
-            userId: notif.requesting_user_id,
-            entityId: notif.entity_id,
-            accessType: access,
-        });
+    const accessRequest =
+        notification.type === 'access_request_notification'
+            ? (notification as AccessRequestNotification)
+            : null;
+    const accessIndex = ACCESS_OPTIONS.findIndex(
+        ({ value }) => value === (accessRequest?.requester_access ?? 'none'),
+    );
+    const requesterAccess = accessIndex > 0 ? ACCESS_OPTIONS[accessIndex] : undefined;
+    const grantOptions = ACCESS_OPTIONS.slice(accessIndex + 1);
+    const requested = accessRequest?.requested_access ?? 'read-write';
+    const isOpen =
+        !!accessRequest &&
+        !accessRequest.denied_at &&
+        accessIndex < ACCESS_OPTIONS.findIndex(({ value }) => value === requested);
+
+    const answering = grantRequest.isPending || denyRequest.isPending;
+
+    const grantAccess = (access: AccessType) => () => {
+        if (!id || access === 'none') return;
+        grantRequest.mutate({ notificationId: id, accessType: access });
+    };
+
+    const denyAccess = () => {
+        if (!id) return;
+        denyRequest.mutate(id);
     };
 
     const activateNewUser = () => {
@@ -163,12 +196,8 @@ export default function NotificationCard({
         fetchReportUrl.mutate(notif.report_id);
     };
 
-    const createdAtDate = created_at ? new Date(created_at) : null;
-    const relativeTime = createdAtDate
-        ? formatDistanceToNow(createdAtDate, { addSuffix: true })
-        : 'N/A';
-    const absoluteTime = createdAtDate
-        ? format(createdAtDate, 'dd MMM yyyy, HH:mm')
+    const relativeTime = created_at
+        ? formatDistanceToNow(new Date(created_at), { addSuffix: true })
         : 'N/A';
 
     const isActionable = !!(
@@ -189,7 +218,7 @@ export default function NotificationCard({
 
             <AlertTitle className='flex items-center gap-2 pr-6'>
                 <span className='truncate'>{title}</span>
-                <TooltipHint label={absoluteTime}>
+                <TooltipHint label={<DateTime value={created_at} />}>
                     <span className='shrink-0 text-xs font-normal text-muted-foreground'>
                         {relativeTime}
                     </span>
@@ -218,14 +247,47 @@ export default function NotificationCard({
 
                 {isActionable && (
                     <div className='-mt-1 flex flex-wrap gap-2'>
-                        {notification.type === 'access_request_notification' && (
+                        {accessRequest && (
                             <>
-                                <Button size='xs' onClick={grantAccess('read')}>
-                                    Read
-                                </Button>
-                                <Button size='xs' onClick={grantAccess('read-write')}>
-                                    Read-Write
-                                </Button>
+                                {accessRequest.denied_at && (
+                                    <span className='self-center text-muted-foreground'>
+                                        Denied
+                                        {accessRequest.denied_by &&
+                                            ` by ${accessRequest.denied_by.username}`}
+                                    </span>
+                                )}
+                                {isOpen && (
+                                    <>
+                                        {grantOptions.map(({ value, label }) => (
+                                            <Button
+                                                key={value}
+                                                size='xs'
+                                                variant={
+                                                    value === requested
+                                                        ? 'default'
+                                                        : 'secondary'
+                                                }
+                                                disabled={answering}
+                                                onClick={grantAccess(value)}
+                                            >
+                                                {label}
+                                            </Button>
+                                        ))}
+                                        <Button
+                                            size='xs'
+                                            variant='destructive'
+                                            disabled={answering}
+                                            onClick={denyAccess}
+                                        >
+                                            Deny
+                                        </Button>
+                                    </>
+                                )}
+                                {requesterAccess && (
+                                    <span className='self-center text-muted-foreground'>
+                                        Has {requesterAccess.label} access
+                                    </span>
+                                )}
                             </>
                         )}
 

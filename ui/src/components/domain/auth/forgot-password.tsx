@@ -28,9 +28,6 @@ const forgotPasswordSchema = z.object({
 
 type FormData = z.infer<typeof forgotPasswordSchema>;
 
-/**
- * ForgotPassword component - renders the form for a user to get a forgot password email.
- */
 export default function ForgotPassword() {
     const location = useRouterState({
         select: (state) => state.location,

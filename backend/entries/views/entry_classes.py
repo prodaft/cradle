@@ -97,7 +97,7 @@ class EntryClassList(ListCreateAPIView):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return EntryClass.objects.none()
-        qs = EntryClass.objects.prefetch_related("children", "teams")
+        qs = EntryClass.objects.prefetch_related("children", "teams").order_by("-created_at", "subtype")
 
         if validate_bool_param(self.request.query_params.get("show_count"), "show_count"):
             if not self.request.user.is_admin:

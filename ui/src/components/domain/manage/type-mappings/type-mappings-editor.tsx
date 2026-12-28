@@ -648,7 +648,6 @@ const TypeMappingsEditor = ({ id, name }: TypeMappingsEditorProps) => {
                     onSave={saveAll}
                 />
             </PageBar>
-            {/* Header Section */}
             <div className='flex flex-col gap-0.5 px-4 pt-4'>
                 <div className='flex items-center gap-3'>
                     <h2 className='text-2xl font-bold tracking-tight'>{name}</h2>

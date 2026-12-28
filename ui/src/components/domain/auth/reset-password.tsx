@@ -33,9 +33,6 @@ const resetPasswordSchema = z
 
 type FormData = z.infer<typeof resetPasswordSchema>;
 
-/**
- * ResetPassword component - renders the change password form
- */
 export default function ResetPassword() {
     const [formAlert, setFormAlert] = useState<{
         show: boolean;

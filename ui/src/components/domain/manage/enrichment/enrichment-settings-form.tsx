@@ -440,7 +440,6 @@ export default function EnrichmentSettingsForm({
             </SettingsHeaderActionsPortal>
             <form id={formId} onSubmit={form.handleSubmit(onSubmit)}>
                 <div className='flex flex-col gap-6'>
-                    {/* General Information */}
                     <FieldSet id='general'>
                         <div className='space-y-4'>
                             <FieldLegend className='mb-0'>

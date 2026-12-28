@@ -36,22 +36,26 @@ given access directly. Admins cannot be added to teams, since they can already
 access every entity.
 
 A user's **effective access** to an entity is the strongest of their direct
-access and the access of every team they belong to. Access only adds up:
-joining a team never takes access away, and leaving a team does not remove
-the user's direct access. The entity's **Users** tab shows each user's
-direct access, their effective access and the teams it comes from.
+access, the access of every team they belong to, and read access if the entity
+is public. Access only adds up: joining a team never takes access away, and
+leaving a team does not remove the user's direct access. The entity's **Users**
+section shows each user's direct access, their effective access and the teams it
+comes from; the user's **Permissions** section lists every entity with the
+user's effective access, the access their teams give and their direct access.
+In both, `access:read` (or `none`, `read-write`) in the search box filters by
+effective access.
 
 **Leads** run a team. Any user can be a lead, a team can have several leads,
 and a user can lead several teams. Admins create and delete teams and choose
 their leads. Leads can rename their team, add and remove members, grant their
 team access to entities, and create entities for their team from the team's
-**Access** tab. Leads are members too, so they get the same access to entities
+**Access** section. Leads are members too, so they get the same access to entities
 as the rest of their team. Leads who are not managers see only the **Teams**
-page under **Manage**, plus the **Users** and **Teams** tabs of the entities
+page under **Manage**, plus the **Users** and **Teams** sections of the entities
 their team owns.
 
 An entity can have an **owning team**. An entity a lead creates is owned by
-their team; admins set or change the owner on the entity's **Settings** tab. The
+their team; admins set or change the owner in the entity's **Settings** section. The
 owning team is given read-write access, which cannot be lowered while it owns
 the entity. Only admins can make an entity public.
 
@@ -76,9 +80,17 @@ Leads can never grant more than their own access to the entity. A lead who
 is not a manager cannot raise their own access either, since only managers
 grant direct access to entities without an owning team.
 
-**Access requests** let users request access to entities they cannot view.
-For an entity with an owning team, that team's leads are notified (admins, if
-the team has no leads). For other entities, admins and managers are notified.
+**Access requests** let users request access to entities they cannot view. For
+an entity with an owning team, that team's leads are notified (admins, if the
+team has no leads). For other entities, admins and managers are notified. The
+notification offers a button for each access level above what the user already
+has, with the level they asked for highlighted, and **Deny**. Granting from a
+notification only ever raises access. Once the user has the access they asked
+for, granted from the notification or anywhere else, the buttons disappear for
+everyone who was notified, and the notification shows the access the user now
+has. Denying closes the request for everyone who was notified, shows who
+denied it, and tells the user; the entity is named only if the user can
+already read it. The user can ask again later.
 
 ## Artifact visibility cases
 

@@ -61,8 +61,8 @@ class DigestContentsTest(TestCase):
         self.assertEqual(response.data["count"], 2)
         first = response.data["results"][0]
         self.assertEqual(first["src"]["name"], "PTI-1")
-        self.assertEqual(first["dst"]["name"], "10.0.0.1")
-        self.assertEqual(first["details"], {"tags": ["c2"]})
+        self.assertEqual(first["dst"]["name"], "10.0.0.2")
+        self.assertEqual(first["details"], {"tags": ["scanner"]})
 
     def test_search_filters_relations(self):
         response = self.get(self.admin, "digest_relations", search="scanner")

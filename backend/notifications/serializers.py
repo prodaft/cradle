@@ -4,6 +4,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from access.enums import AccessType
 from user.serializers import EssentialUserRetrieveSerializer
 
 from .models import (
@@ -66,12 +67,42 @@ class NewUserNotificationSerializer(MessageNotificationSerializer):
 class AccessRequestNotificationSerializer(MessageNotificationSerializer):
     """Serializer for access request notifications."""
 
+    requested_access = serializers.ChoiceField(
+        choices=AccessType.choices,
+        allow_null=True,
+        help_text="Lowest access that satisfies the request; null on requests made before it was recorded.",
+    )
     entity_id = serializers.IntegerField(help_text="ID of the entity access was requested for.")
     requesting_user_id = serializers.UUIDField(help_text="ID of the user who requested access.")
+    denied_by = EssentialUserRetrieveSerializer(
+        allow_null=True, help_text="User who denied the request; null while it is open or if they were deleted."
+    )
+    denied_at = serializers.DateTimeField(
+        allow_null=True, help_text="When the request was denied; null while it is open."
+    )
+    requester_access = serializers.SerializerMethodField(
+        help_text="The access the requesting user has to the entity now, from any source."
+    )
 
     class Meta:
         model = AccessRequestNotification
-        fields = ["id", "type", "message", "is_unread", "entity_id", "requesting_user_id", "created_at"]
+        fields = [
+            "id",
+            "type",
+            "message",
+            "requested_access",
+            "is_unread",
+            "entity_id",
+            "requesting_user_id",
+            "denied_by",
+            "created_at",
+            "denied_at",
+            "requester_access",
+        ]
+
+    def get_requester_access(self, obj: AccessRequestNotification) -> AccessType:
+        """Filled by the list view for the whole page at once."""
+        return self.context["requester_access"][(obj.requesting_user_id, obj.entity_id)]
 
 
 class TeamMembershipNotificationSerializer(MessageNotificationSerializer):
@@ -184,6 +215,14 @@ class NotificationSerializer(serializers.ModelSerializer):
 
         data = serializer_class(instance, context=self.context).data
         return data
+
+
+class GrantAccessSerializer(serializers.Serializer):
+    """Body of a grant on an access request notification."""
+
+    access_type = serializers.ChoiceField(
+        choices=[AccessType.READ, AccessType.READ_WRITE], help_text="Access to give the requesting user."
+    )
 
 
 class UpdateNotificationSerializer(serializers.ModelSerializer):

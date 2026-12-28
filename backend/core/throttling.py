@@ -1,10 +1,4 @@
-"""Rate limiting for API endpoints.
-
-Provides AuthRateThrottle for authentication-related endpoints
-to mitigate brute-force and abuse.
-"""
-
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 
 class AuthRateThrottle(AnonRateThrottle):
@@ -15,3 +9,9 @@ class AuthRateThrottle(AnonRateThrottle):
     """
 
     scope = "auth"
+
+
+class AccessRequestRateThrottle(UserRateThrottle):
+    """One limit shared by every access request endpoint, so one user cannot flood the people who grant access."""
+
+    scope = "access_request"

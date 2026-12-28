@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusTag } from '@/components/base/status-icon/status-tag';
@@ -30,12 +31,13 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
-import { roleBadgeVariant, USER_ROLE_LABELS, USER_ROLE_OPTIONS } from '@/lib/auth';
+import { roleBadgeVariant, USER_ROLE_LABELS } from '@/lib/auth';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import type { SearchSchema, SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     LockKeyIcon,
@@ -46,10 +48,11 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
 import AddUserForm from './add-user-form';
+import { SEARCH_SCHEMA } from './users-list-search-schema';
 
 type UserRow = components['schemas']['UserRetrieve'];
 
@@ -59,34 +62,20 @@ function lastActiveLabel(lastActiveAt: string): string {
     return formatDistanceToNowStrict(date, { addSuffix: true });
 }
 
-const SEARCH_SCHEMA: SearchSchema = {
-    qualifiers: [
-        { key: 'role', kind: 'enum', description: 'role', values: USER_ROLE_OPTIONS },
-    ],
-};
-
 export default function UsersList() {
     useDockPanelTab({ title: 'Users', icon: 'manage-users' });
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.users_page ?? 1) || 1;
-    const pageSize = Number(search?.users_pagesize ?? 20) || 20;
-    const applied = (search?.users_search ?? '') as string;
-    const appliedRole = USER_ROLE_OPTIONS.find(
-        (r) => r.value === search?.users_role,
-    )?.value;
-    const searchState = useMemo<SearchState>(() => {
-        const values: SearchState['values'] = appliedRole
-            ? { role: [appliedRole] }
-            : {};
-        return { q: applied || undefined, values, dates: {} };
-    }, [applied, appliedRole]);
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
 
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
-        usePageRowSelection([page, pageSize, applied, appliedRole]);
+        usePageRowSelection([page, pageSize, searchState]);
     const { userId: selfId } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -94,14 +83,18 @@ export default function UsersList() {
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
     const listQuery = useMemo(() => {
-        const trimmed = applied.trim();
+        const { q, values, dates, sort } = searchState;
         return {
             page,
             page_size: pageSize,
-            ...(trimmed ? { search: trimmed } : {}),
-            ...(appliedRole ? { role: appliedRole } : {}),
+            search: q,
+            role: values.role?.[0] as UserRow['role'] | undefined,
+            status: values.status?.[0] as 'active' | 'inactive' | undefined,
+            date_joined_gte: dayStartIso(dates.created?.after),
+            date_joined_lte: dayEndIso(dates.created?.before),
+            order_by: sortToOrderBy(sort, SEARCH_SCHEMA),
         };
-    }, [page, pageSize, applied, appliedRole]);
+    }, [page, pageSize, searchState]);
     const usersQuery = $api.useQuery(
         'get',
         '/users/',
@@ -116,6 +109,7 @@ export default function UsersList() {
         },
     );
     const { data: usersPage, isPending } = usersQuery;
+    const outOfRange = useInRangePage(page, onPageChange, usersQuery);
 
     const rows = useMemo(() => usersPage?.results ?? [], [usersPage]);
 
@@ -170,24 +164,6 @@ export default function UsersList() {
     }, []);
 
     const totalPages = Math.max(1, usersPage?.total_pages ?? 1);
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    users_page: 1,
-                    users_search: state.q || undefined,
-                    users_role: state.values.role?.[0] || undefined,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
-
-    const { goToPage, changePageSize } = useSearchParamPaging('users');
 
     const columns = useMemo<DataTableColumnDef<UserRow>[]>(
         () => [
@@ -248,7 +224,7 @@ export default function UsersList() {
                     if (!lastActiveAt)
                         return <span className='text-muted-foreground'>Never</span>;
                     return (
-                        <TooltipHint label={formatDateTime(lastActiveAt)}>
+                        <TooltipHint label={<DateTime value={lastActiveAt} />}>
                             <span className='text-muted-foreground'>
                                 {lastActiveLabel(lastActiveAt)}
                             </span>
@@ -263,7 +239,7 @@ export default function UsersList() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='w-36'>
-                        {formatDateTime(row.original.date_joined, '-')}
+                        <DateTime value={row.original.date_joined} fallback='-' />
                     </div>
                 ),
                 enableSorting: false,
@@ -325,8 +301,8 @@ export default function UsersList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: usersPage?.count,
@@ -362,9 +338,9 @@ export default function UsersList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(usersQuery)}
+                            {...(outOfRange ? {} : tableLoadError(usersQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             onRowClick={(item) => item.id && openSettings(item.id)}
                             getRowHref={(item) => `/manage/users/${item.id}`}
                         >

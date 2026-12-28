@@ -16,16 +16,18 @@ import { toast } from 'sonner';
 
 interface AccountOAuthListProps {
     target?: string;
+    oauthMethods: OAuthMethod[];
 }
 
-export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProps) {
-    const basePath = import.meta.env.VITE_API_BASE_URL ?? '';
+export default function AccountOAuthList({
+    target = 'me',
+    oauthMethods,
+}: AccountOAuthListProps) {
     const location = useRouterState({ select: (state) => state.location });
 
     const [oauthConnections, setOauthConnections] = useState<Record<string, boolean>>(
         {},
     );
-    const [oauthMethods, setOauthMethods] = useState<OAuthMethod[]>([]);
     const [busyProvider, setBusyProvider] = useState<string | null>(null);
 
     const userQuery = $api.useQuery(
@@ -42,14 +44,6 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
     );
     const userData = userQuery.data;
 
-    const configQuery = $api.useQuery('get', '/auth/config/', undefined, {
-        enabled: !!basePath,
-        select: (config) => ({
-            oauthMethods: config.oauth_methods,
-        }),
-    });
-    const authConfig = configQuery.data;
-
     useEffect(() => {
         if (userData) {
             const serverConnections = (userData.oauth_connections ?? {}) as Record<
@@ -59,10 +53,6 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
             setOauthConnections(serverConnections);
         }
     }, [userData]);
-
-    useEffect(() => {
-        setOauthMethods(authConfig?.oauthMethods ?? []);
-    }, [authConfig]);
 
     const connections = useMemo(() => {
         const next = { ...oauthConnections };
@@ -90,7 +80,7 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
     const connect = async (provider: string) => {
         setBusyProvider(provider);
         try {
-            await startOAuth('connect', provider, location.href);
+            await startOAuth('connect', provider, `${location.pathname}?tab=oauth`);
         } catch (error) {
             toast.error((await parseAPIError(error)).detail);
             setBusyProvider(null);
@@ -119,38 +109,19 @@ export default function AccountOAuthList({ target = 'me' }: AccountOAuthListProp
         );
     };
 
-    const userLoadError = userQuery.error ?? userQuery.failureReason;
-    const configLoadError = configQuery.error ?? configQuery.failureReason;
-    const loadError = isLoadFailure(userLoadError, userData)
-        ? userLoadError
-        : isLoadFailure(configLoadError, authConfig)
-          ? configLoadError
-          : null;
-    if (loadError) {
+    const loadError = userQuery.error ?? userQuery.failureReason;
+    if (isLoadFailure(loadError, userData)) {
         return (
             <SectionLoadError
                 title="Couldn't load the OAuth connections"
                 error={loadError}
-                onRetry={() => {
-                    void userQuery.refetch();
-                    void configQuery.refetch();
-                }}
-                retrying={userQuery.isFetching || configQuery.isFetching}
+                onRetry={() => void userQuery.refetch()}
+                retrying={userQuery.isFetching}
             />
         );
     }
 
-    if (userQuery.isLoading || configQuery.isLoading) return null;
-
-    if (providerRows.length === 0) {
-        return (
-            <section id='oauth'>
-                <p className='text-sm text-muted-foreground'>
-                    No OAuth providers are configured
-                </p>
-            </section>
-        );
-    }
+    if (userQuery.isLoading) return null;
 
     return (
         <section id='oauth'>

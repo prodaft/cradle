@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import {
@@ -29,11 +30,11 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -42,10 +43,11 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import AddEntityForm from './add-entity-form';
+import { SEARCH_SCHEMA } from './entities-list-search-schema';
 
 type Entity = components['schemas']['Entity'];
 type EntityRow = Entity & { id: number };
@@ -53,32 +55,36 @@ type EntityRow = Entity & { id: number };
 export default function EntitiesList() {
     useDockPanelTab({ title: 'Entities', icon: 'manage-entities' });
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.entities_page ?? 1) || 1;
-    const pageSize = Number(search?.entities_pagesize ?? 20) || 20;
-    const applied = (search?.entities_search ?? '') as string;
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
 
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
-        usePageRowSelection([page, pageSize, applied]);
+        usePageRowSelection([page, pageSize, searchState]);
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
-    const trimmed = applied.trim();
-    const listQuery = useMemo(
-        () => ({
+    const listQuery = useMemo(() => {
+        const { q, values, dates } = searchState;
+        const visibility = values.visibility?.[0];
+        return {
             type: 'entity' as const,
             page,
             page_size: pageSize,
-            ...(trimmed ? { search: trimmed } : {}),
-        }),
-        [page, pageSize, trimmed],
-    );
+            search: q,
+            is_public: visibility ? visibility === 'public' : undefined,
+            created_at_gte: dayStartIso(dates.created?.after),
+            created_at_lte: dayEndIso(dates.created?.before),
+        };
+    }, [page, pageSize, searchState]);
     const entitiesQuery = $api.useQuery(
         'get',
         '/query/',
@@ -93,6 +99,7 @@ export default function EntitiesList() {
         },
     );
     const { data: entitiesPage, isPending } = entitiesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, entitiesQuery);
 
     const rows = (entitiesPage?.results ?? []) as EntityRow[];
 
@@ -136,26 +143,6 @@ export default function EntitiesList() {
         () => Math.max(1, entitiesPage?.total_pages ?? 1),
         [entitiesPage],
     );
-    const searchState = useMemo<SearchState>(
-        () => ({ q: trimmed || undefined, values: {}, dates: {} }),
-        [trimmed],
-    );
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    entities_page: 1,
-                    entities_search: state.q || undefined,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
-
-    const { goToPage, changePageSize } = useSearchParamPaging('entities');
 
     const columns = useMemo<DataTableColumnDef<EntityRow>[]>(
         () => [
@@ -218,7 +205,7 @@ export default function EntitiesList() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='w-36'>
-                        {formatDateTime(row.original.created_at, '-')}
+                        <DateTime value={row.original.created_at} fallback='-' />
                     </div>
                 ),
                 enableSorting: false,
@@ -275,8 +262,8 @@ export default function EntitiesList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: entitiesPage?.count,
@@ -326,14 +313,14 @@ export default function EntitiesList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(entitiesQuery)}
+                            {...(outOfRange ? {} : tableLoadError(entitiesQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             onRowClick={(item) => openSettings(item.id)}
                             getRowHref={(item) => `/manage/entities/${item.id}`}
                         >
                             <SearchInput
-                                schema={FREE_TEXT_SCHEMA}
+                                schema={SEARCH_SCHEMA}
                                 value={searchState}
                                 onApply={applySearch}
                                 placeholder='Search entities...'

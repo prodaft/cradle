@@ -1,10 +1,3 @@
-/**
- * API Error Handler and Response Utilities
- *
- * Utilities for parsing and handling RFC 9457 compliant API errors.
- * All functions are explicit and require manual invocation.
- */
-
 import { SessionExpiredException } from '@services/openapi/auth-exceptions';
 import type { components } from '@services/openapi/schema';
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
@@ -18,9 +11,6 @@ type ApiErrorCode = components['schemas']['ErrorCodeEnum'];
 /** Codes produced on the client when there is no backend error body. */
 type ClientErrorCode = 'NETWORK_ERROR' | 'SESSION_EXPIRED';
 
-/**
- * Parsed API error structure
- */
 interface ParsedAPIError {
     code: ApiErrorCode | ClientErrorCode;
     detail: string;

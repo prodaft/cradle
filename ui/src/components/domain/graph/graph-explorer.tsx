@@ -75,14 +75,9 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
         setFetchControls(controls);
     }, []);
 
-    // Maintain sets for tracking existing IDs
     const [nodeIds, setNodeIds] = useState<Set<string>>(new Set());
     const [edgeIds, setEdgeIds] = useState<Set<string>>(new Set());
 
-    /**
-     * Add nodes and edges atomically to prevent race conditions.
-     * This ensures edges are only added after their corresponding nodes exist.
-     */
     const addNodesAndEdges = (
         newNodes: Node[] | Node,
         newEdges: GraphEdge[] | GraphEdge,
@@ -90,7 +85,6 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
         const nodesToProcess = Array.isArray(newNodes) ? newNodes : [newNodes];
         const edgesToProcess = Array.isArray(newEdges) ? newEdges : [newEdges];
 
-        // Filter valid nodes
         const nodesToAdd = nodesToProcess.filter((node) => {
             if (!node.id) {
                 logger.warn('Skipping graph node without id', { node });
@@ -99,12 +93,9 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
             return !nodeIds.has(node.id);
         });
 
-        // Create a set of all node IDs (existing + new)
         const allNodeIds = new Set([...nodeIds, ...nodesToAdd.map((n) => n.id)]);
 
-        // Filter valid edges (must reference existing or new nodes)
         const edgesToAdd = edgesToProcess.filter((edge) => {
-            // Check for duplicates
             if (edgeIds.has(edgeId(edge))) {
                 return false;
             }
@@ -113,7 +104,6 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
             const srcStr = String(edge.src);
             const dstStr = String(edge.dst);
 
-            // Validate that both source and destination nodes exist or will exist
             const srcExists = allNodeIds.has(srcStr);
             const dstExists = allNodeIds.has(dstStr);
 
@@ -131,7 +121,6 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
             return true;
         });
 
-        // Update all state atomically
         if (nodesToAdd.length > 0 || edgesToAdd.length > 0) {
             if (nodesToAdd.length > 0) {
                 setNodes((prevNodes) => [...prevNodes, ...nodesToAdd]);
@@ -173,8 +162,8 @@ export default function GraphExplorer({ GraphSearchComponent }: GraphExplorerPro
     };
 
     /**
-     * Add both nodes and edges together atomically.
-     * This is the preferred method when you have both nodes and edges to add.
+     * Prefer this to addNodes then addEdges: both check the last render's ids, so edges
+     * to the new nodes would be dropped.
      */
     const addBoth = (newNodes: Node[] | Node, newEdges: GraphEdge[] | GraphEdge) => {
         const nodesToProcess = Array.isArray(newNodes) ? newNodes : [newNodes];

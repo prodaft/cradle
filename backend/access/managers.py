@@ -4,6 +4,7 @@ A user's access to an entity is the strongest of their direct ``Access`` grant a
 ``TeamAccess`` grants of every team they belong to. Public entities are readable by everyone.
 """
 
+from collections.abc import Iterable
 from uuid import UUID
 
 from django.apps import apps
@@ -34,6 +35,16 @@ def _best_team_access(user_id) -> Subquery:
         .annotate(rank=rank)
         .order_by("-rank")
         .values("access_type")[:1]
+    )
+
+
+def _effective_access() -> Case:
+    read_write = Q(access_type=AccessType.READ_WRITE) | Q(team_access_type=AccessType.READ_WRITE)
+    read = Q(access_type=AccessType.READ) | Q(team_access_type=AccessType.READ) | Q(is_public=True)
+    return Case(
+        When(read_write, then=Value(AccessType.READ_WRITE)),
+        When(read, then=Value(AccessType.READ)),
+        default=Value(AccessType.NONE),
     )
 
 
@@ -102,17 +113,35 @@ class AccessManager(models.Manager):
 
     def effective_access_type(self, user: CradleUser, entity: Entry) -> AccessType:
         """The strongest access ``user`` has to ``entity`` from any source."""
-        if user.is_admin:
-            return AccessType.READ_WRITE
+        return self.effective_access_types([(user, entity)])[(user.pk, entity.pk)]
 
-        direct = self.get_queryset().filter(user=user, entity=entity).values_list("access_type", flat=True)
-        via_team = (
-            _team_access_model()
-            .objects.filter(entity=entity, team__memberships__user=user)
-            .values_list("access_type", flat=True)
-        )
-        public = AccessType.READ if entity.is_public else None
-        return highest_access(*direct, *via_team, public)
+    def effective_access_types(self, pairs: Iterable[tuple[CradleUser, Entry]]) -> dict[tuple[UUID, int], AccessType]:
+        """``effective_access_type`` for many pairs in two queries."""
+        pairs = list(pairs)
+        granted: dict[tuple[UUID, int], list[str | None]] = {
+            (user.pk, entity.pk): [AccessType.READ if entity.is_public else None]
+            for user, entity in pairs
+            if not user.is_admin
+        }
+        if granted:
+            user_ids = {user_id for user_id, _ in granted}
+            entity_ids = {entity_id for _, entity_id in granted}
+            direct = self.get_queryset().filter(user_id__in=user_ids, entity_id__in=entity_ids)
+            via_team = _team_access_model().objects.filter(
+                entity_id__in=entity_ids, team__memberships__user_id__in=user_ids
+            )
+            for user_id, entity_id, access_type in (
+                *direct.values_list("user_id", "entity_id", "access_type"),
+                *via_team.values_list("team__memberships__user_id", "entity_id", "access_type"),
+            ):
+                if (user_id, entity_id) in granted:
+                    granted[(user_id, entity_id)].append(access_type)
+        return {
+            (user.pk, entity.pk): AccessType.READ_WRITE
+            if user.is_admin
+            else highest_access(*granted[(user.pk, entity.pk)])
+            for user, entity in pairs
+        }
 
     def get_accessible_entity_ids(self, user_id: UUID) -> QuerySet:
         """For a given user id, get entity ids accessible by the user.
@@ -129,18 +158,7 @@ class AccessManager(models.Manager):
         return Entry.entities.filter(Q(id__in=granted) | Q(is_public=True)).values_list("pk", flat=True)
 
     def get_accesses(self, user_id: UUID, search: str | None = None) -> QuerySet:
-        """Retrieves access_type of all entities for a given user id.
-
-        Args:
-            user_id: ID of the user whose access is to be retrieved.
-            search: Optional query (AND/OR/NOT, -term, "phrases", =exact, * wildcards) over
-                entity name and description, or exact match on entity id when ``search`` is
-                numeric.
-
-        Returns:
-            QuerySet of dicts with keys: id, name, access_type (direct grant), team_access_type
-            (strongest grant through a team), description, is_public.
-        """
+        """Every entity with the user's direct, team and effective access to it. Ignores admin privileges."""
         qs = (
             Entry.entities.annotate(access_type=FilteredRelation("access", condition=Q(access__user=user_id)))
             .values("id", "name", "access_type__access_type", "description", "is_public")  # separate table
@@ -148,6 +166,7 @@ class AccessManager(models.Manager):
                 access_type=F("access_type__access_type"),  # rename obscure field
                 team_access_type=_best_team_access(user_id),
             )
+            .annotate(effective_access_type=_effective_access())
             .order_by("name")
         )
         q = search_q(search, ["name", "description"])

@@ -21,10 +21,10 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { queryKeys } from '@/hooks/query';
 import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
 import {
     CopyIcon,
@@ -35,7 +35,7 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import CreateReportTemplateDialog from './dialogs/create-report-template-dialog';
@@ -54,12 +54,15 @@ export default function ReportTemplatesList() {
     });
     const router = useRouter();
     const queryClient = useQueryClient();
-    const pathname = useRouterState({ select: (state) => state.location.pathname });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.templates_page ?? 1) || 1;
-    const pageSize = Number(search?.templates_pagesize ?? 20) || 20;
-    const applied = ((search?.templates_search ?? '') as string).trim();
-    const { goToPage, changePageSize } = useSearchParamPaging('templates');
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch();
+    const applied = searchState.q;
 
     const [createOpen, setCreateOpen] = useState(false);
     const [copyFrom, setCopyFrom] = useState<ReportTemplateSummary | null>(null);
@@ -85,6 +88,7 @@ export default function ReportTemplatesList() {
         { refetchOnWindowFocus: false },
     );
     const { data: templatesPage, isPending } = templatesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, templatesQuery);
     const rows = useMemo(() => templatesPage?.results ?? [], [templatesPage]);
     const selected = useMemo(
         () => rows.filter((row) => rowSelection[row.id]),
@@ -109,7 +113,7 @@ export default function ReportTemplatesList() {
         { singular: 'report template' },
         {
             onSuccess: ({ done }) => {
-                if (page > 1 && done.length >= rows.length) goToPage(page - 1);
+                if (page > 1 && done.length >= rows.length) onPageChange(page - 1);
             },
             onSettled: () => {
                 for (const queryKey of [
@@ -233,17 +237,12 @@ export default function ReportTemplatesList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: (row) => row.original.editable,
         pageCount: Math.max(1, templatesPage?.total_pages ?? 1),
         rowCount: templatesPage?.count,
     });
-
-    const searchState = useMemo<SearchState>(
-        () => ({ q: applied || undefined, values: {}, dates: {} }),
-        [applied],
-    );
 
     return (
         <div className='w-full h-full'>
@@ -266,8 +265,8 @@ export default function ReportTemplatesList() {
                 <div className='px-4 flex-1 flex flex-col'>
                     <DataTable
                         table={table}
-                        {...tableLoadError(templatesQuery)}
-                        isLoading={isPending}
+                        {...(outOfRange ? {} : tableLoadError(templatesQuery))}
+                        isLoading={isPending || outOfRange}
                         onRowClick={(item) => openTemplate(item.id)}
                         getRowHref={(item) => reportTemplatePath(item.id)}
                         emptyMessage={
@@ -279,17 +278,7 @@ export default function ReportTemplatesList() {
                         <SearchInput
                             schema={FREE_TEXT_SCHEMA}
                             value={searchState}
-                            onApply={(state) =>
-                                router.navigate({
-                                    to: pathname as any,
-                                    search: ((prev: any) => ({
-                                        ...prev,
-                                        templates_page: 1,
-                                        templates_search: state.q || undefined,
-                                    })) as any,
-                                    replace: true,
-                                })
-                            }
+                            onApply={applySearch}
                             placeholder='Search templates...'
                         />
                     </DataTable>

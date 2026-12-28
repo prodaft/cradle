@@ -18,17 +18,26 @@ import {
     useRouter,
     type ErrorComponentProps,
 } from '@tanstack/react-router';
-import * as z from 'zod';
 
+import { validateSearchSchema as dashboardSearch } from '@/components/domain/dashboard/dashboard-search-schema';
+import { validateSearchSchema as digestSearch } from '@/components/domain/digests/digest-detail-search-schema';
 import { validateSearchSchema as digestsValidateSearchSchema } from '@/components/domain/digests/digests-list-search-schema';
 import { validateSearchSchema as enrichmentValidateSearchSchema } from '@/components/domain/enrichment/enrichment-list-search-schema';
+import { validateSearchSchema as enrichmentResultSearch } from '@/components/domain/enrichment/enrichment-results-search-schema';
 import { validateSearchSchema as filesValidateSearchSchema } from '@/components/domain/files/files-list-search-schema';
+import { validateSearchSchema as entitiesSearch } from '@/components/domain/manage/entities/entities-list-search-schema';
+import { validateSearchSchema as entitySettingsSearch } from '@/components/domain/manage/entities/entity-settings-search-schema';
+import { validateSearchSchema as entryClassSettingsSearch } from '@/components/domain/manage/entry-classes/entry-class-settings-search-schema';
+import { validateSearchSchema as entryClassesSearch } from '@/components/domain/manage/entry-classes/entry-classes-list-search-schema';
+import { validateSearchSchema as teamSettingsSearch } from '@/components/domain/manage/teams/team-settings-search-schema';
+import { validateSearchSchema as teamsSearch } from '@/components/domain/manage/teams/teams-list-search-schema';
+import { validateSearchSchema as userSettingsSearch } from '@/components/domain/manage/users/user-settings-search-schema';
+import { validateSearchSchema as usersSearch } from '@/components/domain/manage/users/users-list-search-schema';
 import { noteSearchSchema } from '@/components/domain/notes/note-search-schema';
-import {
-    dashboardValidateSearchSchema,
-    validateSearchSchema as notesValidateSearchSchema,
-} from '@/components/domain/notes/notes-list-search-schema';
+import { validateSearchSchema as notesValidateSearchSchema } from '@/components/domain/notes/notes-list-search-schema';
 import { validateSearchSchema as reportsValidateSearchSchema } from '@/components/domain/reports/reports-list-search-schema';
+import { validateSearchSchema as accountSettingsSearch } from '@/components/domain/user/account-settings-search-schema';
+import { freeTextTableSearch, tabSearch } from '@/lib/search-query/url-state';
 
 const AccountSettings = lazyRouteComponent(
     () => import('@/components/domain/user/account-settings-page'),
@@ -108,59 +117,6 @@ const UserSettingsPage = lazyRouteComponent(
     () => import('@/components/domain/manage/users/user-settings-page'),
 );
 
-const tabSearch = z.object({
-    tab: z.string().optional(),
-});
-
-const accountSettingsSearch = z.object({
-    tab: z.string().optional(),
-    sessions_page: z.coerce.number().optional(),
-    sessions_pagesize: z.coerce.number().optional(),
-});
-
-const usersSearch = z.object({
-    users_page: z.coerce.number().optional(),
-    users_pagesize: z.coerce.number().optional(),
-    users_search: z.string().optional(),
-    users_role: z.string().optional(),
-});
-
-const teamsSearch = z.object({
-    teams_page: z.coerce.number().optional(),
-    teams_pagesize: z.coerce.number().optional(),
-    teams_search: z.string().optional(),
-});
-
-const entitiesSearch = z.object({
-    entities_page: z.coerce.number().optional(),
-    entities_pagesize: z.coerce.number().optional(),
-    entities_search: z.string().optional(),
-});
-
-const entryClassesSearch = z.object({
-    entry_classes_page: z.coerce.number().optional(),
-    entry_classes_pagesize: z.coerce.number().optional(),
-    entry_classes_search: z.string().optional(),
-});
-
-const reportTemplatesSearch = z.object({
-    templates_page: z.coerce.number().optional(),
-    templates_pagesize: z.coerce.number().optional(),
-    templates_search: z.string().optional(),
-});
-
-const mappingTypesSearch = z.object({
-    mappings_page: z.coerce.number().optional(),
-    mappings_pagesize: z.coerce.number().optional(),
-    mappings_search: z.string().optional(),
-});
-
-const enrichersSearch = z.object({
-    enrichers_page: z.coerce.number().optional(),
-    enrichers_pagesize: z.coerce.number().optional(),
-    enrichers_search: z.string().optional(),
-});
-
 const rootRoute = createRootRoute({
     component: Outlet,
 });
@@ -233,6 +189,7 @@ const digestDataIndexRoute = createRoute({
 const digestDetailRoute = createRoute({
     getParentRoute: () => digestDataRoute,
     path: '$id',
+    validateSearch: digestSearch,
     component: DigestDetail,
 });
 
@@ -288,13 +245,14 @@ const enrichmentIndexRoute = createRoute({
 const enrichmentResultRoute = createRoute({
     getParentRoute: () => enrichmentRoute,
     path: '$id',
+    validateSearch: enrichmentResultSearch,
     component: EnrichmentResults,
 });
 
 const dashboardRoute = createRoute({
     getParentRoute: () => authenticatedRoute,
     path: 'dashboards/$subtype/$name',
-    validateSearch: dashboardValidateSearchSchema,
+    validateSearch: dashboardSearch,
     gcTime: 1000 * 60 * 5,
     staleTime: Infinity,
     notFoundComponent: () => (
@@ -372,7 +330,7 @@ const usersIndexRoute = createRoute({
 const userRoute = createRoute({
     getParentRoute: () => usersRoute,
     path: '$id',
-    validateSearch: tabSearch,
+    validateSearch: userSettingsSearch,
     component: UserSettingsPage,
 });
 
@@ -392,7 +350,7 @@ const entitiesIndexRoute = createRoute({
 const entityRoute = createRoute({
     getParentRoute: () => entitiesRoute,
     path: '$id',
-    validateSearch: tabSearch,
+    validateSearch: entitySettingsSearch,
     component: EntitySettingsPage,
 });
 
@@ -412,7 +370,7 @@ const teamsIndexRoute = createRoute({
 const teamRoute = createRoute({
     getParentRoute: () => teamsRoute,
     path: '$id',
-    validateSearch: tabSearch,
+    validateSearch: teamSettingsSearch,
     component: TeamSettingsPage,
 });
 
@@ -432,36 +390,8 @@ const entryClassesIndexRoute = createRoute({
 const entryClassRoute = createRoute({
     getParentRoute: () => entryClassesRoute,
     path: '$id',
-    validateSearch: tabSearch,
+    validateSearch: entryClassSettingsSearch,
     component: EntryClassSettingsPage,
-});
-
-// Entry types were renamed to entry classes; tabs saved at the old paths redirect.
-const legacyEntryTypesRoute = createRoute({
-    getParentRoute: () => manageRoute,
-    path: 'entry-types',
-    component: Outlet,
-});
-
-const legacyEntryTypesIndexRoute = createRoute({
-    getParentRoute: () => legacyEntryTypesRoute,
-    path: '/',
-    beforeLoad: () => {
-        throw redirect({ to: '/manage/entry-classes', replace: true });
-    },
-});
-
-const legacyEntryTypeRoute = createRoute({
-    getParentRoute: () => legacyEntryTypesRoute,
-    path: '$id',
-    beforeLoad: ({ params }) => {
-        throw redirect({
-            to: '/manage/entry-classes/$id',
-            params: { id: params.id },
-            search: true,
-            replace: true,
-        });
-    },
 });
 
 const typeMappingsRoute = createRoute({
@@ -473,7 +403,7 @@ const typeMappingsRoute = createRoute({
 const typeMappingsIndexRoute = createRoute({
     getParentRoute: () => typeMappingsRoute,
     path: '/',
-    validateSearch: mappingTypesSearch,
+    validateSearch: freeTextTableSearch,
     component: TypeMappingsList,
 });
 
@@ -499,7 +429,7 @@ const reportTemplatesRoute = createRoute({
 const reportTemplatesIndexRoute = createRoute({
     getParentRoute: () => reportTemplatesRoute,
     path: '/',
-    validateSearch: reportTemplatesSearch,
+    validateSearch: freeTextTableSearch,
     component: ReportTemplatesList,
 });
 
@@ -519,7 +449,7 @@ const adminEnrichmentRoute = createRoute({
 const adminEnrichmentIndexRoute = createRoute({
     getParentRoute: () => adminEnrichmentRoute,
     path: '/',
-    validateSearch: enrichersSearch,
+    validateSearch: freeTextTableSearch,
     component: ManageEnrichmentList,
 });
 
@@ -549,10 +479,6 @@ export const panelRouteTree = rootRoute.addChildren([
         dashboardRoute,
         manageRoute.addChildren([
             manageIndexRoute,
-            legacyEntryTypesRoute.addChildren([
-                legacyEntryTypesIndexRoute,
-                legacyEntryTypeRoute,
-            ]),
             manageAuthRoute.addChildren([
                 usersRoute.addChildren([usersIndexRoute, userRoute]),
                 entitiesRoute.addChildren([entitiesIndexRoute, entityRoute]),

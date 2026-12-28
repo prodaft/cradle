@@ -7,20 +7,18 @@ import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import { SelectContent } from '@/components/custom/select';
-import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
+import {
+    ACCESS_OPTIONS,
+    EFFECTIVE_ACCESS_SEARCH_SCHEMA,
+} from '@/components/domain/manage/access-options';
 import SectionLoadError from '@/components/feedback/section-load-error';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
 import { useBulkSave } from '@/hooks/use-bulk-action';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -33,6 +31,8 @@ import {
     useRef,
     useState,
 } from 'react';
+
+import { ENTITY_USERS_PARAM_PREFIX } from './entity-settings-search-schema';
 
 type AccessUser = components['schemas']['AccessUser'];
 type AccessLevel = (typeof ACCESS_OPTIONS)[number]['value'];
@@ -53,12 +53,14 @@ export default function EntityPermissionsForm({
     entityId,
 }: EntityPermissionsFormProps) {
     const queryClient = useQueryClient();
-    const [appliedSearch, setAppliedSearch] = useState('');
     const [originalAccess, setOriginalAccess] = useState<Record<string, AccessLevel>>(
         {},
     );
     const [currentAccess, setCurrentAccess] = useState<Record<string, AccessLevel>>({});
-    const paging = usePaging();
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: EFFECTIVE_ACCESS_SEARCH_SCHEMA,
+        prefix: ENTITY_USERS_PARAM_PREFIX,
+    });
     const { onPageChange: setPage } = paging;
 
     const accessMapsRef = useRef({
@@ -86,11 +88,23 @@ export default function EntityPermissionsForm({
                 query: {
                     page: paging.page,
                     page_size: paging.pageSize,
-                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                    search: applied.q,
+                    access: applied.values.access?.[0] as AccessLevel | undefined,
                 },
             },
         },
-        { enabled: !!entityId, refetchOnWindowFocus: false, refetchOnReconnect: false },
+        {
+            enabled: !!entityId,
+            refetchOnWindowFocus: false,
+            refetchOnReconnect: false,
+            placeholderData: (previous, previousQuery) =>
+                (
+                    previousQuery?.queryKey[2] as
+                        { params: { path: { entity_id: number } } } | undefined
+                )?.params.path.entity_id === entityId
+                    ? previous
+                    : undefined,
+        },
     );
 
     const totalPages = Math.max(1, entityAccess?.total_pages ?? 1);
@@ -120,13 +134,7 @@ export default function EntityPermissionsForm({
         hydratedRef.current = false;
         setOriginalAccess({});
         setCurrentAccess({});
-        setAppliedSearch('');
-        setPage(1);
-    }, [entityId, setPage]);
-
-    useLayoutEffect(() => {
-        setPage(1);
-    }, [appliedSearch, setPage]);
+    }, [entityId]);
 
     useEffect(() => {
         if (isSuccess && entityAccess !== undefined) {
@@ -134,11 +142,10 @@ export default function EntityPermissionsForm({
         }
     }, [isSuccess, entityAccess]);
 
-    useEffect(() => {
-        if (!entityAccess) return;
-        const lastPage = Math.max(1, entityAccess.total_pages ?? 1);
-        setPage((p) => Math.min(p, lastPage));
-    }, [entityAccess?.total_pages, entityAccess, setPage]);
+    const outOfRange = useInRangePage(paging.page, setPage, {
+        data: entityAccess,
+        error,
+    });
 
     useEffect(() => {
         if (!entityAccess) return;
@@ -225,20 +232,10 @@ export default function EntityPermissionsForm({
         saveAccess.mutate(changed);
     };
 
-    const emptyMessage = appliedSearch
-        ? 'No users found matching your search'
-        : 'No users available';
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
-    );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-    }, []);
+    const emptyMessage =
+        applied.q || applied.values.access
+            ? 'No users found matching your search'
+            : 'No users available';
 
     const columns = useMemo<DataTableColumnDef<EntityUserRow>[]>(
         () => [
@@ -343,7 +340,7 @@ export default function EntityPermissionsForm({
         getRowId: (row) => row.userId,
     });
 
-    if (isPending && !hydratedRef.current) {
+    if ((isPending && !hydratedRef.current) || outOfRange) {
         return (
             <div className='flex items-center justify-center min-h-[200px] text-foreground'>
                 <Spinner className='size-10' />
@@ -376,12 +373,11 @@ export default function EntityPermissionsForm({
                 density='compact'
                 emptyMessage={emptyMessage}
                 showPagination={(entityAccess?.count ?? 0) > 0 || isFetching}
-                isLoading={hydratedRef.current && isFetching && !entityAccess}
                 toolbarEnd={<DataTableViewOptions table={table} />}
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={EFFECTIVE_ACCESS_SEARCH_SCHEMA}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search users...'
                 />

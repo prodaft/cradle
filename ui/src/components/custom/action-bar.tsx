@@ -31,10 +31,6 @@ function ActionBar({ open, onOpenChange, className, ...props }: ActionBarProps) 
         () => onOpenChangeRef.current(false),
         [onOpenChangeRef],
     );
-    // Portals need document.body, which the server render does not have.
-    const [mounted, setMounted] = React.useState(false);
-    React.useEffect(() => setMounted(true), []);
-
     React.useEffect(() => {
         if (!open) return;
         const onKeyDown = (event: KeyboardEvent) => {
@@ -44,7 +40,7 @@ function ActionBar({ open, onOpenChange, className, ...props }: ActionBarProps) 
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [open, close]);
 
-    if (!open || !mounted) return null;
+    if (!open) return null;
 
     return createPortal(
         <CloseContext.Provider value={close}>

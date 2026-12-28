@@ -53,7 +53,7 @@ A note's history page lists its events from `/history/` (`content_type=note`,
 `object_id`), newest first: edits, opens, sharing changes, publishing and
 unpublishing, searched like any other history. An edit expands to the diff of the version it made and,
 with write access, can restore that version; the rows form a chain, on which
-the edit that made the current version is highlighted. An entity's History tab
+the edit that made the current version is highlighted. An entity's History section
 shows the same chain.
 
 Admins see all history. Other users can list one entry's or note's history when

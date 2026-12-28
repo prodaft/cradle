@@ -2,8 +2,11 @@ import PageBarButton from '@/components/layout/page-bar-button';
 import { CheckIcon, FloppyDiskIcon } from '@phosphor-icons/react';
 import {
     createContext,
+    useCallback,
     useContext,
     useEffect,
+    useId,
+    useRef,
     useState,
     type Dispatch,
     type ReactNode,
@@ -23,20 +26,58 @@ interface SettingsHeaderActionsContextValue {
 const SettingsHeaderActionsContext =
     createContext<SettingsHeaderActionsContextValue | null>(null);
 
-export function SettingsHeaderActionsProvider({ children }: { children: ReactNode }) {
+interface SaveEntry {
+    isDirty: boolean;
+    saving: boolean;
+    save: () => void;
+}
+
+type SetSaveEntry = (id: string, entry: SaveEntry | null) => void;
+
+// Set when the page has one Save button for all its forms: each `SettingsSaveButton`
+// then registers its form here instead of showing a button of its own.
+const SaveRegistryContext = createContext<SetSaveEntry | null>(null);
+const SaveEntriesContext = createContext<ReadonlyMap<string, SaveEntry>>(new Map());
+
+export function SettingsHeaderActionsProvider({
+    combineSaves = false,
+    children,
+}: {
+    combineSaves?: boolean;
+    children: ReactNode;
+}) {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const [saves, setSaves] = useState<ReadonlyMap<string, SaveEntry>>(new Map());
+    const setSave = useCallback<SetSaveEntry>((id, entry) => {
+        setSaves((previous) => {
+            const next = new Map(previous);
+            if (entry) next.set(id, entry);
+            else next.delete(id);
+            return next;
+        });
+    }, []);
 
     return (
         <SettingsHeaderActionsContext.Provider value={{ container, setContainer }}>
-            {children}
+            <SaveRegistryContext.Provider value={combineSaves ? setSave : null}>
+                <SaveEntriesContext.Provider value={saves}>
+                    {children}
+                </SaveEntriesContext.Provider>
+            </SaveRegistryContext.Provider>
         </SettingsHeaderActionsContext.Provider>
     );
 }
 
 export function SettingsHeaderActionsTarget() {
     const context = useContext(SettingsHeaderActionsContext);
+    const combinesSaves = useContext(SaveRegistryContext) !== null;
 
-    return <div ref={context?.setContainer} className='flex items-center gap-1' />;
+    return (
+        <>
+            <div ref={context?.setContainer} className='flex items-center gap-1' />
+            {combinesSaves && <SaveAllButton />}
+        </>
+    );
 }
 
 function useSettingsHeaderActionsContainer() {
@@ -64,6 +105,45 @@ export function SettingsSaveButton({
     onSave,
     form,
 }: SettingsSaveButtonProps) {
+    const setSave = useContext(SaveRegistryContext);
+    const id = useId();
+    const saveRef = useRef<() => void>(() => {});
+
+    useEffect(() => {
+        saveRef.current = () => {
+            const formElement = form && document.getElementById(form);
+            if (onSave) onSave();
+            else if (formElement instanceof HTMLFormElement)
+                formElement.requestSubmit();
+        };
+    });
+
+    useEffect(() => {
+        setSave?.(id, { isDirty, saving, save: () => saveRef.current() });
+    }, [setSave, id, isDirty, saving]);
+
+    useEffect(() => (setSave ? () => setSave(id, null) : undefined), [setSave, id]);
+
+    if (setSave) return null;
+
+    return <SaveButton isDirty={isDirty} saving={saving} onSave={onSave} form={form} />;
+}
+
+function SaveAllButton() {
+    const saves = [...useContext(SaveEntriesContext).values()];
+
+    return (
+        <SaveButton
+            isDirty={saves.some((entry) => entry.isDirty)}
+            saving={saves.some((entry) => entry.saving)}
+            onSave={() =>
+                saves.filter((entry) => entry.isDirty).forEach((entry) => entry.save())
+            }
+        />
+    );
+}
+
+function SaveButton({ isDirty, saving, onSave, form }: SettingsSaveButtonProps) {
     const [prevSaving, setPrevSaving] = useState(saving);
     const [saved, setSaved] = useState(false);
 

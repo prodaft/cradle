@@ -9,25 +9,12 @@ import { MouseEvent, ReactNode } from 'react';
 interface TableActionsButtonProps {
     /** Menu items to display in the dropdown */
     children: ReactNode;
-    /** Optional className for the button */
+    /** Classes for the wrapper around the button. */
     className?: string;
-    /** Optional onClick handler for the button */
     onClick?: (e: MouseEvent) => void;
-    /** Whether to stop propagation on click */
     stopPropagation?: boolean;
 }
 
-/**
- * Reusable table row actions button with dropdown menu
- *
- * @example
- * ```tsx
- * <TableActionsButton>
- *   <DropdownMenuItem onClick={handleEdit}>Edit</DropdownMenuItem>
- *   <DropdownMenuItem onClick={handleDelete} variant="destructive">Delete</DropdownMenuItem>
- * </TableActionsButton>
- * ```
- */
 export default function TableActionsButton({
     children,
     className = '',

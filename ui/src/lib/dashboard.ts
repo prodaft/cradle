@@ -1,8 +1,4 @@
 /**
- * Dashboard utilities for organizing and rendering dashboard content
- */
-
-/**
  * Dashboard entry structure
  * Matches OptimizedEntryResponse fields used for navigation
  */
@@ -12,16 +8,10 @@ interface DashboardEntry {
     type?: string;
 }
 
-/**
- * Subtype hierarchy tree node
- */
 interface TreeNode {
     [key: string]: TreeNode;
 }
 
-/**
- * Class for building and converting subtype hierarchies
- */
 export class SubtypeHierarchy {
     private tree: TreeNode;
     private pathsMap: Record<string, boolean>;
@@ -31,7 +21,6 @@ export class SubtypeHierarchy {
         this.pathsMap = {};
 
         for (const path of paths) {
-            // Store the original full path
             this.pathsMap[path] = true;
 
             path.split('/').reduce((acc, cur) => {
@@ -41,30 +30,19 @@ export class SubtypeHierarchy {
         }
     }
 
-    /**
-     * Convert the hierarchy tree using custom callbacks
-     *
-     * @param node_callback - Callback for internal nodes
-     * @param leaf_callback - Callback for leaf nodes
-     * @returns Converted tree structure
-     */
     convert<T>(
         node_callback: (value: string, children: T[], childPaths: string[]) => T,
         leaf_callback: (value: string, path: string) => T,
     ): T[] {
         const traverse = (value: string, children: TreeNode, path: string): T => {
             if (Object.keys(children).length === 0) {
-                // Leaf node
                 return leaf_callback(value, path);
             }
 
-            // Internal node
             const childResults: T[] = [];
 
-            // Collect all child paths for this node
             const childPaths = this.collectChildPaths(path + value + '/', children);
 
-            // Sort children by depth before traversing
             const sortedKeys = Object.keys(children).sort((a, b) => {
                 const ca = children[a];
                 const cb = children[b];
@@ -94,9 +72,6 @@ export class SubtypeHierarchy {
         });
     }
 
-    /**
-     * Collect all child paths for a given node
-     */
     private collectChildPaths(currentPath: string, node: TreeNode): string[] {
         const paths: string[] = [];
 
@@ -106,7 +81,6 @@ export class SubtypeHierarchy {
                 paths.push(nodePath.slice(0, -1)); // Remove trailing slash
             }
 
-            // Process children
             for (const key of Object.keys(subNode)) {
                 const child = subNode[key];
                 if (child) {
@@ -119,12 +93,9 @@ export class SubtypeHierarchy {
         return paths;
     }
 
-    /**
-     * Calculate depth of a subtree
-     */
     private getDepth(node: TreeNode): number {
         if (Object.keys(node).length === 0) {
-            return 0; // Leaf node
+            return 0;
         }
         return (
             1 + Math.max(...Object.values(node).map((child) => this.getDepth(child)))
@@ -135,12 +106,6 @@ export class SubtypeHierarchy {
 /** Dashboard subtype for files; the name segment starts with the file id. */
 export const FILE_DASHBOARD_SUBTYPE = 'file';
 
-/**
- * Create a dashboard link for an entry
- *
- * @param entry - The entry object
- * @returns The dashboard link
- */
 export const createDashboardLink = (entry: DashboardEntry | null): string => {
     if (!entry) {
         return '/not-found';
@@ -155,14 +120,6 @@ export const createDashboardLink = (entry: DashboardEntry | null): string => {
     return `/dashboards/${encodeURIComponent(subtype)}/${encodeURIComponent(name)}`;
 };
 
-/**
- * Truncate text to a specific length
- *
- * @param text - The text to truncate
- * @param maxLength - The maximum length of the truncated text (not including '...')
- * @param defaultText - Default text if input is empty
- * @returns The truncated text
- */
 export const truncateText = (
     text: string | null | undefined,
     maxLength: number,

@@ -147,7 +147,6 @@ export default function GraphControl({
 
     return (
         <>
-            {/* Explorer Panel Content */}
             <div className={activePanel === 'explorer' ? '' : 'hidden'}>
                 <SearchComponent
                     addEdges={addEdges}
@@ -157,7 +156,6 @@ export default function GraphControl({
                     onFetchProgressChange={onFetchProgressChange}
                     onFetchControlsReady={onFetchControlsReady}
                 />
-                {/* Graph Search - Only render when nodes are available */}
                 {nodes.length > 0 && (
                     <div className='px-4 mt-4 relative'>
                         <ActionBarSearch
@@ -195,7 +193,6 @@ export default function GraphControl({
                         )}
                     </div>
                 )}
-                {/* Explorer Panel */}
                 <div className='border-t border-border mt-4'>
                     <ExplorerPanel
                         selectedNodes={selectedEntries}
@@ -210,12 +207,10 @@ export default function GraphControl({
                 </div>
             </div>
 
-            {/* Display Panel Content */}
             <div className={activePanel === 'display' ? '' : 'hidden'}>
                 <GraphSettings {...settingsProps} />
             </div>
 
-            {/* Filters Panel Content */}
             <div className={activePanel === 'filters' ? 'px-4 pt-3' : 'hidden'}>
                 <ScrollArea className='max-h-[60vh]'>
                     <div className='-mx-4'>

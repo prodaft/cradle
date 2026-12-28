@@ -38,21 +38,13 @@ import { $api } from '@services/openapi/client';
 import { useTheme } from 'next-themes';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-/**
- * MarkdownEditorDialog component props
- */
 interface MarkdownEditorDialogProps {
-    /** Callback function when content is confirmed, receives content and title */
     onConfirm: (content: string, title: string) => Promise<void>;
     /** Title for the modal/note */
     title?: string;
-    /** Whether the title is editable */
     titleEditable?: boolean;
-    /** Whether the dialog is open */
     open: boolean;
-    /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
-    /** Initial markdown content */
     initialContent?: string;
     /** Optional help text to display below the editor - can be a string or React node */
     helpText?: React.ReactNode;
@@ -144,36 +136,6 @@ function MarkdownSourceEditor({
     return <div ref={parentRef} />;
 }
 
-/**
- * MarkdownEditorDialog component - provides a markdown editor with syntax highlighting
- *
- * Uses CodeMirror for markdown editing with support for code blocks in multiple languages.
- *
- * @example
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <MarkdownEditorDialog
- *   open={open}
- *   onOpenChange={setOpen}
- *   title="My Note"
- *   titleEditable={true}
- *   initialContent="# Hello World"
- *   onConfirm={(content, title) => console.log(content, title)}
- *   helpText="This note will be saved to your collection"
- * />
- *
- * // With custom HTML
- * <MarkdownEditorDialog
- *   open={open}
- *   onOpenChange={setOpen}
- *   title="My Note"
- *   titleEditable={true}
- *   initialContent="# Hello World"
- *   onConfirm={(content, title) => console.log(content, title)}
- *   helpText={<div>Custom <strong>HTML</strong> content</div>}
- * />
- * ```
- */
 export default function MarkdownEditorDialog({
     onConfirm,
     title,
@@ -258,7 +220,6 @@ export default function MarkdownEditorDialog({
                     </Field>
                 )}
 
-                {/* Editor Section */}
                 <Field>
                     <FieldTitle id={contentLabelId}>Content</FieldTitle>
                     <div
@@ -274,7 +235,6 @@ export default function MarkdownEditorDialog({
                     </div>
                 </Field>
 
-                {/* Help Text Section */}
                 {helpText && (
                     <div className='p-4 border border-border bg-secondary/30 rounded-lg'>
                         <div className='flex items-start gap-3'>

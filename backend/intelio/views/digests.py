@@ -268,6 +268,12 @@ class DigestSubclassesAPIView(APIView):
                 enum=list(map(lambda x: x[0], DigestStatus.choices)),
             ),
             OpenApiParameter(
+                name="digest_type",
+                description="Filter by digest format: a class_name from /digest-types/",
+                required=False,
+                type=str,
+            ),
+            OpenApiParameter(
                 name="created_at_gte",
                 description="Filter by creation date greater than or equal to (ISO datetime format)",
                 required=False,
@@ -406,7 +412,7 @@ class DigestDetailAPIView(APIView):
     get=extend_schema(
         operation_id="digests_relations_list",
         summary="List digest relations",
-        description="Relations created by a digest that the current user can access, oldest first.",
+        description="Relations created by a digest that the current user can access, newest first.",
         parameters=[
             search_parameter("Search either endpoint's name or subtype, or the JSON `details`."),
             *pagination_parameters(max_page_size=100),
@@ -427,7 +433,7 @@ class DigestRelationsAPIView(APIView):
 
         relations = apply_search(relations, request.query_params.get("search"), INTELIO_RELATION_SEARCH_FIELDS)
 
-        relations = relations.select_related("e1__entry_class", "e2__entry_class").order_by("created_at", "id")
+        relations = relations.select_related("e1__entry_class", "e2__entry_class").order_by("-created_at", "id")
 
         paginator = self.pagination_class(max_page_size=100)
         page = paginator.paginate_queryset(relations, request)

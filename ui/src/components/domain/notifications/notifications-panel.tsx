@@ -159,7 +159,6 @@ export default function NotificationsPanel({
             className='w-full h-full flex flex-col overflow-hidden bg-card'
             data-testid='notifications-panel'
         >
-            {/* Header */}
             <div className='flex items-center justify-between gap-2 px-4 h-14 border-b border-border shrink-0'>
                 <div className='flex items-center gap-2 min-w-0'>
                     <h2 className='text-base font-semibold text-foreground truncate'>
@@ -185,7 +184,6 @@ export default function NotificationsPanel({
                 )}
             </div>
 
-            {/* Filter tabs */}
             <div className='px-3 pt-3 pb-2 shrink-0'>
                 <Tabs value={filter} onValueChange={(v) => setFilter(v as FilterMode)}>
                     <TabsList className='w-full'>
@@ -206,7 +204,6 @@ export default function NotificationsPanel({
                 </Tabs>
             </div>
 
-            {/* Body */}
             {failed ? (
                 <div className='flex-1 min-h-0 flex items-center justify-center p-4'>
                     <SectionLoadError

@@ -26,6 +26,7 @@ more.
 | Variable      | Type    | Default Value                                  | Description                                        |
 |---------------|---------|------------------------------------------------|----------------------------------------------------|
 | `SENTRY_DSN`  | String  | `""` (empty string)                            | DSN for Sentry error tracking.                     |
+| `SENTRY_ENVIRONMENT` | String | `"production"` | Environment name attached to Sentry events, such as `staging`. |
 | `SECRET_KEY`  | String  | None (required)                                | Django secret key. The app refuses to start without it. |
 | `DEBUG`       | Boolean | `False`                                        | Enable or disable Django debug mode.               |
 | `ALLOWED_HOSTS`| List   | `["localhost", "127.0.0.1"]`                     | List of hosts allowed to access the application.   |

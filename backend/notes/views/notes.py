@@ -18,10 +18,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import CoreErrorCodes, InvalidRequestException, PermissionDeniedException
-from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
+from core.openapi import (
+    PAGINATION_ERRORS,
+    date_range_parameters,
+    get_error_responses,
+    pagination_parameters,
+    search_parameter,
+)
 from core.pagination import TotalPagesPagination
 from core.query_lang import And, Exact, Phrase, Term, apply_search, parse_search, to_q
-from core.utils import apply_ordering, validate_order_by
+from core.utils import apply_date_range, apply_ordering, validate_order_by
 from core.validators import (
     validate_bool_param,
     validate_choice_list_param,
@@ -29,7 +35,6 @@ from core.validators import (
     validate_int_list_param,
     validate_int_param,
 )
-from entries.constants import INTERNAL_SUBTYPES
 from entries.enums import EntryType
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_readable_entry
@@ -721,20 +726,7 @@ class NoteRelinkAll(APIView):
                 location=OpenApiParameter.QUERY,
                 description="Filter files by MIME type (case-insensitive partial match; `*` is a wildcard, e.g. image/*)",
             ),
-            OpenApiParameter(
-                name="created_at_gte",
-                type=OpenApiTypes.DATETIME,
-                location=OpenApiParameter.QUERY,
-                description="Only files whose note was created at or after this time (ISO datetime format)",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="created_at_lte",
-                type=OpenApiTypes.DATETIME,
-                location=OpenApiParameter.QUERY,
-                description="Only files whose note was created at or before this time (ISO datetime format)",
-                required=False,
-            ),
+            *date_range_parameters("upload time"),
             *pagination_parameters(),
             OpenApiParameter(
                 name="order_by",
@@ -776,12 +768,6 @@ class NoteFiles(APIView):
 
         queryset = _filter_by_entry_links(request, user, queryset)
 
-        filterset = NoteFilter(request.query_params, queryset=queryset)
-        if filterset.is_valid():
-            queryset = filterset.qs
-        else:
-            raise DRFValidationError(filterset.errors)
-
         files = (
             FileReference.objects.filter(note__in=queryset)
             .select_related("note")
@@ -790,6 +776,7 @@ class NoteFiles(APIView):
         )
 
         files = apply_search(files, request.query_params.get("search"), FILE_SEARCH_FIELDS)
+        files = apply_date_range(files, request.query_params)
 
         if request.query_params.get("mime_type"):
             mime_type = request.query_params.get("mime_type")
@@ -874,7 +861,7 @@ class FileEntries(APIView):
         copies = Note.objects.get_accessible_notes(user).holding_file(file)
         entries = (
             Entry.objects.filter(Q(notes=note) | Q(notes__in=copies.values("id")))
-            .exclude(entry_class__subtype__in=INTERNAL_SUBTYPES)
+            .non_virtual()
             .select_related("entry_class")
             .distinct()
             .order_by("entry_class__type", "entry_class__subtype", "name")

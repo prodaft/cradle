@@ -256,10 +256,9 @@ export default function FileSettingsForm() {
             </SettingsHeaderActionsPortal>
             <form id={formId} onSubmit={handleSubmit(onSubmit)}>
                 <div className='flex flex-col gap-6'>
-                    {/* Processing Section */}
                     <div className='flex flex-col gap-4'>
                         <div className='space-y-4'>
-                            <h3 className='font-semibold text-base'>Processing</h3>
+                            <h4 className='font-semibold text-base'>Processing</h4>
                             <Separator className='mt-4' />
                         </div>
                         <FieldGroup className='gap-4'>
@@ -607,10 +606,9 @@ export default function FileSettingsForm() {
                             />
                         </FieldGroup>
                     </div>
-                    {/* Actions Section */}
                     <div className='flex flex-col gap-4'>
                         <div className='space-y-4'>
-                            <h3 className='font-semibold text-base'>Actions</h3>
+                            <h4 className='font-semibold text-base'>Actions</h4>
                             <Separator className='mt-4' />
                         </div>
                         <FieldGroup className='gap-4'>

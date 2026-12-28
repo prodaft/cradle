@@ -75,8 +75,6 @@ export interface SearchState {
 
 type ParseResult = { ok: true; state: SearchState } | { ok: false; error: string };
 
-export const EMPTY_SEARCH_STATE: SearchState = { values: {}, dates: {} };
-
 /** For search boxes with no qualifiers or sort: just the free-text syntax. */
 export const FREE_TEXT_SCHEMA: SearchSchema = {};
 
@@ -321,33 +319,21 @@ export function sortToOrderBy(
     return sort.desc ? `-${api}` : api;
 }
 
-/** The inverse of {@link sortToOrderBy}, from an API field + direction (e.g. URL params). */
-function sortFromApi(
-    apiField: unknown,
-    desc: boolean,
-    schema: SearchSchema,
-): SortValue | undefined {
-    const field = schema.sortFields?.find((f) => (f.api ?? f.value) === apiField);
-    return field ? { field: field.value, desc } : undefined;
+export function sortToUrl(sort: SortValue | undefined): string | undefined {
+    if (!sort) return undefined;
+    return sort.desc ? `-${sort.field}` : sort.field;
 }
 
-/** Sort as the `<page>_sort_field` (API field) / `<page>_sort_direction` URL params. */
-export function sortToUrl(
-    sort: SortValue | undefined,
-    schema: SearchSchema,
-): { field?: string; direction?: 'asc' | 'desc' } {
-    const orderBy = sortToOrderBy(sort, schema);
-    if (!orderBy) return { field: undefined, direction: undefined };
-    return { field: orderBy.replace(/^-/, ''), direction: sort!.desc ? 'desc' : 'asc' };
-}
-
-/** The inverse of {@link sortToUrl}; a missing direction means descending. */
 export function sortFromUrl(
-    field: unknown,
-    direction: unknown,
+    value: unknown,
     schema: SearchSchema,
 ): SortValue | undefined {
-    return sortFromApi(field, direction !== 'asc', schema);
+    if (typeof value !== 'string') return undefined;
+    const desc = value.startsWith('-');
+    const field = desc ? value.slice(1) : value;
+    return schema.sortFields?.some((f) => f.value === field)
+        ? { field, desc }
+        : undefined;
 }
 
 /**

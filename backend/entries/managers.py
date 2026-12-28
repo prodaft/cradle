@@ -33,8 +33,8 @@ class EntryQuerySet(models.QuerySet):
     def accessible(self, user: CradleUser) -> models.QuerySet:
         """Filter to entries accessible to the user (via edges, or by being an entity)."""
         Edge = apps.get_model("entries", "Edge")
-        accessible_vertices = Edge.objects.accessible(user).values_list("src", flat=True)
-        return self.filter(Q(id__in=accessible_vertices) | Q(entry_class__type=EntryType.ENTITY))
+        has_accessible_edge = Exists(Edge.objects.accessible(user).filter(src=OuterRef("pk")))
+        return self.filter(has_accessible_edge | Q(entry_class__type=EntryType.ENTITY))
 
     def readable_entities(self, user: CradleUser) -> models.QuerySet:
         """Filter to entities the user has read access to (all entities for admins)."""
@@ -61,6 +61,9 @@ class EntryQuerySet(models.QuerySet):
 
 class RelationQuerySet(models.QuerySet):
     """QuerySet with access-vector filtering for relations."""
+
+    def involving(self, entries) -> models.QuerySet:
+        return self.filter(Q(e1__in=entries) | Q(e2__in=entries))
 
     def accessible(self, user: CradleUser) -> models.QuerySet:
         """Filter to relations accessible to the user.
@@ -93,7 +96,12 @@ class EdgeQuerySet(models.QuerySet):
         return self.filter(user.covers_access_vector())
 
 
-class EntryClassManager(models.Manager):
+class EntryClassQuerySet(models.QuerySet):
+    def non_virtual(self) -> models.QuerySet:
+        return self.exclude(subtype__in=INTERNAL_SUBTYPES)
+
+
+class EntryClassManager(models.Manager.from_queryset(EntryClassQuerySet)):
     """Manager for EntryClass with lookup of the internal (virtual) classes."""
 
     def internal(self, subtype: str):

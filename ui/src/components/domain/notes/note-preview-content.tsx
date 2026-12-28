@@ -14,12 +14,6 @@ interface NotePreviewContentProps {
     note: NoteForPreview;
 }
 
-/**
- * NotePreviewContent - Handles async parsing and rendering of note content for tooltips
- * @param {Object} props
- * @param {Object} props.note - The note object to preview
- * @returns {JSX.Element}
- */
 export const NotePreviewContent = ({ note }: NotePreviewContentProps) => {
     const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
 

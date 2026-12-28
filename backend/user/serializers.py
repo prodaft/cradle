@@ -48,6 +48,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "vim_mode",
+            "date_format",
         ]
         extra_kwargs: Dict[str, Dict[str, List]] = {
             "username": {"validators": [], "help_text": USERNAME_HELP},
@@ -116,8 +117,9 @@ class UserCreateSerializer(serializers.ModelSerializer):
         )
 
     def update(self, instance: CradleUser, validated_data: dict[str, Any]):
-        """Update vim_mode only. ``validate`` refuses username and email changes."""
+        """``validate`` refuses username and email changes; ``UserDetail.patch`` refuses password changes."""
         instance.vim_mode = validated_data.get("vim_mode", instance.vim_mode)
+        instance.date_format = validated_data.get("date_format", instance.date_format)
         instance.save()
 
         return instance
@@ -135,6 +137,7 @@ class UserCreateSerializerAdmin(UserCreateSerializer):
             "email",
             "password",
             "vim_mode",
+            "date_format",
             "role",
             "email_confirmed",
             "is_active",
@@ -210,6 +213,7 @@ class UserRetrieveSerializer(serializers.ModelSerializer):
             "two_factor_enabled",
             "oauth_connections",
             "vim_mode",
+            "date_format",
             "date_joined",
             "last_active_at",
         ]

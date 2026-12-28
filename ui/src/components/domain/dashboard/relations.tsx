@@ -18,7 +18,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiKey, useNdjsonQuery } from '@/hooks/query';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { readAccessRequestAnswer } from '@/lib/access-requests';
 import { parseQueryError } from '@/lib/api';
@@ -30,11 +30,6 @@ import {
     type DataTableRow,
     tableLoadError,
 } from '@/lib/data-table';
-import type {
-    QualifierSpec,
-    SearchSchema,
-    SearchState,
-} from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
 import {
     CaretDownIcon,
@@ -52,6 +47,7 @@ import {
     type ExpandedState,
 } from '@tanstack/react-table';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_DEPTH, relationsSearchSchema } from './relations-search-schema';
 
 type RelationEntry = components['schemas']['EntryWithDepth'];
 
@@ -288,34 +284,39 @@ function PathStepper({
     );
 }
 
-const DEPTH_OPTIONS = [1, 2, 3, 4, 5] as const;
-const DEFAULT_DEPTH = 2;
-
-const DEPTH_QUALIFIER: QualifierSpec = {
-    key: 'depth',
-    aliases: ['steps'],
-    description: 'max. steps',
-    kind: 'enum',
-    values: DEPTH_OPTIONS.map((d) => ({
-        value: String(d),
-        label: pluralize(d, 'step'),
-    })),
-};
-
 export default function Relations({ obj }: RelationsProps) {
-    const [appliedSearch, setAppliedSearch] = useState('');
-    const [depthValue, setDepthValue] = useState<string>();
+    const { data: entryClasses } = useNdjsonQuery({
+        path: '/entry-classes/stream/',
+        meta: { showErrorToast: true },
+    });
+
+    const entrySubtypes = useMemo(() => {
+        const results = entryClasses ?? [];
+        return results.map((c) => c.subtype);
+    }, [entryClasses]);
+
+    const searchSchema = useMemo(
+        () => relationsSearchSchema(entrySubtypes),
+        [entrySubtypes],
+    );
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: searchSchema, defaultPageSize: 10 });
+    const appliedSearch = searchState.q;
+    const types = searchState.values.class;
+    const depthValue = searchState.values.depth?.[0];
     const depth = depthValue ? Number(depthValue) : DEFAULT_DEPTH;
-    const [types, setTypes] = useState<string[]>([]);
-    const { page, pageSize, onPageChange: setPage, onPageSizeChange } = usePaging(10);
 
     const { rowSelection, setRowSelection } = usePageRowSelection([
         obj.id,
-        depth,
         page,
         pageSize,
-        types,
-        appliedSearch,
+        searchState,
     ]);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const [expanded, setExpanded] = useState<ExpandedState>({});
@@ -341,42 +342,6 @@ export default function Relations({ obj }: RelationsProps) {
         },
     });
 
-    const { data: entryClasses } = useNdjsonQuery({
-        path: '/entry-classes/stream/',
-        meta: { showErrorToast: true },
-    });
-
-    const entrySubtypes = useMemo(() => {
-        const results = entryClasses ?? [];
-        return results.map((c) => c.subtype);
-    }, [entryClasses]);
-
-    const searchSchema = useMemo<SearchSchema>(
-        () => ({
-            qualifiers: [
-                {
-                    key: 'class',
-                    aliases: ['type', 'subtype'],
-                    description: 'entry class',
-                    kind: 'enum',
-                    multiple: true,
-                    values: [...entrySubtypes]
-                        .sort((a, b) => a.localeCompare(b))
-                        .map((value) => ({ value })),
-                },
-                DEPTH_QUALIFIER,
-            ],
-        }),
-        [entrySubtypes],
-    );
-
-    const searchState = useMemo<SearchState>(() => {
-        const values: Record<string, string[]> = {};
-        if (types.length > 0) values.class = types;
-        if (depthValue) values.depth = [depthValue];
-        return { q: appliedSearch || undefined, values, dates: {} };
-    }, [appliedSearch, types, depthValue]);
-
     const neighborsQuery = $api.useQuery(
         'get',
         '/knowledge-graph/neighbors/',
@@ -387,7 +352,7 @@ export default function Relations({ obj }: RelationsProps) {
                     depth,
                     page,
                     page_size: pageSize,
-                    ...(types.length > 0 ? { subtype: types } : {}),
+                    ...(types ? { subtype: types } : {}),
                     ...(appliedSearch ? { search: appliedSearch } : {}),
                 },
             },
@@ -395,6 +360,7 @@ export default function Relations({ obj }: RelationsProps) {
         { enabled: !!obj.id },
     );
     const { data: neighbors, isLoading } = neighborsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, neighborsQuery);
 
     const hasNextPage = neighbors?.has_next ?? false;
 
@@ -425,16 +391,6 @@ export default function Relations({ obj }: RelationsProps) {
     useEffect(() => resetRequestAccess(), [obj.id, depth, resetRequestAccess]);
 
     const hasInaccessible = inaccessibleIds.length > 0;
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            setAppliedSearch(state.q ?? '');
-            setTypes(state.values.class ?? []);
-            setDepthValue(state.values.depth?.[0]);
-            setPage(1);
-        },
-        [setPage],
-    );
 
     const totalPages = hasNextPage ? page + 1 : page;
 
@@ -549,7 +505,7 @@ export default function Relations({ obj }: RelationsProps) {
             row.original.id !== undefined && row.original.id !== obj.id,
         page,
         pageSize,
-        onPageChange: setPage,
+        onPageChange,
         onPageSizeChange,
         pageCount: totalPages,
         enableRowSelection: true,
@@ -645,8 +601,8 @@ export default function Relations({ obj }: RelationsProps) {
 
             <DataTable
                 table={table}
-                {...tableLoadError(neighborsQuery)}
-                isLoading={isLoading}
+                {...(outOfRange ? {} : tableLoadError(neighborsQuery))}
+                isLoading={isLoading || outOfRange}
                 loadingPlaceholder={
                     <TableSkeleton showToolbar={false} rows={8} columns={5} />
                 }

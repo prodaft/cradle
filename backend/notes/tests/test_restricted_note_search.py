@@ -1,6 +1,7 @@
 """Tests for restricted notes in note search (GET /notes/?search=...&include_restricted=true)."""
 
 import json
+from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
@@ -8,6 +9,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from access.models import Access
+from core.throttling import AccessRequestRateThrottle
 from entries.models import Entry, calculate_acvec
 from history.enums import EventType
 from history.models import HistoryEvent
@@ -227,6 +229,15 @@ class RestrictedNoteSearchTest(NotesTestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["detail"], "Access request sent.")
         self.assertEqual(AccessRequestNotification.objects.count(), sent)
+
+    def test_note_and_entity_requests_share_one_limit(self):
+        self.enable()
+        with patch.object(AccessRequestRateThrottle, "rate", "2/hour", create=True):
+            note = self.request_access(self.closed_note.id)
+            entity = self.client.post(reverse("request_access", kwargs={"entity_id": self.case_closed.id}))
+            again = self.request_access(self.closed_note.id)
+
+        self.assertEqual([note.status_code, entity.status_code, again.status_code], [201, 201, 429])
 
     def test_entity_requests_after_a_note_request_do_not_reveal_its_entities(self):
         self.enable()

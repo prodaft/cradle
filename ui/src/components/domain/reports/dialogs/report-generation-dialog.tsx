@@ -76,38 +76,14 @@ const FORMAT_ITEMS: Record<ReportFormat, React.ReactNode> = {
     ),
 };
 
-/**
- * ReportGenerationDialog component props
- */
 interface ReportGenerationDialogProps {
-    /** Whether the dialog is open */
     open: boolean;
-    /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
-    /** ID of the note to generate report from */
     noteId?: string;
-    /** List of notes to generate report from */
     notes?: { id: string; title: string }[];
-    /** Title of the note */
     noteTitle?: string;
 }
 
-/**
- * ReportGenerationDialog component - generates reports from notes in various formats
- *
- * Supports HTML, PDF, JSON, and plain text formats, with an optional anonymized flag.
- *
- * @example
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <ReportGenerationDialog
- *   open={open}
- *   onOpenChange={setOpen}
- *   noteId="123e4567-e89b-12d3-a456-426614174000"
- *   noteTitle="My Report"
- * />
- * ```
- */
 export default function ReportGenerationDialog({
     open,
     onOpenChange,
@@ -250,7 +226,6 @@ export default function ReportGenerationDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                {/* Selected Notes List - Only show for bulk operations */}
                 {!isSingle && targets.length > 0 && (
                     <FieldSet>
                         <FieldLegend>Selected Notes ({checkedIds.size})</FieldLegend>
@@ -291,7 +266,6 @@ export default function ReportGenerationDialog({
                 )}
 
                 <FieldGroup className='gap-4'>
-                    {/* Title Input */}
                     <Field>
                         <FieldLabel htmlFor='report-title'>Report Title</FieldLabel>
                         <Input
@@ -304,7 +278,6 @@ export default function ReportGenerationDialog({
                         />
                     </Field>
 
-                    {/* Format Selection */}
                     <Field>
                         <FieldLabel htmlFor='format-select'>Format</FieldLabel>
                         <Select

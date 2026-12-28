@@ -1,17 +1,8 @@
 import type { SearchSchema } from '@/lib/search-query/search-schema';
+import { pagedSearchParamsShape } from '@/lib/search-query/url-state';
 import { enrichmentStatusEnumValues } from '@services/openapi/schema';
 import startCase from 'lodash/startCase';
 import * as z from 'zod';
-
-export const validateSearchSchema = z.object({
-    page: z.coerce.number().optional(),
-    sort_field: z.string().optional(),
-    sort_direction: z.enum(['asc', 'desc']).optional().catch(undefined),
-    pagesize: z.coerce.number().optional(),
-    title: z.string().optional(),
-    user: z.string().optional(),
-    status: z.enum(enrichmentStatusEnumValues).optional().catch(undefined),
-});
 
 export const SEARCH_SCHEMA: SearchSchema = {
     qualifiers: [
@@ -31,6 +22,7 @@ export const SEARCH_SCHEMA: SearchSchema = {
             aliases: ['username'],
             example: 'alice',
         },
+        { key: 'created', kind: 'date', description: 'created' },
     ],
     sortFields: [
         { value: 'title', label: 'Title' },
@@ -39,3 +31,5 @@ export const SEARCH_SCHEMA: SearchSchema = {
         { value: 'created', label: 'Created At', api: 'created_at' },
     ],
 };
+
+export const validateSearchSchema = z.object(pagedSearchParamsShape(SEARCH_SCHEMA));

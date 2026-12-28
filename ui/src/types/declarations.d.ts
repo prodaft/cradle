@@ -1,9 +1,3 @@
-// Type declarations for third-party libraries and module extensions
-
-// ============================================================================
-// Image and asset imports
-// ============================================================================
-
 declare module '*.svg' {
     const content: string;
     export default content;
@@ -40,10 +34,6 @@ declare module '*?url' {
     export default content;
 }
 
-// ============================================================================
-// CSS imports
-// ============================================================================
-
 declare module '*.css' {
     const content: Record<string, string>;
     export default content;
@@ -59,10 +49,6 @@ declare module '*.sass' {
     export default content;
 }
 
-// ============================================================================
-// Vite environment variables
-// ============================================================================
-
 interface ImportMetaEnv {
     readonly BASE_URL: string;
     readonly MODE: string;
@@ -71,6 +57,7 @@ interface ImportMetaEnv {
     readonly SSR: boolean;
     readonly VITE_API_BASE_URL: string;
     readonly VITE_SENTRY_DSN: string;
+    readonly VITE_SENTRY_ENVIRONMENT: string;
 }
 
 interface ImportMeta {

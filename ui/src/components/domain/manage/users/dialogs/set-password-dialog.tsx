@@ -52,30 +52,13 @@ const adminSetPasswordSchema = z
 
 type FormData = z.infer<typeof adminSetPasswordSchema>;
 
-/**
- * SetUserPasswordDialog component props
- */
 interface SetUserPasswordDialogProps {
-    /** Whether the dialog is open */
     open: boolean;
-    /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
-    /** User ID of the user whose password is being set */
     userId: string;
-    /** Optional callback when password is successfully set */
     onSuccess?: () => void;
 }
 
-/**
- * SetUserPasswordDialog component - allows admins to set a password for another user
- * without requiring the old password.
- *
- * @example
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <SetUserPasswordDialog open={open} onOpenChange={setOpen} userId="user-id" />
- * ```
- */
 export default function SetUserPasswordDialog({
     open,
     onOpenChange,

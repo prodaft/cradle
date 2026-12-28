@@ -4,13 +4,19 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query/query-keys';
-import type { SearchState } from '@/lib/search-query/search-schema';
+import { useUrlPagedSearch } from '@/hooks/use-search-param-paging';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { FilePlus } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
-import { searchStateFromUrl, urlFromSearchState } from './notes-list-search-schema';
+import { useMemo } from 'react';
+import {
+    DEFAULT_ORDER_BY,
+    NOTES_SEARCH_SCHEMA,
+    NOTES_SEARCH_SCHEMA_NO_FLEETING,
+} from './notes-list-search-schema';
 import NotesTable, { type NotesTableQueryInput } from './notes-table';
 
 export interface NotesListProps {
@@ -32,17 +38,15 @@ export default function NotesList({
 }: NotesListProps = {}) {
     useDockPanelTab({ title: 'Notes', icon: 'notes' }, !hidePageHeader);
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false }) as Record<string, unknown>;
-    const pathname = location.pathname;
-
     const hideFleetingNotes = linkedToEntryId != null;
-    const searchState = useMemo(
-        () => searchStateFromUrl(search, !hideFleetingNotes),
-        [search, hideFleetingNotes],
-    );
+    const searchSchema = hideFleetingNotes
+        ? NOTES_SEARCH_SCHEMA_NO_FLEETING
+        : NOTES_SEARCH_SCHEMA;
+    const {
+        applied: searchState,
+        applySearch,
+        ...paging
+    } = useUrlPagedSearch({ schema: searchSchema });
 
     const createNote = useMutation({
         mutationFn: async () => {
@@ -61,15 +65,17 @@ export default function NotesList({
     });
 
     const scope = useMemo((): NotesTableQueryInput => {
-        const {
-            notes_sort_field: _sortField,
-            notes_sort_direction: _sortDirection,
-            notes_search,
-            ...filters
-        } = urlFromSearchState(searchState);
+        const { q, values, dates, sort } = searchState;
         return {
-            ...filters,
-            search: notes_search,
+            search: q,
+            status: values.status as NotesTableQueryInput['status'],
+            author: values.author?.[0],
+            editor: values.editor?.[0],
+            created_at_gte: dayStartIso(dates.created?.after),
+            created_at_lte: dayEndIso(dates.created?.before),
+            updated_at_gte: dayStartIso(dates.updated?.after),
+            updated_at_lte: dayEndIso(dates.updated?.before),
+            order_by: sortToOrderBy(sort, searchSchema) ?? DEFAULT_ORDER_BY,
             ...(linkedToEntryId != null
                 ? {
                       linked_to: linkedToEntryId,
@@ -78,22 +84,7 @@ export default function NotesList({
                 : {}),
             ...(fileId != null ? { file: fileId } : {}),
         };
-    }, [searchState, linkedToEntryId, fileId]);
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            router.navigate({
-                to: pathname as any,
-                search: ((prev: Record<string, unknown>) => ({
-                    ...prev,
-                    ...urlFromSearchState(state),
-                    notes_page: 1,
-                })) as any,
-                replace: true,
-            });
-        },
-        [router, pathname],
-    );
+    }, [searchState, searchSchema, linkedToEntryId, fileId]);
 
     const isCreating = createNote.isPending;
 
@@ -130,6 +121,7 @@ export default function NotesList({
             <div className={hidePageHeader ? undefined : 'px-4'}>
                 <NotesTable
                     scope={scope}
+                    paging={paging}
                     onCreateNote={hidePageHeader ? null : () => createNote.mutate()}
                     hideFleetingNotes={hideFleetingNotes}
                     search={{ value: searchState, onApply: applySearch }}

@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import {
     ActionBar,
@@ -26,7 +27,7 @@ import {
 import { queryKeys } from '@/hooks/query';
 import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import {
     createDashboardLink,
@@ -36,8 +37,9 @@ import {
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
 import { downloadInBackground } from '@/lib/download';
 import { formatFileSize } from '@/lib/files';
-import type { SearchState } from '@/lib/search-query/search-schema';
-import { cn, formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
+import { cn, pluralize } from '@/lib/utils';
 import {
     ArrowClockwiseIcon,
     DotsThreeIcon,
@@ -47,15 +49,10 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import {
-    FILES_SEARCH_SCHEMA,
-    orderByFromUrl,
-    searchStateFromUrl,
-    urlFromSearchState,
-} from './files-list-search-schema';
+import { DEFAULT_ORDER_BY, FILES_SEARCH_SCHEMA } from './files-list-search-schema';
 import { useFileDownload } from './use-file-download';
 
 type FileRow = components['schemas']['FileReferenceWithNote'];
@@ -84,14 +81,16 @@ export default function FilesList({
 }: FilesListProps) {
     useDockPanelTab({ title: 'Files', icon: 'files' }, !hidePageHeader);
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.files_page ?? 1) || 1;
-    const orderBy = orderByFromUrl(search ?? {});
-    const searchState = useMemo(() => searchStateFromUrl(search ?? {}), [search]);
-    const pageSize = Number(search?.files_pagesize ?? 20) || 20;
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: FILES_SEARCH_SCHEMA });
+    const orderBy =
+        sortToOrderBy(searchState.sort, FILES_SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY;
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
@@ -109,8 +108,12 @@ export default function FilesList({
                 mime_type: searchState.values.mimetype?.[0] || scope.mime_type,
                 references: scope.references ? [scope.references] : undefined,
                 status: searchState.values.status?.[0] ?? scope.status,
-                created_at_gte: scope.created_at_gte,
-                created_at_lte: scope.created_at_lte,
+                created_at_gte:
+                    dayStartIso(searchState.dates.uploaded?.after) ??
+                    scope.created_at_gte,
+                created_at_lte:
+                    dayEndIso(searchState.dates.uploaded?.before) ??
+                    scope.created_at_lte,
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
     }, [page, pageSize, orderBy, scope, searchState]);
@@ -138,6 +141,7 @@ export default function FilesList({
         params: { query: listQuery },
     });
     const { data: filesPage, isLoading, isPaused } = filesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, filesQuery);
 
     const rows = filesPage?.results ?? EMPTY_ROWS;
     const totalPages = filesPage?.total_pages || 1;
@@ -225,23 +229,6 @@ export default function FilesList({
             setIsDeleteOpen(true);
         },
         [checkedIds],
-    );
-
-    const { goToPage, changePageSize } = useSearchParamPaging('files');
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    ...urlFromSearchState(state),
-                    files_page: 1,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
     );
 
     const columns = useMemo<DataTableColumnDef<FileRow>[]>(
@@ -376,7 +363,7 @@ export default function FilesList({
                     const item = row.original;
                     return (
                         <div className='w-32'>
-                            {formatDateTime(item.created_at, '-')}
+                            <DateTime value={item.created_at} fallback='-' />
                         </div>
                     );
                 },
@@ -471,8 +458,8 @@ export default function FilesList({
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: filesPage?.count,
@@ -498,9 +485,9 @@ export default function FilesList({
                 <div className='grid grid-cols-1 gap-2'>
                     <DataTable
                         table={table}
-                        {...tableLoadError(filesQuery)}
+                        {...(outOfRange ? {} : tableLoadError(filesQuery))}
                         showViewOptions
-                        isLoading={isLoading}
+                        isLoading={isLoading || outOfRange}
                         onRowClick={(item) =>
                             router.navigate({ to: fileDashboardLink(item) as any })
                         }

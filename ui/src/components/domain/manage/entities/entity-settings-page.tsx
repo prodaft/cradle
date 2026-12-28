@@ -1,4 +1,8 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSections,
+} from '@/components/base/settings-page-layout/settings-page-layout';
+import { HISTORY_PARAM_PREFIX } from '@/components/domain/history/history-search-schema';
 import HistoryTable from '@/components/domain/history/history-table';
 import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
@@ -10,14 +14,12 @@ import {
     GearIcon,
     UserIcon,
     UsersThreeIcon,
+    WarningIcon,
 } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
-import {
-    useParams,
-    useRouter,
-    useRouterState,
-    useSearch,
-} from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import EntityDangerZone from './entity-danger-zone';
 import EntityForm from './entity-form';
 import EntityPermissionsForm from './entity-permissions-form';
 import EntityTeamsForm from './entity-teams-form';
@@ -28,48 +30,46 @@ const ENTITY_SETTINGS_ITEMS = [
         label: 'Settings',
         icon: GearIcon,
         description: 'Manage entity properties and settings',
-        managerOnly: true,
+        access: 'manager',
     },
     {
         id: 'users',
         label: 'Users',
         icon: UserIcon,
         description: 'Direct access per user, and the access they get through teams',
-        managerOnly: false,
+        access: 'everyone',
     },
     {
         id: 'teams',
         label: 'Teams',
         icon: UsersThreeIcon,
         description: 'Teams with access to this entity',
-        managerOnly: false,
+        access: 'everyone',
     },
     {
         id: 'history',
         label: 'History',
         icon: ClockCounterClockwiseIcon,
         description: 'View entity history',
-        managerOnly: true,
+        access: 'manager',
     },
-];
+    {
+        id: 'danger-zone',
+        label: 'Danger zone',
+        icon: WarningIcon,
+        description: "Actions that can't be undone",
+        destructive: true,
+        access: 'admin',
+    },
+] as const;
 
 export default function EntitySettingsPage() {
     const params = useParams({ strict: false });
     const entityId = (params as any).id as string;
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false });
-    const { isManager } = useAuthState();
-    const settingsItems = ENTITY_SETTINGS_ITEMS.filter(
-        (item) => isManager || !item.managerOnly,
-    );
-    const defaultTabId = settingsItems[0]?.id ?? 'users';
-    const requestedTab = (search as any)?.tab;
-    const tab = settingsItems.some((item) => item.id === requestedTab)
-        ? requestedTab
-        : defaultTabId;
+    const search = useSearch({ strict: false }) as { tab?: string };
+    const { isManager, isAdmin } = useAuthState();
+    const allowed = { everyone: true, manager: isManager, admin: isAdmin };
+    const settingsItems = ENTITY_SETTINGS_ITEMS.filter((item) => allowed[item.access]);
 
     const { data, isLoading, error, failureReason, refetch, isFetching } =
         $api.useQuery(
@@ -88,17 +88,6 @@ export default function EntitySettingsPage() {
     const loadError = error ?? failureReason;
     const failed = isLoadFailure(loadError, data);
     useDockPanelTab({ title: data?.name || '', icon: 'manage-entities' }, !failed);
-
-    const changeTab = (tabId: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...(search as any), tab: tabId },
-            replace: true,
-        });
-    };
-
-    const currentTab = settingsItems.find((item) => item.id === tab);
-    const currentDescription = currentTab?.description ?? '';
 
     if (failed) {
         return (
@@ -121,28 +110,34 @@ export default function EntitySettingsPage() {
         );
     }
 
+    const sectionContent: Record<string, ReactNode> = {
+        settings: <EntityForm id={Number(entityId)} />,
+        users: <EntityPermissionsForm entityId={Number(entityId)} />,
+        teams: <EntityTeamsForm entityId={Number(entityId)} />,
+        history: (
+            <HistoryTable
+                contentType='entry'
+                objectId={entityId}
+                paramPrefix={HISTORY_PARAM_PREFIX}
+            />
+        ),
+        'danger-zone': data && (
+            <EntityDangerZone
+                entityId={Number(entityId)}
+                entityName={`${data.subtype}:${data.name}`}
+            />
+        ),
+    };
+
     return (
         <SettingsPageLayout
             title={data?.name}
             titleClassName='flex items-center gap-2'
-            description={currentDescription || 'Manage entity'}
-            tabs={settingsItems}
-            tab={tab}
-            onTabChange={changeTab}
-            section={{
-                title: currentTab?.label || 'Settings',
-                description: currentDescription,
-            }}
+            description='Manage entity settings and access.'
+            sections={settingsItems}
+            initialSection={search.tab}
         >
-            {tab === 'history' ? (
-                <HistoryTable contentType='entry' objectId={entityId} />
-            ) : tab === 'teams' ? (
-                <EntityTeamsForm entityId={Number(entityId)} />
-            ) : tab === 'users' ? (
-                <EntityPermissionsForm entityId={Number(entityId)} />
-            ) : (
-                <EntityForm id={Number(entityId)} />
-            )}
+            <SettingsSections items={settingsItems} content={sectionContent} />
         </SettingsPageLayout>
     );
 }

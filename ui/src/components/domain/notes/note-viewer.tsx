@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/components/custom/confirm-dialog';
 import { TooltipHint } from '@/components/custom/tooltip';
 import EnrichmentRequestDialog from '@/components/domain/enrichment/dialogs/enrichment-request-dialog';
 import ShareNoteDialog from '@/components/domain/notes/dialogs/share-note-dialog';
+import { notePageParams } from '@/components/domain/notes/note-search-schema';
 import RestrictedNote from '@/components/domain/notes/restricted-note';
 import ReportGenerationDialog from '@/components/domain/reports/dialogs/report-generation-dialog';
 import LoadError from '@/components/feedback/load-error';
@@ -47,13 +48,14 @@ import {
     parseAPIError,
     parseQueryError,
 } from '@/lib/api';
+import { useFormatDateTime } from '@/lib/date-format';
 import { CradleEditor } from '@/lib/editor/enhancements';
 import extractHeaderHierarchy, { HeaderNode } from '@/lib/editor/outline';
 import type { LiveNoteSession, LiveStatus } from '@/lib/editor/sync/live-connection';
 import type { LivePeer } from '@/lib/editor/sync/remote-cursors';
 import { formatFileSize } from '@/lib/files';
 import { parseMarkdownInline } from '@/lib/parser/parse';
-import { cn, formatDateTime, pluralize } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 import { PaperclipIcon, XIcon } from '@phosphor-icons/react';
@@ -125,10 +127,8 @@ function readSidebarSections(): SidebarSection[] {
     return localStorage.getItem('showOutline') === 'true' ? ['outline'] : [];
 }
 
-/**
- * NoteViewer component - displays note content with editing capabilities
- */
 export default function NoteViewer() {
+    const formatDateTime = useFormatDateTime();
     const params = useParams({
         from: '/_authenticated/notes/$id' as any,
         strict: false,
@@ -280,7 +280,7 @@ export default function NoteViewer() {
         (view: ViewMode) => {
             router.navigate({
                 to: location.pathname as any,
-                search: { ...(search as any), view },
+                search: { ...notePageParams(search), view } as any,
                 replace: true,
             });
         },
@@ -292,7 +292,11 @@ export default function NoteViewer() {
             localStorage.setItem('richEditor', rich.toString());
             router.navigate({
                 to: location.pathname as any,
-                search: { ...(search as any), source: !rich, view: undefined },
+                search: {
+                    ...notePageParams(search),
+                    source: !rich,
+                    view: undefined,
+                } as any,
                 replace: true,
             });
         },
@@ -977,9 +981,7 @@ export default function NoteViewer() {
                         )
                     }
                 />
-                {/* View content */}
                 <div className='flex-1 min-h-0'>
-                    {/* Content View */}
                     {activeView === ViewMode.CONTENT && (
                         <div className='w-full h-full overflow-hidden flex flex-col'>
                             <div className='h-full w-full overflow-y-hidden'>
@@ -1063,7 +1065,6 @@ export default function NoteViewer() {
                         </div>
                     )}
 
-                    {/* Graph View */}
                     {activeView === ViewMode.GRAPH && note && noteId && (
                         <GraphExplorer GraphSearchComponent={NoteGraphSearch(noteId)} />
                     )}

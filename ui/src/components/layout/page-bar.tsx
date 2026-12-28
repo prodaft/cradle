@@ -69,6 +69,7 @@ export default function PageBar({ sticky = false, children }: PageBarProps) {
 
     return (
         <div
+            data-sticky-page-bar={sticky || undefined}
             className={cn(
                 'flex h-10 shrink-0 items-center gap-1 border-b border-border pr-2 pl-4',
                 sticky && 'sticky top-0 z-20 bg-background',

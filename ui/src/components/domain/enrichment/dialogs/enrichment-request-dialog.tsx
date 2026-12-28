@@ -36,37 +36,23 @@ import { toast } from 'sonner';
 
 type OptimizedEntryResponse = components['schemas']['OptimizedEntryResponse'];
 
-/**
- * Form data structure for enrichment request
- */
 interface EnrichmentFormData {
     title: string;
     enricherNames: string[];
-    /** One line per request: `subtype:value` (only the first line is used). */
     artifactInput: string;
 }
 
-/**
- * Parsed request artifact structure
- */
 interface RequestArtifact {
     entry_class: string;
     name: string;
 }
 
-/**
- * EnrichmentRequestDialog component props
- */
 interface EnrichmentRequestDialogProps {
-    /** Whether the dialog is open */
     open: boolean;
-    /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
-    /** Optional list of entity IDs or promise resolving to list of entity IDs */
+    /** Pairs are matched by subtype and name. */
     entitiesList?: number[] | Promise<Array<{ type: string; value: string }>>;
-    /** Optional artifacts text or promise resolving to artifacts text */
     artifactsList?: string | Promise<string>;
-    /** Optional list of notes to include in the enrichment request */
     notes?: Array<{
         id: string;
         title: string;
@@ -74,34 +60,6 @@ interface EnrichmentRequestDialogProps {
     }>;
 }
 
-/**
- * EnrichmentRequestDialog component - creates an enrichment request for one artifact
- *
- * Allows users to select enrichment techniques and specify artifacts to enrich.
- * Optionally accepts pre-populated entities and artifacts lists as props.
- *
- * @example
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <EnrichmentRequestDialog
- *   open={open}
- *   onOpenChange={setOpen}
- *   entitiesList={[1, 2, 3]}
- *   artifactsList="ip:203.0.113.1"
- * />
- * ```
- *
- * @example With promises
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <EnrichmentRequestDialog
- *   open={open}
- *   onOpenChange={setOpen}
- *   entitiesList={fetchEntityIds()}
- *   artifactsList={getArtifactsText()}
- * />
- * ```
- */
 export default function EnrichmentRequestDialog({
     open,
     onOpenChange,
@@ -404,7 +362,6 @@ export default function EnrichmentRequestDialog({
                             Entities set who else can see the request.
                         </DialogDescription>
                     </DialogHeader>
-                    {/* Selected Notes List */}
                     {notes && notes.length > 0 && (
                         <FieldSet>
                             <FieldLegend>
@@ -459,7 +416,6 @@ export default function EnrichmentRequestDialog({
 
                     <FieldGroup className='gap-4'>
                         {/* Native fields: FieldLabel + htmlFor. Multi-selects: FieldTitle + aria-* on the combobox input. */}
-                        {/* Title */}
                         <Field>
                             <FieldLabel htmlFor='title'>
                                 Title <span className='text-destructive'>*</span>
@@ -475,7 +431,6 @@ export default function EnrichmentRequestDialog({
                             />
                         </Field>
 
-                        {/* Enrichment Techniques */}
                         <Field>
                             <FieldTitle>
                                 Enrichment Techniques{' '}
@@ -519,7 +474,6 @@ export default function EnrichmentRequestDialog({
                             </FieldDescription>
                         </Field>
 
-                        {/* Entities - access scope for who can see this request */}
                         <Field>
                             <FieldTitle>Entities</FieldTitle>
                             <TooltipHint

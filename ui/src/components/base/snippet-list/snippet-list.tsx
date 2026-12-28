@@ -192,7 +192,6 @@ const SnippetList = forwardRef<SnippetListRef, SnippetListProps>(
 
         return (
             <div className='w-full pb-2'>
-                {/* Header with title and add button */}
                 {showTitle && (
                     <div className='flex items-center justify-between mb-3'>
                         <h3 className='text-sm font-semibold text-foreground font-mono tracking-wide'>
@@ -209,7 +208,6 @@ const SnippetList = forwardRef<SnippetListRef, SnippetListProps>(
                     <p className='text-sm text-muted-foreground mb-3'>{description}</p>
                 )}
 
-                {/* Snippets list */}
                 {isLoadFailure(loadError, data) ? (
                     <SectionLoadError
                         title="Couldn't load the snippets"

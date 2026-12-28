@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { useRef } from 'react';
 
 import { SelectContent } from '@/components/custom/select';
 import { Button } from '@/components/ui/button';
@@ -11,8 +12,28 @@ interface DataTablePaginationProps<
 > extends React.ComponentProps<'div'> {
     table: DataTableInstance<TData>;
     pageSizeOptions?: number[];
-    /** When true, all pagination controls are non-interactive. */
     disabled?: boolean;
+}
+
+/** Keeps a shorter page from leaving the reader below the table, among whatever follows it. */
+function revealTableTop(pagination: HTMLElement | null) {
+    const table = pagination?.closest<HTMLElement>('[data-slot="data-table"]');
+    let scroller = table?.parentElement;
+    while (
+        scroller &&
+        !(
+            /auto|scroll/.test(getComputedStyle(scroller).overflowY) &&
+            scroller.scrollHeight > scroller.clientHeight + 1
+        )
+    ) {
+        scroller = scroller.parentElement;
+    }
+    if (!table || !scroller) return;
+    const visibleTop =
+        scroller.getBoundingClientRect().top +
+        (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0);
+    const offset = table.getBoundingClientRect().top - visibleTop;
+    if (offset < 0) scroller.scrollTop += offset;
 }
 
 export function DataTablePagination<TData extends object>({
@@ -22,6 +43,11 @@ export function DataTablePagination<TData extends object>({
     className,
     ...props
 }: DataTablePaginationProps<TData>) {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const turn = (change: () => void) => {
+        revealTableTop(rootRef.current);
+        change();
+    };
     const selectedCount = table.getFilteredSelectedRowModel().rows.length;
     const { pageIndex, pageSize } = table.state.pagination;
     // Only server-paginated tables that pass `rowCount` know their total.
@@ -41,6 +67,7 @@ export function DataTablePagination<TData extends object>({
                 className,
             )}
             {...props}
+            ref={rootRef}
         >
             <p className='text-sm text-muted-foreground tabular-nums'>
                 {rangeLabel}
@@ -54,7 +81,7 @@ export function DataTablePagination<TData extends object>({
                     value={`${pageSize}`}
                     onValueChange={(value) => {
                         if (value === null) return;
-                        table.setPageSize(Number(value));
+                        turn(() => table.setPageSize(Number(value)));
                     }}
                     disabled={disabled}
                 >
@@ -73,7 +100,7 @@ export function DataTablePagination<TData extends object>({
                     aria-label='First page'
                     variant='outline'
                     size='icon-sm'
-                    onClick={() => table.setPageIndex(0)}
+                    onClick={() => turn(() => table.setPageIndex(0))}
                     disabled={disabled || !table.getCanPreviousPage()}
                 >
                     <ChevronsLeft />
@@ -82,7 +109,7 @@ export function DataTablePagination<TData extends object>({
                     aria-label='Previous page'
                     variant='outline'
                     size='icon-sm'
-                    onClick={() => table.previousPage()}
+                    onClick={() => turn(() => table.previousPage())}
                     disabled={disabled || !table.getCanPreviousPage()}
                 >
                     <ChevronLeft />
@@ -95,7 +122,7 @@ export function DataTablePagination<TData extends object>({
                     aria-label='Next page'
                     variant='outline'
                     size='icon-sm'
-                    onClick={() => table.nextPage()}
+                    onClick={() => turn(() => table.nextPage())}
                     disabled={disabled || !table.getCanNextPage()}
                 >
                     <ChevronRight />
@@ -104,7 +131,9 @@ export function DataTablePagination<TData extends object>({
                     aria-label='Last page'
                     variant='outline'
                     size='icon-sm'
-                    onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+                    onClick={() =>
+                        turn(() => table.setPageIndex(table.getPageCount() - 1))
+                    }
                     disabled={disabled || !table.getCanNextPage()}
                 >
                     <ChevronsRight />

@@ -30,10 +30,8 @@ const GraphLegend = ({
         const newDisabledTypes = new Set(disabledTypes);
 
         if (allDisabled) {
-            // Enable all items in this group
             allKeys.forEach((key) => newDisabledTypes.delete(key));
         } else {
-            // Disable all items in this group
             allKeys.forEach((key) => newDisabledTypes.add(key));
         }
 
@@ -47,10 +45,8 @@ const GraphLegend = ({
         const newDisabledTypes = new Set(disabledTypes);
 
         if (allDisabled) {
-            // Enable all items
             allKeys.forEach((key) => newDisabledTypes.delete(key));
         } else {
-            // Disable all items
             allKeys.forEach((key) => newDisabledTypes.add(key));
         }
 
@@ -177,7 +173,6 @@ const GraphLegend = ({
                                     </div>
                                 );
                             },
-                            // --- Render for leaf nodes ---
                             (value: string, path: string) => {
                                 const fullSubtype = path + value;
                                 return (

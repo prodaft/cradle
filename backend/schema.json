@@ -1972,6 +1972,14 @@
                     },
                     {
                         "in": "query",
+                        "name": "digest_type",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Filter by digest format: a class_name from /digest-types/"
+                    },
+                    {
+                        "in": "query",
                         "name": "order_by",
                         "schema": {
                             "type": "string",
@@ -2845,7 +2853,7 @@
         "/digests/{digest_id}/relations/": {
             "get": {
                 "operationId": "digests_relations_list",
-                "description": "Relations created by a digest that the current user can access, oldest first.",
+                "description": "Relations created by a digest that the current user can access, newest first.",
                 "summary": "List digest relations",
                 "parameters": [
                     {
@@ -4111,6 +4119,24 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or after this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or before this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
                         "name": "entry_id",
                         "schema": {
                             "type": "string"
@@ -4762,9 +4788,27 @@
         "/enrichments/{enrichment_id}/relations/": {
             "get": {
                 "operationId": "enrichments_relations_list",
-                "description": "Retrieve the relations created by an enrichment request, from all of its enrichers or only the ones given in `enricher`.",
+                "description": "Retrieve the relations created by an enrichment request, from all of its enrichers or only the ones given in `enricher`, newest first.",
                 "summary": "Retrieve relations created by enrichment",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or after this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or before this ISO 8601 date and time."
+                    },
                     {
                         "in": "query",
                         "name": "details",
@@ -6359,6 +6403,30 @@
                         },
                         "description": "VALIDATION_ERROR"
                     },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "TOOMANYREQUESTS": {
+                                        "value": {
+                                            "type": "/errors/too-many-requests",
+                                            "title": "Too Many Requests",
+                                            "status": 429,
+                                            "detail": "Too Many Requests",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TOO_MANY_REQUESTS"
+                                        },
+                                        "summary": "TOO_MANY_REQUESTS"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "TOO_MANY_REQUESTS"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -6785,6 +6853,14 @@
                 "summary": "Get entity access privileges",
                 "parameters": [
                     {
+                        "in": "query",
+                        "name": "access",
+                        "schema": {
+                            "$ref": "#/components/schemas/AccessTypeEnum"
+                        },
+                        "description": "Only rows whose effective access (strongest of direct, teams and public) is this"
+                    },
+                    {
                         "in": "path",
                         "name": "entity_id",
                         "schema": {
@@ -6906,6 +6982,18 @@
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
                                     },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -6929,7 +7017,7 @@
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
+                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -7513,6 +7601,30 @@
                         },
                         "description": "VALIDATION_ERROR"
                     },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "TOOMANYREQUESTS": {
+                                        "value": {
+                                            "type": "/errors/too-many-requests",
+                                            "title": "Too Many Requests",
+                                            "status": 429,
+                                            "detail": "Too Many Requests",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TOO_MANY_REQUESTS"
+                                        },
+                                        "summary": "TOO_MANY_REQUESTS"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "TOO_MANY_REQUESTS"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -8050,6 +8162,24 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Classes created on or after this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Classes created on or before this datetime."
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer",
@@ -8081,6 +8211,14 @@
                             "type": "boolean"
                         },
                         "description": "Show the count of entries in each class"
+                    },
+                    {
+                        "in": "query",
+                        "name": "type",
+                        "schema": {
+                            "$ref": "#/components/schemas/EntryTypeEnum"
+                        },
+                        "description": "Entity or artifact classes.\n\n* `entity` - Entity\n* `artifact` - Artifact"
                     }
                 ],
                 "tags": [
@@ -9111,7 +9249,7 @@
         "/entry-classes/stream/": {
             "get": {
                 "operationId": "entry_classes_stream_list",
-                "description": "Returns all entry classes as NDJSON (one object per line). Supports the same ``search`` and ``show_count`` query parameters as the paginated list.",
+                "description": "Returns all entry classes as NDJSON (one object per line). Supports the same ``search``, ``type`` and ``show_count`` query parameters as the paginated list.",
                 "summary": "Stream entry classes (NDJSON)",
                 "parameters": [
                     {
@@ -9129,6 +9267,14 @@
                             "type": "boolean"
                         },
                         "description": "Annotate entry counts (admin only, same as paginated list)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "type",
+                        "schema": {
+                            "$ref": "#/components/schemas/EntryTypeEnum"
+                        },
+                        "description": "Only entity or only artifact classes."
                     }
                 ],
                 "tags": [
@@ -9293,7 +9439,7 @@
                             "type": "string",
                             "format": "date-time"
                         },
-                        "description": "Only files whose note was created at or after this time (ISO datetime format)"
+                        "description": "Only items whose upload time is on or after this ISO 8601 date and time."
                     },
                     {
                         "in": "query",
@@ -9302,7 +9448,7 @@
                             "type": "string",
                             "format": "date-time"
                         },
-                        "description": "Only files whose note was created at or before this time (ISO datetime format)"
+                        "description": "Only items whose upload time is on or before this ISO 8601 date and time."
                     },
                     {
                         "in": "query",
@@ -15158,6 +15304,30 @@
                         },
                         "description": "NOTE_NOT_FOUND"
                     },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "TOOMANYREQUESTS": {
+                                        "value": {
+                                            "type": "/errors/too-many-requests",
+                                            "title": "Too Many Requests",
+                                            "status": 429,
+                                            "detail": "Too Many Requests",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "TOO_MANY_REQUESTS"
+                                        },
+                                        "summary": "TOO_MANY_REQUESTS"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "TOO_MANY_REQUESTS"
+                    },
                     "401": {
                         "content": {
                             "application/json": {
@@ -19652,6 +19822,388 @@
                 }
             }
         },
+        "/notifications/{notification_id}/deny/": {
+            "post": {
+                "operationId": "notifications_deny_create",
+                "description": "Denies the access request this notification is about, for everyone it was sent to, and tells the requesting user. Anyone who may grant the requester read access to the entity may deny it. Denying a request that is already denied changes nothing; a requester who has the access they asked for by now cannot be denied. The requester may ask again later.",
+                "summary": "Deny access request",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "notification_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Notification ID."
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "description": "Access request denied"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTIFICATIONNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/notification-not-found",
+                                            "title": "Notification Not Found",
+                                            "status": 404,
+                                            "detail": "Notification Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTIFICATION_NOT_FOUND"
+                                        },
+                                        "summary": "NOTIFICATION_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTIFICATION_NOT_FOUND"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ACCESSCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/access-change-not-allowed",
+                                            "title": "Access Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Access Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCESS_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACCESS_CHANGE_NOT_ALLOWED"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ACCESSALREADYGRANTED": {
+                                        "value": {
+                                            "type": "/errors/access-already-granted",
+                                            "title": "Access Already Granted",
+                                            "status": 409,
+                                            "detail": "Access Already Granted",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCESS_ALREADY_GRANTED"
+                                        },
+                                        "summary": "ACCESS_ALREADY_GRANTED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ACCESS_ALREADY_GRANTED"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
+        "/notifications/{notification_id}/grant/": {
+            "post": {
+                "operationId": "notifications_grant_create",
+                "description": "Gives the requesting user of this access request notification direct access to its entity. It only raises access: when the user already has that access or more, nothing changes and the response is 409. The same rules apply as for setting a user's access to the entity.",
+                "summary": "Grant access request",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "notification_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "description": "Notification ID."
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GrantAccessRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "CookieJWT": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "description": "Access granted"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "NOTIFICATIONNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/notification-not-found",
+                                            "title": "Notification Not Found",
+                                            "status": 404,
+                                            "detail": "Notification Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "NOTIFICATION_NOT_FOUND"
+                                        },
+                                        "summary": "NOTIFICATION_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "NOTIFICATION_NOT_FOUND"
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ACCESSCHANGENOTALLOWED": {
+                                        "value": {
+                                            "type": "/errors/access-change-not-allowed",
+                                            "title": "Access Change Not Allowed",
+                                            "status": 403,
+                                            "detail": "Access Change Not Allowed",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCESS_CHANGE_NOT_ALLOWED"
+                                        },
+                                        "summary": "ACCESS_CHANGE_NOT_ALLOWED"
+                                    },
+                                    "PERMISSIONDENIED": {
+                                        "value": {
+                                            "type": "/errors/permission-denied",
+                                            "title": "Permission Denied",
+                                            "status": 403,
+                                            "detail": "Permission Denied",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "PERMISSION_DENIED"
+                                        },
+                                        "summary": "PERMISSION_DENIED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ACCESS_CHANGE_NOT_ALLOWED; PERMISSION_DENIED"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ACCESSALREADYGRANTED": {
+                                        "value": {
+                                            "type": "/errors/access-already-granted",
+                                            "title": "Access Already Granted",
+                                            "status": 409,
+                                            "detail": "Access Already Granted",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ACCESS_ALREADY_GRANTED"
+                                        },
+                                        "summary": "ACCESS_ALREADY_GRANTED"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ACCESS_ALREADY_GRANTED"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "VALIDATIONERROR": {
+                                        "value": {
+                                            "type": "/errors/validation-error",
+                                            "title": "Validation Error",
+                                            "status": 400,
+                                            "detail": "Username is required. Email: Enter a valid email address.",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": {
+                                                "username": [
+                                                    "This field may not be blank."
+                                                ],
+                                                "email": [
+                                                    "Enter a valid email address."
+                                                ]
+                                            }
+                                        },
+                                        "summary": "VALIDATION_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "UNAUTHENTICATED": {
+                                        "value": {
+                                            "type": "/errors/unauthenticated",
+                                            "title": "Unauthenticated",
+                                            "status": 401,
+                                            "detail": "Unauthenticated",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "UNAUTHENTICATED"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": "UNAUTHENTICATED"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "INTERNALSERVERERROR": {
+                                        "value": {
+                                            "type": "/errors/internal-server-error",
+                                            "title": "Internal Server Error",
+                                            "status": 500,
+                                            "detail": "Internal Server Error",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INTERNAL_SERVER_ERROR"
+                                        },
+                                        "summary": "INTERNAL_SERVER_ERROR"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "INTERNAL_SERVER_ERROR"
+                    }
+                }
+            }
+        },
         "/notifications/mark-read/": {
             "post": {
                 "operationId": "notifications_mark_read_create",
@@ -19854,6 +20406,32 @@
                 "description": "Allow a user to query entries they have access to by providing filters.",
                 "summary": "Query Entries",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Entries created on or after this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Entries created on or before this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "is_public",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Public (true) or private (false) entries."
+                    },
                     {
                         "in": "query",
                         "name": "name",
@@ -20514,6 +21092,32 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "anonymized",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Only anonymized (true) or only non-anonymized (false) reports"
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or after this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or before this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
                         "name": "order_by",
                         "schema": {
                             "type": "string",
@@ -20554,6 +21158,14 @@
                             "$ref": "#/components/schemas/ReportStatusEnum"
                         },
                         "description": "Filter reports by status (e.g. done, working, error)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "strategy",
+                        "schema": {
+                            "$ref": "#/components/schemas/DownloadStrategyEnum"
+                        },
+                        "description": "Filter reports by export format strategy"
                     }
                 ],
                 "tags": [
@@ -22948,9 +23560,43 @@
         "/teams/": {
             "get": {
                 "operationId": "teams_list",
-                "description": "Returns teams visible to the requester: all teams for admins and managers, otherwise the teams the requester belongs to. Use mine=true to list only the requester's teams.",
+                "description": "Returns teams visible to the requester: all teams for admins and managers, otherwise the teams the requester belongs to. Use mine=true to list only the requester's teams, entity and access to filter by a team's access to an entity (managers and the leads of the entity's owning team), and user and role to filter by a user's role in each team (admins).",
                 "summary": "List teams",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "access",
+                        "schema": {
+                            "$ref": "#/components/schemas/AccessTypeEnum"
+                        },
+                        "description": "Only teams with this access to `entity` (none: no grant). Requires `entity`."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or after this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
+                        "name": "created_at_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Only items whose creation time is on or before this ISO 8601 date and time."
+                    },
+                    {
+                        "in": "query",
+                        "name": "entity",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Entity whose team access `access` filters by. Requires `access`."
+                    },
                     {
                         "in": "query",
                         "name": "mine",
@@ -22979,11 +23625,33 @@
                     },
                     {
                         "in": "query",
+                        "name": "role",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "lead",
+                                "member",
+                                "none"
+                            ]
+                        },
+                        "description": "Only teams where `user` has this role (none: not a member). Requires `user`."
+                    },
+                    {
+                        "in": "query",
                         "name": "search",
                         "schema": {
                             "type": "string"
                         },
                         "description": "Search by team name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "user",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "User whose team role `role` filters by. Requires `role`."
                     }
                 ],
                 "tags": [
@@ -23084,6 +23752,42 @@
                             }
                         },
                         "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "ENTITYNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/entity-not-found",
+                                            "title": "Entity Not Found",
+                                            "status": 404,
+                                            "detail": "Entity Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "ENTITY_NOT_FOUND"
+                                        },
+                                        "summary": "ENTITY_NOT_FOUND"
+                                    },
+                                    "USERNOTFOUND": {
+                                        "value": {
+                                            "type": "/errors/user-not-found",
+                                            "title": "User Not Found",
+                                            "status": 404,
+                                            "detail": "User Not Found",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "USER_NOT_FOUND"
+                                        },
+                                        "summary": "USER_NOT_FOUND"
+                                    }
+                                }
+                            }
+                        },
+                        "description": "ENTITY_NOT_FOUND; USER_NOT_FOUND"
                     },
                     "401": {
                         "content": {
@@ -23828,6 +24532,18 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "access",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "read",
+                                "read-write"
+                            ]
+                        },
+                        "description": "Only entities the team has this access to"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer",
@@ -23851,6 +24567,17 @@
                             "type": "string"
                         },
                         "description": "Search entities by name. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "subtype",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "description": "Only entities of these entity classes (repeat for several: ?subtype=a&subtype=b)"
                     },
                     {
                         "in": "path",
@@ -23949,6 +24676,18 @@
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
                                     },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -23972,7 +24711,7 @@
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
+                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -24314,6 +25053,14 @@
                     },
                     {
                         "in": "query",
+                        "name": "role",
+                        "schema": {
+                            "$ref": "#/components/schemas/TeamRoleEnum"
+                        },
+                        "description": "Only members with this team role"
+                    },
+                    {
+                        "in": "query",
                         "name": "search",
                         "schema": {
                             "type": "string"
@@ -24417,6 +25164,18 @@
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
                                     },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -24440,7 +25199,7 @@
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
+                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -25121,6 +25880,33 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "date_joined_gte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Users who joined on or after this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "date_joined_lte",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "Users who joined on or before this datetime."
+                    },
+                    {
+                        "in": "query",
+                        "name": "order_by",
+                        "schema": {
+                            "type": "string",
+                            "default": "username"
+                        },
+                        "description": "Order users by field(s). Prefix with '-' for descending order. Multiple fields can be separated by commas. Valid fields: username, role, last_active_at, date_joined. Users who were never active come last. Default: username"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer",
@@ -25152,6 +25938,18 @@
                             "type": "string"
                         },
                         "description": "Search username, email or role. Supports AND/OR/NOT (or -term), parentheses, \"quoted phrases\", =exact and * wildcards (case-insensitive)."
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "active",
+                                "inactive"
+                            ]
+                        },
+                        "description": "active: users who can sign in; inactive: deactivated users.\n\n* `active` - Active\n* `inactive` - Inactive"
                     }
                 ],
                 "tags": [
@@ -25216,6 +26014,18 @@
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
                                     },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -25239,7 +26049,7 @@
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
+                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -26052,6 +26862,14 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "access",
+                        "schema": {
+                            "$ref": "#/components/schemas/AccessTypeEnum"
+                        },
+                        "description": "Only rows whose effective access (strongest of direct, teams and public) is this"
+                    },
+                    {
+                        "in": "query",
                         "name": "page",
                         "schema": {
                             "type": "integer",
@@ -26173,6 +26991,18 @@
                                         },
                                         "summary": "PAGE_SIZE_TOO_LARGE"
                                     },
+                                    "INVALIDREQUEST": {
+                                        "value": {
+                                            "type": "/errors/invalid-request",
+                                            "title": "Invalid Request",
+                                            "status": 400,
+                                            "detail": "Invalid Request",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_REQUEST"
+                                        },
+                                        "summary": "INVALID_REQUEST"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -26196,7 +27026,7 @@
                                 }
                             }
                         },
-                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; VALIDATION_ERROR"
+                        "description": "INVALID_PAGE; INVALID_PAGE_SIZE; PAGE_SIZE_TOO_LARGE; INVALID_REQUEST; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -31378,8 +32208,8 @@
                                 "$ref": "#/components/schemas/AccessTypeEnum"
                             }
                         ],
-                        "description": "Strongest access from any source (direct, teams, public)",
-                        "readOnly": true
+                        "default": "none",
+                        "description": "Strongest access from any source (direct, teams, public)\n\n* `none` - No access\n* `read` - Read access\n* `read-write` - Read-write access"
                     }
                 },
                 "required": [
@@ -31461,6 +32291,15 @@
                         "type": "string",
                         "description": "Human-readable notification text."
                     },
+                    "requested_access": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AccessTypeEnum"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Lowest access that satisfies the request; null on requests made before it was recorded.\n\n* `none` - No access\n* `read` - Read access\n* `read-write` - Read-write access"
+                    },
                     "is_unread": {
                         "type": "boolean",
                         "readOnly": true,
@@ -31475,16 +32314,43 @@
                         "format": "uuid",
                         "description": "ID of the user who requested access."
                     },
+                    "denied_by": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EssentialUserRetrieve"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "User who denied the request; null while it is open or if they were deleted."
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
                         "readOnly": true,
                         "description": "When the notification was created."
+                    },
+                    "denied_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "When the request was denied; null while it is open."
+                    },
+                    "requester_access": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AccessTypeEnum"
+                            }
+                        ],
+                        "description": "The access the requesting user has to the entity now, from any source.",
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "denied_at",
+                    "denied_by",
                     "entity_id",
                     "message",
+                    "requested_access",
                     "requesting_user_id"
                 ]
             },
@@ -34140,6 +35006,24 @@
                         "description": "Note body. Uses default template if empty."
                     }
                 }
+            },
+            "GrantAccessRequest": {
+                "type": "object",
+                "description": "Body of a grant on an access request notification.",
+                "properties": {
+                    "access_type": {
+                        "enum": [
+                            "read",
+                            "read-write"
+                        ],
+                        "type": "string",
+                        "x-spec-enum-id": "b480414bf28c6dd2",
+                        "description": "Access to give the requesting user.\n\n* `read` - read\n* `read-write` - read-write"
+                    }
+                },
+                "required": [
+                    "access_type"
+                ]
             },
             "GraphEdge": {
                 "type": "object",
@@ -36926,6 +37810,17 @@
                         "type": "boolean",
                         "description": "Whether to enable Vim keybindings in the editor"
                     },
+                    "date_format": {
+                        "enum": [
+                            "day_first",
+                            "month_first",
+                            "month_name",
+                            "iso"
+                        ],
+                        "type": "string",
+                        "x-spec-enum-id": "7842e2ab23eaa5b6",
+                        "description": "How dates and times are shown\n\n* `day_first` - Day first\n* `month_first` - Month first\n* `month_name` - Month name\n* `iso` - ISO 8601"
+                    },
                     "role": {
                         "allOf": [
                             {
@@ -38359,6 +39254,17 @@
                     "vim_mode": {
                         "type": "boolean",
                         "description": "Whether to enable Vim keybindings in the editor"
+                    },
+                    "date_format": {
+                        "enum": [
+                            "day_first",
+                            "month_first",
+                            "month_name",
+                            "iso"
+                        ],
+                        "type": "string",
+                        "x-spec-enum-id": "7842e2ab23eaa5b6",
+                        "description": "How dates and times are shown\n\n* `day_first` - Day first\n* `month_first` - Month first\n* `month_name` - Month name\n* `iso` - ISO 8601"
                     }
                 },
                 "required": [
@@ -38393,6 +39299,17 @@
                     "vim_mode": {
                         "type": "boolean",
                         "description": "Whether to enable Vim keybindings in the editor"
+                    },
+                    "date_format": {
+                        "enum": [
+                            "day_first",
+                            "month_first",
+                            "month_name",
+                            "iso"
+                        ],
+                        "type": "string",
+                        "x-spec-enum-id": "7842e2ab23eaa5b6",
+                        "description": "How dates and times are shown\n\n* `day_first` - Day first\n* `month_first` - Month first\n* `month_name` - Month name\n* `iso` - ISO 8601"
                     },
                     "role": {
                         "allOf": [
@@ -38502,6 +39419,17 @@
                     "vim_mode": {
                         "type": "boolean",
                         "description": "Whether to enable Vim keybindings in the editor"
+                    },
+                    "date_format": {
+                        "enum": [
+                            "day_first",
+                            "month_first",
+                            "month_name",
+                            "iso"
+                        ],
+                        "type": "string",
+                        "x-spec-enum-id": "7842e2ab23eaa5b6",
+                        "description": "How dates and times are shown\n\n* `day_first` - Day first\n* `month_first` - Month first\n* `month_name` - Month name\n* `iso` - ISO 8601"
                     },
                     "date_joined": {
                         "type": "string",
@@ -38838,6 +39766,7 @@
             "ErrorCodeEnum": {
                 "type": "string",
                 "enum": [
+                    "ACCESS_ALREADY_GRANTED",
                     "ACCESS_CHANGE_NOT_ALLOWED",
                     "ACCOUNT_NOT_ACTIVATED",
                     "ACCOUNT_NOT_LINKED",

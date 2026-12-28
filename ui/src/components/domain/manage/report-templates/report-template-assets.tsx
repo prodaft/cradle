@@ -217,7 +217,7 @@ export default function ReportTemplateAssets({
         <div className='flex flex-col gap-8'>
             <div className='flex flex-col gap-4'>
                 <div className='space-y-4'>
-                    <h3 className='font-semibold text-base'>Images</h3>
+                    <h4 className='font-semibold text-base'>Images</h4>
                     <Separator />
                 </div>
                 {IMAGE_SLOTS.map((slot) => {
@@ -271,9 +271,9 @@ export default function ReportTemplateAssets({
                     <div key={list.kind} className='flex flex-col gap-4'>
                         <div className='space-y-4'>
                             <div className='flex items-center justify-between gap-2'>
-                                <h3 className='font-semibold text-base'>
+                                <h4 className='font-semibold text-base'>
                                     {list.title}
-                                </h3>
+                                </h4>
                                 {template.editable && (
                                     <UploadButton
                                         accept={list.accept}

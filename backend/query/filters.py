@@ -16,8 +16,6 @@ class RepeatableCharFilter(django_filters.CharFilter):
 
 
 class EntryFilter(django_filters.FilterSet):
-    """FilterSet for Entry list query (type, subtype, name, search, referenced_in)."""
-
     type = extend_schema_field({"type": "string", "enum": list(EntryType.values)})(
         django_filters.CharFilter(
             field_name="entry_class__type",
@@ -44,10 +42,27 @@ class EntryFilter(django_filters.FilterSet):
     search = QuerySearchFilter(
         ("name", "entry_class__subtype", "description"), scope="Search across name, subtype, and description."
     )
+    is_public = django_filters.BooleanFilter(help_text="Public (true) or private (false) entries.")
+    created_at_gte = django_filters.IsoDateTimeFilter(
+        field_name="created_at", lookup_expr="gte", help_text="Entries created on or after this datetime."
+    )
+    created_at_lte = django_filters.IsoDateTimeFilter(
+        field_name="created_at", lookup_expr="lte", help_text="Entries created on or before this datetime."
+    )
 
     class Meta:
         model = Entry
-        fields = ["type", "subtype", "name", "name_exact", "referenced_in", "search"]
+        fields = [
+            "type",
+            "subtype",
+            "name",
+            "name_exact",
+            "referenced_in",
+            "search",
+            "is_public",
+            "created_at_gte",
+            "created_at_lte",
+        ]
 
     _MAX_LIST_PARAM_LENGTH = 100
 

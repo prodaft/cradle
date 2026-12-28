@@ -30,9 +30,6 @@ import type { NavigateOptions } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-/**
- * Widget to render Cradle links as clickable elements in the editor
- */
 class CradleLinkWidget extends WidgetType implements CopyableWidget {
     type: string;
     name: string;
@@ -171,15 +168,12 @@ class CradleLinkWidget extends WidgetType implements CopyableWidget {
     // Must return false so CodeMirror handles pointer events (e.g. collapsing a
     // full-document selection on click). If true, eventBelongsToEditor() bails
     // and mousedown never runs — clicks on widgets would leave selection stuck.
-    // Navigation still runs from the click listener below.
+    // Navigation still runs from the click listener in attachLinkBehavior.
     ignoreEvent(): boolean {
         return false;
     }
 }
 
-/**
- * Creates a ViewPlugin to render CradleLink nodes as widgets
- */
 export function cradleLinksPlugin(
     entryColors: Map<string, string>,
     navigate: (url: string, options?: NavigateOptions) => void,

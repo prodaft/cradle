@@ -11,20 +11,17 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Spinner } from '@/components/ui/spinner';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { useBulkSave } from '@/hooks/use-bulk-action';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { type components } from '@services/openapi/schema';
 import { type QueryKey } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+
+import { TEAMS_PARAM_PREFIX, TEAMS_SEARCH_SCHEMA } from './user-settings-search-schema';
 
 type Membership = 'none' | components['schemas']['TeamRoleEnum'];
 
@@ -55,10 +52,11 @@ export default function UserTeamsForm({
     userId,
     readOnly = false,
 }: UserTeamsFormProps) {
-    const [appliedSearch, setAppliedSearch] = useState('');
     const [edits, setEdits] = useState<Record<string, Membership>>({});
-    const paging = usePaging();
-    const { onPageChange: setPage } = paging;
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: TEAMS_SEARCH_SCHEMA,
+        prefix: TEAMS_PARAM_PREFIX,
+    });
 
     const {
         data: memberships,
@@ -84,22 +82,23 @@ export default function UserTeamsForm({
                 query: {
                     page: paging.page,
                     page_size: paging.pageSize,
-                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                    search: applied.q,
+                    ...(applied.values.role
+                        ? { user: userId, role: applied.values.role[0] as Membership }
+                        : {}),
                 },
             },
         },
         { placeholderData: (previous) => previous },
     );
+    const outOfRange = useInRangePage(paging.page, paging.onPageChange, {
+        data: teamsPage,
+        error: teamsError,
+    });
 
     useLayoutEffect(() => {
         setEdits({});
-        setAppliedSearch('');
-        setPage(1);
-    }, [userId, setPage]);
-
-    useLayoutEffect(() => {
-        setPage(1);
-    }, [appliedSearch, setPage]);
+    }, [userId]);
 
     const serverMembership = useMemo(() => {
         const map: Record<string, Membership> = {};
@@ -171,17 +170,6 @@ export default function UserTeamsForm({
                 }),
         },
     );
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
-    );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-    }, []);
 
     const columns = useMemo<DataTableColumnDef<UserTeamRow>[]>(
         () => [
@@ -271,7 +259,7 @@ export default function UserTeamsForm({
         getRowId: (row) => row.teamId,
     });
 
-    if (membershipsPending || teamsPending) {
+    if (membershipsPending || teamsPending || outOfRange) {
         return (
             <div className='flex items-center justify-center min-h-[200px] text-foreground'>
                 <Spinner className='size-10' />
@@ -311,7 +299,7 @@ export default function UserTeamsForm({
                 table={table}
                 density='compact'
                 emptyMessage={
-                    appliedSearch
+                    applied.q || applied.values.role
                         ? 'No teams found matching your search'
                         : 'No teams available'
                 }
@@ -319,8 +307,8 @@ export default function UserTeamsForm({
                 toolbarEnd={<DataTableViewOptions table={table} />}
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={TEAMS_SEARCH_SCHEMA}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search teams...'
                 />

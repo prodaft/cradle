@@ -13,13 +13,14 @@ from rest_framework.views import APIView
 from core.exceptions import CoreErrorCodes
 from core.openapi import (
     PAGINATION_ERRORS,
+    date_range_parameters,
     get_error_responses,
     pagination_parameters,
     search_parameter,
 )
 from core.pagination import TotalPagesPagination
 from core.query_lang import search_q
-from core.utils import apply_ordering
+from core.utils import apply_date_range, apply_ordering
 from core.validators import validate_bool_param, validate_choice_param
 from notes.models import Note
 from user.authentication import API_KEY_AUTHENTICATION_CLASSES
@@ -67,6 +68,22 @@ from ..tasks import generate_report
                 required=False,
                 enum=list(ReportStatus.values),
             ),
+            OpenApiParameter(
+                name="strategy",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Filter reports by export format strategy",
+                required=False,
+                enum=list(DownloadStrategies.values),
+            ),
+            OpenApiParameter(
+                name="anonymized",
+                type=bool,
+                location=OpenApiParameter.QUERY,
+                description="Only anonymized (true) or only non-anonymized (false) reports",
+                required=False,
+            ),
+            *date_range_parameters("creation time"),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(
@@ -123,6 +140,20 @@ class ReportListAPIView(generics.ListAPIView):
         )
         if status_filter:
             queryset = queryset.filter(status=status_filter)
+
+        strategy_filter = validate_choice_param(
+            request.query_params.get("strategy"),
+            list(DownloadStrategies.values),
+            param_name="strategy",
+        )
+        if strategy_filter:
+            queryset = queryset.filter(strategy=strategy_filter)
+
+        anonymized = request.query_params.get("anonymized", "")
+        if anonymized.strip():
+            queryset = queryset.filter(anonymized=validate_bool_param(anonymized, "anonymized"))
+
+        queryset = apply_date_range(queryset, request.query_params)
 
         valid_order_fields = {
             "created_at": "created_at",

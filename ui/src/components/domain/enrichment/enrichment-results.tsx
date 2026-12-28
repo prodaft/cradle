@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { EntryChip } from '@/components/base/entry-chip/entry-chip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusIcon } from '@/components/base/status-icon/status-icon';
@@ -15,7 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { usePagedSearch } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { isLoadFailure, parseQueryError } from '@/lib/api';
 import {
@@ -23,8 +24,7 @@ import {
     type DataTableRow,
     tableLoadError,
 } from '@/lib/data-table';
-import { type SearchSchema } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import {
     ArrowsClockwiseIcon,
     CalendarIcon,
@@ -45,6 +45,10 @@ import { type ColumnVisibilityState } from '@tanstack/react-table';
 import JsonView from '@uiw/react-json-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import {
+    enricherSlug,
+    enrichmentResultsSearchSchema,
+} from './enrichment-results-search-schema';
 
 type EnrichmentRelation = components['schemas']['EnrichmentRelation'];
 type EnrichmentRequestEnricher = components['schemas']['EnrichmentRequestEnricher'];
@@ -76,13 +80,6 @@ const messagesOf = (
             message,
         })),
     );
-
-/** What `enricher:` accepts for an enricher: its display name, lowercased, words joined by `-`. */
-const enricherSlug = (enricher: EnrichmentRequestEnricher) =>
-    (enricher.display_name || enricher.enricher_type || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
 
 const messageText = (message: unknown) =>
     typeof message === 'string' ? message : JSON.stringify(message);
@@ -156,8 +153,6 @@ export default function EnrichmentResults() {
     const navigate = useNavigate();
 
     const [tab, setTab] = useState<ResultsTab>('relations');
-    const { page, pageSize, onPageChange, onPageSizeChange, applied, applySearch } =
-        usePagedSearch();
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const [isExporting, setIsExporting] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -235,26 +230,16 @@ export default function EnrichmentResults() {
 
     const enrichers = request?.enrichers ?? NO_ENRICHERS;
 
-    const searchSchema = useMemo<SearchSchema>(
-        () => ({
-            qualifiers: [
-                {
-                    key: 'enricher',
-                    description: 'enricher',
-                    kind: 'enum',
-                    multiple: true,
-                    values: enrichers.map((e) => ({
-                        value: enricherSlug(e),
-                        label: e.display_name,
-                    })),
-                },
-            ],
-        }),
+    const searchSchema = useMemo(
+        () => enrichmentResultsSearchSchema(enrichers),
         [enrichers],
     );
+    const { page, pageSize, onPageChange, onPageSizeChange, applied, applySearch } =
+        useUrlPagedSearch({ schema: searchSchema });
 
     const search = applied.q;
     const enricherSlugs = applied.values.enricher;
+    const created = applied.dates.created;
     const relationsQuery = useMemo(() => {
         const enricherTypes = enrichers
             .filter((e) => enricherSlugs?.includes(enricherSlug(e)))
@@ -262,8 +247,10 @@ export default function EnrichmentResults() {
         return {
             ...(enricherTypes.length > 0 ? { enricher: enricherTypes } : {}),
             ...(search ? { search } : {}),
+            created_at_gte: dayStartIso(created?.after),
+            created_at_lte: dayEndIso(created?.before),
         };
-    }, [enrichers, enricherSlugs, search]);
+    }, [enrichers, enricherSlugs, search, created]);
 
     const relationsPageQuery = $api.useQuery(
         'get',
@@ -281,6 +268,7 @@ export default function EnrichmentResults() {
         },
     );
     const { data: relationsPage, isFetching: isRelationsFetching } = relationsPageQuery;
+    const outOfRange = useInRangePage(page, onPageChange, relationsPageQuery);
 
     const enricherLabel = useCallback(
         (type: string) =>
@@ -332,7 +320,7 @@ export default function EnrichmentResults() {
                 meta: { label: 'Created At' },
                 cell: ({ row }) => (
                     <span className='whitespace-nowrap'>
-                        {formatDateTime(row.original.created_at)}
+                        <DateTime value={row.original.created_at} />
                     </span>
                 ),
             },
@@ -500,7 +488,6 @@ export default function EnrichmentResults() {
                     </DropdownMenuItem>
                 </PageActionsMenu>
             </PageBar>
-            {/* Header */}
             <div className='w-full border-b border-border px-4 py-4'>
                 <h1 className='text-2xl font-bold tracking-tight break-all text-foreground mb-2'>
                     {request.title || `Enrichment Request #${id}`}
@@ -529,12 +516,16 @@ export default function EnrichmentResults() {
                     )}
                     <div className='flex items-center gap-1.5'>
                         <CalendarIcon size={14} weight='bold' />
-                        <span>{formatDateTime(request.created_at)}</span>
+                        <span>
+                            <DateTime value={request.created_at} />
+                        </span>
                     </div>
                     {request.completed_at && (
                         <div className='flex items-center gap-1.5'>
                             <ClockIcon size={14} weight='bold' />
-                            <span>{formatDateTime(request.completed_at)}</span>
+                            <span>
+                                <DateTime value={request.completed_at} />
+                            </span>
                         </div>
                     )}
                     {request.created_by && (
@@ -590,9 +581,11 @@ export default function EnrichmentResults() {
                         </div>
                         <DataTable
                             table={table}
-                            {...tableLoadError(relationsPageQuery)}
+                            {...(outOfRange ? {} : tableLoadError(relationsPageQuery))}
                             density='compact'
-                            isLoading={!relationsPage && isRelationsFetching}
+                            isLoading={
+                                (!relationsPage && isRelationsFetching) || outOfRange
+                            }
                             onRowClickRow={(row) => row.toggleExpanded()}
                             interactiveRow={(row) => row.getCanExpand()}
                             renderSubRow={relationDetails}

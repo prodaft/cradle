@@ -226,7 +226,6 @@ const richModeGutter = [
     ),
 ];
 
-// The editor fills its container and scrolls inside it.
 const fillContainer = EditorView.theme({
     '&': { height: '100%' },
     '.cm-scroller': { overflow: 'auto' },

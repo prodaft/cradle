@@ -6,19 +6,18 @@ import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { isLoadFailure } from '@/lib/api';
 import { createDashboardLink, FILE_DASHBOARD_SUBTYPE } from '@/lib/dashboard';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
+import { useFormatDateTime } from '@/lib/date-format';
 import { formatFileSize } from '@/lib/files';
-import { formatDateTime } from '@/lib/utils';
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { FileText, Share2 } from 'lucide-react';
-import { useEffect } from 'react';
 import DashboardLayout from '../dashboard/dashboard-layout';
 import NotesList from '../notes/notes-list';
 import { useFileDownload } from './use-file-download';
@@ -97,12 +96,9 @@ export default function FileDashboard() {
     );
 
     const download = useFileDownload();
+    const formatDateTime = useFormatDateTime();
 
-    const entriesPaging = usePaging(10);
-    const { onPageChange: setEntriesPage } = entriesPaging;
-    useEffect(() => {
-        setEntriesPage(1);
-    }, [id, setEntriesPage]);
+    const entriesPaging = useUrlPagedSearch({ defaultPageSize: 10 });
     const entriesQuery = $api.useQuery(
         'get',
         '/files/{file_id}/entries/',
@@ -118,9 +114,17 @@ export default function FileDashboard() {
         { enabled: !!file?.id && tab === 'entries' },
     );
     const { data: entriesPage, isPending: entriesPending } = entriesQuery;
+    const outOfRange = useInRangePage(
+        entriesPaging.page,
+        entriesPaging.onPageChange,
+        entriesQuery,
+    );
 
     const entriesTable = useServerTable({
-        ...entriesPaging,
+        page: entriesPaging.page,
+        pageSize: entriesPaging.pageSize,
+        onPageChange: entriesPaging.onPageChange,
+        onPageSizeChange: entriesPaging.onPageSizeChange,
         data: entriesPage?.results ?? EMPTY_ENTRIES,
         columns: LINKED_ENTRY_COLUMNS,
         getRowId: (row, index) => String(row.id ?? index),
@@ -197,8 +201,8 @@ export default function FileDashboard() {
             {tab === 'entries' && (
                 <DataTable
                     table={entriesTable}
-                    {...tableLoadError(entriesQuery)}
-                    isLoading={entriesPending}
+                    {...(outOfRange ? {} : tableLoadError(entriesQuery))}
+                    isLoading={entriesPending || outOfRange}
                     onRowClick={(entry) =>
                         router.navigate({ to: createDashboardLink(entry) as any })
                     }

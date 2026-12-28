@@ -212,7 +212,6 @@ export default function UploadDigestDialog({
                         </DialogDescription>
                     </DialogHeader>
                     <FieldGroup className='gap-4'>
-                        {/* Digest Title Field */}
                         <Controller
                             name='title'
                             control={form.control}
@@ -237,7 +236,6 @@ export default function UploadDigestDialog({
                             )}
                         />
 
-                        {/* Data Type Selector */}
                         <Controller
                             name='dataType'
                             control={form.control}
@@ -300,7 +298,6 @@ export default function UploadDigestDialog({
                             }}
                         />
 
-                        {/* File Upload Area */}
                         <Controller
                             name='files'
                             control={form.control}

@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from user.serializers import UserRetrieveSerializer
 
-from .enums import AccessType, highest_access
+from .enums import AccessType
 from .models import Access
 
 
@@ -35,18 +35,16 @@ class AccessEntitySerializer(serializers.Serializer):
         default=AccessType.NONE,
         help_text="Strongest access the user gets through their teams",
     )
-    effective_access_type = serializers.SerializerMethodField(
-        help_text="Strongest access from any source (direct, teams, public)"
+    effective_access_type = serializers.ChoiceField(
+        choices=AccessType.choices,
+        default=AccessType.NONE,
+        help_text="Strongest access from any source (direct, teams, public)",
     )
-
-    def get_effective_access_type(self, obj: dict) -> AccessType:
-        public = AccessType.READ if obj.get("is_public") else None
-        return highest_access(obj.get("access_type"), obj.get("team_access_type"), public)
 
     def to_representation(self, obj: dict) -> dict:
         """Fill missing access types with NONE; admins have READ_WRITE directly and effectively."""
         data = super().to_representation(obj)
-        for key in ("access_type", "team_access_type", "effective_access_type"):
+        for key in ("access_type", "team_access_type"):
             if data[key] is None:
                 data[key] = AccessType.NONE
         if self.context["is_admin"]:

@@ -17,7 +17,8 @@ export function getRouter() {
     if (dsn) {
         Sentry.init({
             dsn,
-            environment: import.meta.env.MODE,
+            environment:
+                import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
             integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)],
             tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,
         });

@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { EntryChip } from '@/components/base/entry-chip/entry-chip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusIcon } from '@/components/base/status-icon/status-icon';
@@ -14,7 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cradleJsonTheme } from '@/config/json-view';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { usePagedSearch } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { isLoadFailure } from '@/lib/api';
 import {
@@ -23,7 +24,6 @@ import {
     tableLoadError,
 } from '@/lib/data-table';
 import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
-import { formatDateTime } from '@/lib/utils';
 import {
     CalendarIcon,
     CaretDownIcon,
@@ -36,18 +36,23 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter } from '@tanstack/react-router';
+import {
+    useParams,
+    useRouter,
+    useRouterState,
+    useSearch,
+} from '@tanstack/react-router';
 import JsonView from '@uiw/react-json-view';
 import upperFirst from 'lodash/upperFirst';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type DigestTab } from './digest-detail-search-schema';
 
 type DigestRelation = components['schemas']['DigestRelation'];
 type DigestNote = components['schemas']['DigestNote'];
 
-type DigestTab = 'relations' | 'notes' | 'warnings' | 'errors';
-
 /** How often a digest that is still being processed is refetched. */
 const WORKING_REFETCH_MS = 5000;
+const DEFAULT_PAGE_SIZE = 20;
 
 /** "files_downloaded" -> "Files downloaded" */
 const summaryLabel = (key: string) => upperFirst(key.replace(/_/g, ' ').trim());
@@ -110,10 +115,32 @@ export default function DigestDetail() {
     const router = useRouter();
     const queryClient = useQueryClient();
 
-    const [tab, setTab] = useState<DigestTab | null>(null);
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    const tab = useSearch({
+        strict: false,
+        select: (search) => search.tab as DigestTab | undefined,
+    });
+    const activeTab = tab ?? 'relations';
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const relationsPaging = usePagedSearch();
-    const notesPaging = usePagedSearch();
+    const { applied, applySearch, ...paging } = useUrlPagedSearch();
+    // Both tables load for the tab counts.
+    const tableQuery = (shown: boolean) =>
+        shown
+            ? {
+                  page: paging.page,
+                  page_size: paging.pageSize,
+                  ...(applied.q ? { search: applied.q } : {}),
+              }
+            : { page: 1, page_size: DEFAULT_PAGE_SIZE };
+    const showTab = useCallback(
+        (next: DigestTab) =>
+            router.navigate({
+                to: pathname as any,
+                search: { tab: next } as any,
+                replace: true,
+            }),
+        [router, pathname],
+    );
 
     const {
         data: digest,
@@ -172,18 +199,13 @@ export default function DigestDetail() {
         previousStatus.current = digest?.status;
     }, [digest?.status, queryClient]);
 
-    const relationsSearch = relationsPaging.applied.q;
     const relationsQuery = $api.useQuery(
         'get',
         '/digests/{digest_id}/relations/',
         {
             params: {
                 path: { digest_id: id },
-                query: {
-                    page: relationsPaging.page,
-                    page_size: relationsPaging.pageSize,
-                    ...(relationsSearch ? { search: relationsSearch } : {}),
-                },
+                query: tableQuery(activeTab === 'relations'),
             },
         },
         {
@@ -194,18 +216,13 @@ export default function DigestDetail() {
     );
     const { data: relationsPage, isFetching: isRelationsFetching } = relationsQuery;
 
-    const notesSearch = notesPaging.applied.q;
     const notesQuery = $api.useQuery(
         'get',
         '/digests/{digest_id}/notes/',
         {
             params: {
                 path: { digest_id: id },
-                query: {
-                    page: notesPaging.page,
-                    page_size: notesPaging.pageSize,
-                    ...(notesSearch ? { search: notesSearch } : {}),
-                },
+                query: tableQuery(activeTab === 'notes'),
             },
         },
         {
@@ -215,6 +232,11 @@ export default function DigestDetail() {
         },
     );
     const { data: notesPage, isFetching: isNotesFetching } = notesQuery;
+    const outOfRange = useInRangePage(
+        paging.page,
+        paging.onPageChange,
+        activeTab === 'notes' ? notesQuery : relationsQuery,
+    );
 
     const warnings = useMemo(() => (digest?.warnings as unknown[]) ?? [], [digest]);
     const errors = useMemo(() => (digest?.errors as unknown[]) ?? [], [digest]);
@@ -233,16 +255,13 @@ export default function DigestDetail() {
     const notesCount = notesPage?.count;
 
     useEffect(() => {
-        if (tab !== null || relationsCount === undefined || notesCount === undefined) {
-            return;
-        }
-        if (relationsCount > 0) setTab('relations');
-        else if (notesCount > 0) setTab('notes');
-        else if (errors.length > 0) setTab('errors');
-        else if (warnings.length > 0) setTab('warnings');
-        else setTab('relations');
-    }, [tab, relationsCount, notesCount, errors.length, warnings.length]);
-    const activeTab = tab ?? 'relations';
+        if (tab || relationsCount === undefined || notesCount === undefined) return;
+        if (relationsCount > 0) showTab('relations');
+        else if (notesCount > 0) showTab('notes');
+        else if (errors.length > 0) showTab('errors');
+        else if (warnings.length > 0) showTab('warnings');
+        else showTab('relations');
+    }, [tab, relationsCount, notesCount, errors.length, warnings.length, showTab]);
 
     useDockPanelTab({ title: digest?.title ?? '', icon: 'digest-data' }, !failed);
 
@@ -263,7 +282,9 @@ export default function DigestDetail() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='flex items-center justify-between gap-2 w-40'>
-                        <span>{formatDateTime(row.original.created_at)}</span>
+                        <span>
+                            <DateTime value={row.original.created_at} />
+                        </span>
                         {row.getCanExpand() && (
                             <CaretDownIcon
                                 className={`size-4 text-muted-foreground transition-transform flex-shrink-0 ${row.getIsExpanded() ? 'rotate-180' : ''}`}
@@ -283,10 +304,7 @@ export default function DigestDetail() {
         getRowCanExpand: (row) =>
             !!row.original.details && Object.keys(row.original.details).length > 0,
         autoResetExpanded: false,
-        page: relationsPaging.page,
-        pageSize: relationsPaging.pageSize,
-        onPageChange: relationsPaging.onPageChange,
-        onPageSizeChange: relationsPaging.onPageSizeChange,
+        ...paging,
         pageCount: relationsPage?.total_pages ?? 1,
         rowCount: relationsCount,
     });
@@ -355,7 +373,7 @@ export default function DigestDetail() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='w-36'>
-                        {formatDateTime(row.original.created_at)}
+                        <DateTime value={row.original.created_at} />
                     </div>
                 ),
             },
@@ -367,10 +385,7 @@ export default function DigestDetail() {
         data: notesPage?.results ?? [],
         columns: noteColumns,
         getRowId: (row, index) => row.id ?? String(index),
-        page: notesPaging.page,
-        pageSize: notesPaging.pageSize,
-        onPageChange: notesPaging.onPageChange,
-        onPageSizeChange: notesPaging.onPageSizeChange,
+        ...paging,
         pageCount: notesPage?.total_pages ?? 1,
         rowCount: notesCount,
     });
@@ -409,7 +424,6 @@ export default function DigestDetail() {
                     </DropdownMenuItem>
                 </PageActionsMenu>
             </PageBar>
-            {/* Header */}
             <div className='w-full border-b border-border px-4 py-4'>
                 <h1 className='text-2xl font-bold tracking-tight break-all text-foreground mb-2'>
                     {digest.title}
@@ -426,7 +440,9 @@ export default function DigestDetail() {
                     <Badge variant='secondary'>{digest.display_name}</Badge>
                     <div className='flex items-center gap-1.5'>
                         <CalendarIcon size={14} weight='bold' />
-                        <span>{formatDateTime(digest.created_at)}</span>
+                        <span>
+                            <DateTime value={digest.created_at} />
+                        </span>
                     </div>
                     {digest.created_by && (
                         <div className='flex items-center gap-1.5'>
@@ -438,7 +454,6 @@ export default function DigestDetail() {
             </div>
 
             <div className='flex flex-col gap-4 p-4'>
-                {/* Summary */}
                 {summary.length > 0 && (
                     <div className='grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5'>
                         {summary.map(([key, value]) => (
@@ -458,7 +473,6 @@ export default function DigestDetail() {
                     </div>
                 )}
 
-                {/* Entities */}
                 {entities.length > 0 && (
                     <div className='flex flex-wrap items-center gap-2'>
                         <span className='text-sm text-muted-foreground'>Entities:</span>
@@ -470,7 +484,7 @@ export default function DigestDetail() {
 
                 <Tabs
                     value={activeTab}
-                    onValueChange={(value) => setTab(value as DigestTab)}
+                    onValueChange={(value) => showTab(value as DigestTab)}
                 >
                     <TabsList>
                         <TabsTrigger value='relations'>
@@ -493,16 +507,18 @@ export default function DigestDetail() {
                     <div className='flex flex-col gap-2.5'>
                         <SearchInput
                             schema={FREE_TEXT_SCHEMA}
-                            value={relationsPaging.applied}
-                            onApply={relationsPaging.applySearch}
+                            value={applied}
+                            onApply={applySearch}
                             placeholder='Search relations...'
                             className='w-full min-w-0'
                         />
                         <DataTable
                             table={relationsTable}
-                            {...tableLoadError(relationsQuery)}
+                            {...(outOfRange ? {} : tableLoadError(relationsQuery))}
                             density='compact'
-                            isLoading={!relationsPage && isRelationsFetching}
+                            isLoading={
+                                (!relationsPage && isRelationsFetching) || outOfRange
+                            }
                             onRowClickRow={(row) => row.toggleExpanded()}
                             interactiveRow={(row) => row.getCanExpand()}
                             renderSubRow={relationDetails}
@@ -515,16 +531,16 @@ export default function DigestDetail() {
                     <div className='flex flex-col gap-2.5'>
                         <SearchInput
                             schema={FREE_TEXT_SCHEMA}
-                            value={notesPaging.applied}
-                            onApply={notesPaging.applySearch}
+                            value={applied}
+                            onApply={applySearch}
                             placeholder='Search notes...'
                             className='w-full min-w-0'
                         />
                         <DataTable
                             table={notesTable}
-                            {...tableLoadError(notesQuery)}
+                            {...(outOfRange ? {} : tableLoadError(notesQuery))}
                             density='compact'
-                            isLoading={!notesPage && isNotesFetching}
+                            isLoading={(!notesPage && isNotesFetching) || outOfRange}
                             onRowClick={(note) =>
                                 router.navigate({
                                     to: '/notes/$id',

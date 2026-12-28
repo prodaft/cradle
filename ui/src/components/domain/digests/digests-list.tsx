@@ -3,24 +3,17 @@ import { TooltipHint } from '@/components/custom/tooltip';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { queryKeys } from '@/hooks/query';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { tableLoadError } from '@/lib/data-table';
-import { dateRangeFromUrl, dayEndIso, dayStartIso } from '@/lib/search-query/dates';
-import {
-    sortFromUrl,
-    sortToOrderBy,
-    sortToUrl,
-    type DateRange,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
 import { $api } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { FilePlus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import UploadDigestDialog from './dialogs/upload-digest-dialog';
-import { SEARCH_SCHEMA } from './digests-list-search-schema';
+import { digestsSearchSchema } from './digests-list-search-schema';
 import DigestsTable from './digests-table';
 
 type ListQuery = NonNullable<operations['digests_list']['parameters']['query']>;
@@ -29,101 +22,50 @@ const DEFAULT_ORDER_BY = '-created_at';
 
 export default function DigestsList() {
     useDockPanelTab({ title: 'Digest data', icon: 'digest-data' });
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ from: '/_authenticated/digest-data/' });
-    const statusSlug = search.status;
-    const page = Number(search.digests_page ?? 1) || 1;
-    const pageSize = (() => {
-        const parsed = Number(search.digests_pagesize);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : 20;
-    })();
-
     const [isUploadOpen, setIsUploadOpen] = useState(false);
     const queryClient = useQueryClient();
 
-    const searchState = useMemo<SearchState>(() => {
-        const created = dateRangeFromUrl(search.created_at_gte, search.created_at_lte);
-        const values: Record<string, string[]> = {};
-        if (statusSlug) values.status = [statusSlug];
-        if (search.user) values.user = [search.user];
-        const dates: Record<string, DateRange> = {};
-        if (created) dates.created = created;
-        return {
-            q: search.title || undefined,
-            values,
-            dates,
-            sort: sortFromUrl(
-                search.digests_sort_field,
-                search.digests_sort_direction,
-                SEARCH_SCHEMA,
-            ),
-        };
-    }, [
-        search.title,
-        search.user,
-        search.created_at_gte,
-        search.created_at_lte,
-        search.digests_sort_field,
-        search.digests_sort_direction,
-        statusSlug,
-    ]);
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            const created = state.dates.created;
-            const sort = sortToUrl(state.sort, SEARCH_SCHEMA);
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    digests_page: 1,
-                    title: state.q || undefined,
-                    user: state.values.user?.[0] || undefined,
-                    status: state.values.status?.[0],
-                    created_at_gte: created?.after,
-                    created_at_lte: created?.before,
-                    digests_sort_field: sort.field,
-                    digests_sort_direction: sort.direction,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
+    const { data: digestTypes } = $api.useQuery('get', '/digest-types/', undefined, {
+        meta: { suppressNotification: true },
+    });
+    const searchSchema = useMemo(
+        () => digestsSearchSchema(digestTypes ?? []),
+        [digestTypes],
     );
 
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: searchSchema });
+
     const listQuery = useMemo((): ListQuery => {
+        const { q, values, dates, sort } = searchState;
         const entries: Record<string, unknown> = {
             page,
             page_size: pageSize,
-            title: search.title || undefined,
-            user: search.user || undefined,
-            status: statusSlug,
-            created_at_gte: dayStartIso(searchState.dates.created?.after),
-            created_at_lte: dayEndIso(searchState.dates.created?.before),
-            order_by:
-                sortToOrderBy(searchState.sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY,
+            title: q,
+            user: values.user?.[0],
+            status: values.status?.[0],
+            digest_type: values.type?.[0],
+            created_at_gte: dayStartIso(dates.created?.after),
+            created_at_lte: dayEndIso(dates.created?.before),
+            order_by: sortToOrderBy(sort, searchSchema) ?? DEFAULT_ORDER_BY,
         };
 
         return Object.fromEntries(
             Object.entries(entries).filter(([, v]) => v !== undefined),
         ) as ListQuery;
-    }, [
-        page,
-        pageSize,
-        searchState.sort,
-        searchState.dates.created,
-        statusSlug,
-        search.title,
-        search.user,
-    ]);
+    }, [page, pageSize, searchState, searchSchema]);
 
     const digestsQuery = $api.useQuery('get', '/digests/', {
         params: { query: listQuery },
     });
     const { data: digests, isLoading } = digestsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, digestsQuery);
 
     const rows = digests?.results ?? [];
     const totalPages = digests?.total_pages ?? 1;
@@ -134,11 +76,8 @@ export default function DigestsList() {
         }
     }, [queryClient]);
 
-    const { goToPage, changePageSize } = useSearchParamPaging('digests');
-
     return (
         <div className='w-full h-full'>
-            {/* Header Section */}
             <div className='flex flex-wrap items-end justify-between gap-2 px-4 pt-4'>
                 <div className='space-y-1'>
                     <h2 className='text-2xl font-bold tracking-tight'>Digest Data</h2>
@@ -156,24 +95,22 @@ export default function DigestsList() {
                 </div>
             </div>
 
-            {/* Content Area */}
             <div className='flex flex-col space-y-4 p-4'>
-                {/* Digest List */}
                 <DigestsTable
                     rows={rows}
-                    isLoading={isLoading}
-                    loadError={tableLoadError(digestsQuery)}
+                    isLoading={isLoading || outOfRange}
+                    loadError={outOfRange ? undefined : tableLoadError(digestsQuery)}
                     page={page}
                     totalPages={totalPages}
                     totalCount={digests?.count}
-                    onPageChange={goToPage}
+                    onPageChange={onPageChange}
                     onRefresh={invalidate}
                     pageSize={pageSize}
-                    onPageSizeChange={changePageSize}
+                    onPageSizeChange={onPageSizeChange}
                     selectionKey={listQuery}
                     toolbar={
                         <SearchInput
-                            schema={SEARCH_SCHEMA}
+                            schema={searchSchema}
                             value={searchState}
                             onApply={applySearch}
                             placeholder='Search digests...'

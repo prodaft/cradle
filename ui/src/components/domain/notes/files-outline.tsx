@@ -107,7 +107,6 @@ interface FilesOutlineProps {
     insertText: (text: string) => void;
     jumpToPosition: (pos: number) => void;
     canEdit?: boolean;
-    /** Uploads files to the note. */
     onUpload?: (files: File[]) => void;
     /** Opens the file picker. */
     onBrowse?: () => void;
@@ -117,7 +116,6 @@ interface FilesOutlineProps {
     onDismissUpload?: (id: string) => void;
 }
 
-/** Note attachments for the editor sidebar, listed in upload order. */
 export default function FilesOutline({
     files,
     setFiles,

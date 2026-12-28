@@ -3,23 +3,22 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
+import { Badge } from '@/components/custom/badge';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import { SelectContent } from '@/components/custom/select';
-import { ACCESS_OPTIONS } from '@/components/domain/manage/access-options';
+import {
+    ACCESS_OPTIONS,
+    EFFECTIVE_ACCESS_SEARCH_SCHEMA,
+} from '@/components/domain/manage/access-options';
 import SectionLoadError from '@/components/feedback/section-load-error';
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys } from '@/hooks/query';
 import { useBulkSave } from '@/hooks/use-bulk-action';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import {} from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -33,6 +32,8 @@ import {
     useState,
 } from 'react';
 
+import { PERMISSIONS_PARAM_PREFIX } from './user-settings-search-schema';
+
 interface UserPermissionsFormProps {
     id: string;
     readOnly?: boolean;
@@ -44,6 +45,7 @@ type AccessType = (typeof ACCESS_OPTIONS)[number]['value'];
 interface PermissionEntity {
     id: number;
     name: string;
+    effectiveAccess: AccessType;
     teamAccess: AccessType;
 }
 
@@ -55,9 +57,11 @@ export default function UserPermissionsForm({
         {},
     );
     const [currentAccess, setCurrentAccess] = useState<Record<number, AccessType>>({});
-    const [appliedSearch, setAppliedSearch] = useState('');
-    const paging = usePaging();
-    const { onPageChange: setPage } = paging;
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: EFFECTIVE_ACCESS_SEARCH_SCHEMA,
+        prefix: PERMISSIONS_PARAM_PREFIX,
+    });
+    const { page, onPageChange: setPage } = paging;
     const queryClient = useQueryClient();
 
     const accessMapsRef = useRef({
@@ -85,7 +89,8 @@ export default function UserPermissionsForm({
                 query: {
                     page: paging.page,
                     page_size: paging.pageSize,
-                    ...(appliedSearch ? { search: appliedSearch } : {}),
+                    search: applied.q,
+                    access: applied.values.access?.[0] as AccessType | undefined,
                 },
             },
         },
@@ -99,6 +104,7 @@ export default function UserPermissionsForm({
         return results.map((c: AccessEntity) => ({
             id: c.id,
             name: c.name,
+            effectiveAccess: c.effective_access_type,
             teamAccess: c.team_access_type ?? 'none',
         }));
     }, [permissions?.results]);
@@ -107,13 +113,7 @@ export default function UserPermissionsForm({
         hydratedRef.current = false;
         setOriginalAccess({});
         setCurrentAccess({});
-        setAppliedSearch('');
-        setPage(1);
-    }, [id, setPage]);
-
-    useLayoutEffect(() => {
-        setPage(1);
-    }, [appliedSearch, setPage]);
+    }, [id]);
 
     useEffect(() => {
         if (isSuccess && permissions !== undefined) {
@@ -121,11 +121,10 @@ export default function UserPermissionsForm({
         }
     }, [isSuccess, permissions]);
 
-    useEffect(() => {
-        if (!permissions) return;
-        const lastPage = Math.max(1, permissions.total_pages ?? 1);
-        setPage((p) => Math.min(p, lastPage));
-    }, [permissions?.total_pages, permissions, setPage]);
+    const outOfRange = useInRangePage(page, setPage, {
+        data: permissions,
+        error,
+    });
 
     useEffect(() => {
         if (!permissions) return;
@@ -213,20 +212,10 @@ export default function UserPermissionsForm({
         savePermissions.mutate(changed);
     };
 
-    const emptyMessage = appliedSearch
-        ? 'No entities found matching your search'
-        : 'No entities available';
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
-    );
-    const applySearch = useCallback((state: SearchState) => {
-        setAppliedSearch(state.q ?? '');
-    }, []);
+    const emptyMessage =
+        applied.q || applied.values.access
+            ? 'No entities found matching your search'
+            : 'No entities available';
 
     const columns = useMemo<DataTableColumnDef<PermissionEntity>[]>(
         () => [
@@ -247,6 +236,24 @@ export default function UserPermissionsForm({
                     <span className='font-medium'>{row.original.name}</span>
                 ),
                 size: 200,
+            },
+            {
+                accessorKey: 'effectiveAccess',
+                header: 'Effective access',
+                meta: { label: 'Effective access' },
+                cell: ({ row }) => {
+                    const { effectiveAccess } = row.original;
+                    return (
+                        <Badge
+                            variant={
+                                effectiveAccess === 'none' ? 'outline' : 'secondary'
+                            }
+                        >
+                            {ACCESS_OPTIONS.find((o) => o.value === effectiveAccess)
+                                ?.label ?? effectiveAccess}
+                        </Badge>
+                    );
+                },
             },
             {
                 accessorKey: 'teamAccess',
@@ -314,7 +321,7 @@ export default function UserPermissionsForm({
         getRowId: (row) => String(row.id),
     });
 
-    if (isPending && !hydratedRef.current) {
+    if ((isPending && !hydratedRef.current) || outOfRange) {
         return (
             <div className='flex items-center justify-center min-h-[200px] text-foreground'>
                 <Spinner className='size-10' />
@@ -354,8 +361,8 @@ export default function UserPermissionsForm({
                 toolbarEnd={<DataTableViewOptions table={table} />}
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={EFFECTIVE_ACCESS_SEARCH_SCHEMA}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search entities...'
                     disabled={!!readOnly}

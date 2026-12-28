@@ -2,6 +2,7 @@
 
 from django.db.models import Count
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.views import APIView
@@ -12,6 +13,7 @@ from core.openapi import get_error_responses, search_parameter
 from core.validators import validate_bool_param
 from user.permissions import EntityListPermission, EntryClassListPermission
 
+from ..enums import EntryType
 from ..exceptions import AdminOnlyViewCountException, EntriesErrorCodes
 from ..filters import EntryClassFilter
 from ..models import Entry, EntryClass
@@ -64,9 +66,16 @@ class EntityListStreamView(APIView):
         summary="Stream entry classes (NDJSON)",
         description=(
             "Returns all entry classes as NDJSON (one object per line). "
-            "Supports the same ``search`` and ``show_count`` query parameters as the paginated list."
+            "Supports the same ``search``, ``type`` and ``show_count`` query parameters as the paginated list."
         ),
         parameters=[
+            OpenApiParameter(
+                name="type",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Only entity or only artifact classes.",
+                enum=list(EntryType.values),
+            ),
             OpenApiParameter(
                 name="show_count",
                 type=bool,
@@ -106,7 +115,10 @@ class EntryClassListStreamView(APIView):
                 raise AdminOnlyViewCountException(detail="Only administrators can view entry counts.")
             qs = qs.annotate(entry_count=Count("entries"))
 
-        qs = EntryClassFilter(request.GET, queryset=qs).qs
+        filterset = EntryClassFilter(request.GET, queryset=qs)
+        if not filterset.is_valid():
+            raise DRFValidationError(filterset.errors)
+        qs = filterset.qs
 
         if validate_bool_param(request.query_params.get("show_count"), "show_count"):
             serializer = EntryClassSerializerCount(context={"request": request})

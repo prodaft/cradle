@@ -21,10 +21,17 @@ from rest_framework.views import APIView
 from access.enums import AccessType
 from access.models import Access
 from core.exceptions import CoreErrorCodes, PermissionDeniedException
-from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters, search_parameter
+from core.openapi import (
+    PAGINATION_ERRORS,
+    date_range_parameters,
+    get_error_responses,
+    pagination_parameters,
+    search_parameter,
+)
 from core.pagination import TotalPagesPagination
 from core.query_lang import apply_search
-from core.validators import validate_bool_param
+from core.utils import apply_date_range
+from core.validators import validate_bool_param, validate_choice_param, validate_str_list_param
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_entity
 from entries.models import EntryClass
@@ -43,6 +50,7 @@ from .exceptions import (
     TeamMemberNotFoundException,
     TeamReservesEntryClassesException,
 )
+from .filters import filter_by_entity_access, filter_by_member_role
 from .lookup import get_managed_team, get_visible_team
 from .models import Team, TeamAccess, TeamMembership
 from .permissions import CanViewEntityAccess
@@ -70,7 +78,9 @@ PAGE_PARAMS = [
         summary="List teams",
         description=(
             "Returns teams visible to the requester: all teams for admins and managers, otherwise the "
-            "teams the requester belongs to. Use mine=true to list only the requester's teams."
+            "teams the requester belongs to. Use mine=true to list only the requester's teams, entity and "
+            "access to filter by a team's access to an entity (managers and the leads of the entity's owning "
+            "team), and user and role to filter by a user's role in each team (admins)."
         ),
         parameters=[
             *PAGE_PARAMS,
@@ -81,11 +91,48 @@ PAGE_PARAMS = [
                 description="Only teams the requester belongs to",
                 required=False,
             ),
+            OpenApiParameter(
+                name="entity",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description="Entity whose team access `access` filters by. Requires `access`.",
+                required=False,
+            ),
+            OpenApiParameter(
+                name="access",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Only teams with this access to `entity` (none: no grant). Requires `entity`.",
+                required=False,
+                enum=list(AccessType.values),
+            ),
+            OpenApiParameter(
+                name="user",
+                type=UUID,
+                location=OpenApiParameter.QUERY,
+                description="User whose team role `role` filters by. Requires `role`.",
+                required=False,
+            ),
+            OpenApiParameter(
+                name="role",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Only teams where `user` has this role (none: not a member). Requires `user`.",
+                required=False,
+                enum=["none", *TeamRole.values],
+            ),
+            *date_range_parameters("creation time"),
             search_parameter("Search by team name."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamSerializer),
-            **get_error_responses(*PAGINATION_ERRORS, CoreErrorCodes.INVALID_REQUEST, include_validation_error=True),
+            **get_error_responses(
+                *PAGINATION_ERRORS,
+                CoreErrorCodes.INVALID_REQUEST,
+                EntriesErrorCodes.ENTITY_NOT_FOUND,
+                UserErrorCodes.USER_NOT_FOUND,
+                include_validation_error=True,
+            ),
         },
     ),
     post=extend_schema(
@@ -108,10 +155,14 @@ class TeamList(ListCreateAPIView):
         if getattr(self, "swagger_fake_view", False):
             return Team.objects.none()
         user = cast(CradleUser, self.request.user)
+        params = self.request.query_params
         teams = Team.objects.visible_to(user).with_member_info(user)
-        if validate_bool_param(self.request.query_params.get("mine"), "mine"):
+        if validate_bool_param(params.get("mine"), "mine"):
             teams = teams.member_of(user)
-        teams = apply_search(teams, self.request.query_params.get("search"), ["name"])
+        teams = filter_by_entity_access(teams, user, params.get("entity"), params.get("access"))
+        teams = filter_by_member_role(teams, user, params.get("user"), params.get("role"))
+        teams = apply_date_range(teams, params)
+        teams = apply_search(teams, params.get("search"), ["name"])
         return teams.order_by("name")
 
     def create(self, request: Request, *args, **kwargs) -> Response:
@@ -221,11 +272,24 @@ class TeamDetail(APIView):
         description="Returns the members of a team visible to the requester, leads first.",
         parameters=[
             *PAGE_PARAMS,
+            OpenApiParameter(
+                name="role",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Only members with this team role",
+                required=False,
+                enum=list(TeamRole.values),
+            ),
             search_parameter("Search members by username."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamMemberSerializer),
-            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGINATION_ERRORS, include_validation_error=True),
+            **get_error_responses(
+                TeamErrorCodes.TEAM_NOT_FOUND,
+                *PAGINATION_ERRORS,
+                CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
+            ),
         },
     ),
     post=extend_schema(
@@ -258,6 +322,9 @@ class TeamMemberList(ListCreateAPIView):
             return TeamMembership.objects.none()
         team = get_visible_team(cast(CradleUser, self.request.user), self.kwargs["team_id"])
         members = team.memberships.select_related("user")
+        role = validate_choice_param(self.request.query_params.get("role"), list(TeamRole.values), param_name="role")
+        if role:
+            members = members.filter(role=role)
         members = apply_search(members, self.request.query_params.get("search"), ["user__username"])
         return members.order_by("role", "user__username")
 
@@ -460,11 +527,31 @@ class UserMeTeamList(APIView):
         description="Returns the entities a team visible to the requester can access.",
         parameters=[
             *PAGE_PARAMS,
+            OpenApiParameter(
+                name="access",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="Only entities the team has this access to",
+                required=False,
+                enum=[AccessType.READ, AccessType.READ_WRITE],
+            ),
+            OpenApiParameter(
+                name="subtype",
+                type={"type": "array", "items": {"type": "string"}},
+                location=OpenApiParameter.QUERY,
+                description="Only entities of these entity classes (repeat for several: ?subtype=a&subtype=b)",
+                required=False,
+            ),
             search_parameter("Search entities by name."),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(TeamAccessSerializer),
-            **get_error_responses(TeamErrorCodes.TEAM_NOT_FOUND, *PAGINATION_ERRORS, include_validation_error=True),
+            **get_error_responses(
+                TeamErrorCodes.TEAM_NOT_FOUND,
+                *PAGINATION_ERRORS,
+                CoreErrorCodes.INVALID_REQUEST,
+                include_validation_error=True,
+            ),
         },
     ),
 )
@@ -478,8 +565,17 @@ class TeamAccessList(ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return TeamAccess.objects.none()
         team = get_visible_team(cast(CradleUser, self.request.user), self.kwargs["team_id"])
+        params = self.request.query_params
         accesses = team.accesses.select_related("entity", "entity__entry_class")
-        accesses = apply_search(accesses, self.request.query_params.get("search"), ["entity__name"])
+        access = validate_choice_param(
+            params.get("access"), [AccessType.READ, AccessType.READ_WRITE], param_name="access"
+        )
+        if access:
+            accesses = accesses.filter(access_type=access)
+        subtypes = validate_str_list_param(params.getlist("subtype"), param_name="subtype")
+        if subtypes:
+            accesses = accesses.filter(entity__entry_class__subtype__in=subtypes)
+        accesses = apply_search(accesses, params.get("search"), ["entity__name"])
         return accesses.order_by("entity__name")
 
 

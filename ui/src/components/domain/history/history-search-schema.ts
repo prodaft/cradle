@@ -82,6 +82,8 @@ export const LINKED_HISTORY_SEARCH_SCHEMA: SearchSchema = {
     qualifiers: [USER_QUALIFIER, TYPE_QUALIFIER, SOURCE_QUALIFIER, DATE_QUALIFIER],
 };
 
+export const HISTORY_PARAM_PREFIX = 'history';
+
 function isEventType(value: string | undefined): value is EventType {
     return !!value && Object.hasOwn(EVENT_TYPE_LABELS, value);
 }

@@ -8,9 +8,11 @@ from functools import reduce
 
 from django.db import models, transaction
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from django_lifecycle import AFTER_CREATE, BEFORE_CREATE, LifecycleModel, hook
 
-from access.enums import AccessRequestOutcome, AccessType
+from access.enums import ACCESS_RANK, AccessRequestOutcome, AccessType
+from access.exceptions import AccessAlreadyGrantedException
 from access.models import Access
 from entries.models import Entry
 from mail.models import (
@@ -65,6 +67,13 @@ class MessageNotification(LifecycleModel):
     message: models.CharField = models.CharField(help_text="Human-readable notification text.")
     error_message: models.TextField = models.TextField(
         blank=True, null=True, help_text="Error details, for notifications of a failure."
+    )
+    requested_access: models.CharField = models.CharField(
+        max_length=20,
+        choices=AccessType.choices,
+        null=True,
+        blank=True,
+        help_text="Lowest access that satisfies an access request; null on requests made before it was recorded.",
     )
     user: models.ForeignKey = models.ForeignKey(
         CradleUser, on_delete=models.CASCADE, help_text="Recipient of the notification."
@@ -133,6 +142,14 @@ class MessageNotification(LifecycleModel):
         related_name="+",
         help_text="Digest that finished or failed.",
     )
+    denied_by: models.ForeignKey = models.ForeignKey(
+        CradleUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="User who denied the access request.",
+    )
     is_unread: models.BooleanField = models.BooleanField(
         default=True, help_text="Whether the notification has been read."
     )
@@ -142,6 +159,9 @@ class MessageNotification(LifecycleModel):
 
     created_at: models.DateTimeField = models.DateTimeField(
         auto_now_add=True, help_text="When the notification was created."
+    )
+    denied_at: models.DateTimeField = models.DateTimeField(
+        null=True, blank=True, help_text="When the access request was denied; null while it is open."
     )
 
     objects = NotificationManager()
@@ -213,6 +233,22 @@ class AccessGrantedNotification(MessageNotification):
         """Return AccessGrantedMail for the entity access grant."""
         return AccessGrantedMail(self.user, self.entity)
 
+    @classmethod
+    def notify_change(cls, user: CradleUser, entity: Entry, before: AccessType) -> None:
+        after = Access.objects.effective_access_type(user, entity)
+        if after == before:
+            return
+        if after == AccessType.NONE:
+            MessageNotification.objects.create(user=user, message=f'Your access to "{entity.name}" was removed.')
+        elif ACCESS_RANK[after] > ACCESS_RANK[before]:
+            cls.objects.create(
+                user=user, entity=entity, message=f'Your access to "{entity.name}" was changed to {after.label}.'
+            )
+        else:
+            MessageNotification.objects.create(
+                user=user, message=f'Your access to "{entity.name}" was lowered to {after.label}.'
+            )
+
 
 class AccessRequestNotification(MessageNotification):
     """Notification when another user requests access to an entity."""
@@ -238,33 +274,91 @@ class AccessRequestNotification(MessageNotification):
         )
         if not missing:
             return AccessRequestOutcome.HAS_ACCESS
-        return cls.notify_granters(requesting_user, missing, message)
+        requested_access = min(access_types, key=ACCESS_RANK.__getitem__)
+        return cls.notify_granters(requesting_user, missing, message, requested_access)
+
+    @property
+    def satisfying_access(self) -> AccessType:
+        return AccessType(self.requested_access or AccessType.READ_WRITE)
+
+    def deny(self, denied_by: CradleUser) -> None:
+        """Deny every open request ``requesting_user`` made for ``entity``, for all recipients, and tell the requester.
+
+        The message names the entity only if the requester can read it: a restricted note's request does not tell them
+        which entities it is for.
+        """
+        with transaction.atomic():
+            open_requests = (
+                type(self)
+                .objects.select_for_update()
+                .filter(requesting_user_id=self.requesting_user_id, entity_id=self.entity_id, denied_at__isnull=True)
+            )
+            open_ids = list(open_requests.values_list("pk", flat=True))
+            if self.pk not in open_ids:
+                return
+            requester_access = Access.objects.effective_access_type(self.requesting_user, self.entity)
+            if ACCESS_RANK[requester_access] >= ACCESS_RANK[self.satisfying_access]:
+                raise AccessAlreadyGrantedException(
+                    detail=f"That user already has {requester_access.label.lower()} to this entity."
+                )
+            type(self).objects.filter(pk__in=open_ids).update(denied_by=denied_by, denied_at=timezone.now())
+            if requester_access == AccessType.NONE:
+                message = "Your request for access to an entity was denied."
+            else:
+                message = f'Your request for access to "{self.entity.name}" was denied.'
+            MessageNotification.objects.create(user=self.requesting_user, message=message)
+
+    def grant(self, access_type: AccessType) -> None:
+        with transaction.atomic():
+            before = Access.objects.effective_access_type(self.requesting_user, self.entity)
+            if ACCESS_RANK[before] >= ACCESS_RANK[access_type]:
+                raise AccessAlreadyGrantedException(
+                    detail=f"That user already has {before.label.lower()} to this entity."
+                )
+            Access.objects.update_or_create(
+                user=self.requesting_user, entity=self.entity, defaults={"access_type": access_type}
+            )
+            AccessGrantedNotification.notify_change(self.requesting_user, self.entity, before)
 
     @classmethod
     def notify_granters(
-        cls, requesting_user: CradleUser, entities: Iterable[Entry], message: Callable[[Entry], str]
+        cls,
+        requesting_user: CradleUser,
+        entities: Iterable[Entry],
+        message: Callable[[Entry], str],
+        requested_access: AccessType,
     ) -> AccessRequestOutcome:
         """Notify everyone who decides access to ``entities`` that ``requesting_user`` asked for it.
 
         Each recipient (see ``teams.rules.access_request_recipients``) gets one notification per entity, saved on its
-        own so its broadcast hook runs, and one email listing them all. An entity whose request the recipient has not
-        read yet is skipped, so asking again does not notify twice.
+        own so its broadcast hook runs, and one email listing them all. An entity whose open request the recipient has
+        not read yet is skipped when that request asked for ``requested_access`` or more, so asking again does not
+        notify twice.
         """
+        covering = [t for t, rank in ACCESS_RANK.items() if rank >= ACCESS_RANK[requested_access]]
         unread_skipped = False
         requested: dict[CradleUser, list[Entry]] = {}
         with transaction.atomic():
             for entity in entities:
                 unread_by = set(
-                    cls.objects.filter(requesting_user=requesting_user, entity=entity, is_unread=True).values_list(
-                        "user_id", flat=True
-                    )
+                    cls.objects.filter(
+                        Q(requested_access__isnull=True) | Q(requested_access__in=covering),
+                        requesting_user=requesting_user,
+                        entity=entity,
+                        is_unread=True,
+                        denied_at__isnull=True,
+                    ).values_list("user_id", flat=True)
                 )
                 for recipient in access_request_recipients(entity):
                     if recipient.id in unread_by:
                         unread_skipped = True
                         continue
                     cls.objects.create(
-                        user=recipient, requesting_user=requesting_user, entity=entity, message=message(entity)
+                        user=recipient,
+                        requesting_user=requesting_user,
+                        entity=entity,
+                        message=message(entity),
+                        requested_access=requested_access,
                     )
                     requested.setdefault(recipient, []).append(entity)
             for recipient, recipient_entities in requested.items():

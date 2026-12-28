@@ -268,7 +268,11 @@ export function DataTable<TData extends object>({
         );
 
     return (
-        <div className={cn('flex w-full flex-col gap-2.5', className)} {...props}>
+        <div
+            data-slot='data-table'
+            className={cn('flex w-full flex-col gap-2.5', className)}
+            {...props}
+        >
             {(children || showViewOptions || toolbarEnd) && (
                 <div
                     role='toolbar'

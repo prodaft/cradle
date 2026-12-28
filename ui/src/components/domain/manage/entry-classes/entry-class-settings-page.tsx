@@ -1,4 +1,7 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSections,
+} from '@/components/base/settings-page-layout/settings-page-layout';
 import HistoryTable from '@/components/domain/history/history-table';
 import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
@@ -6,16 +9,17 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { isLoadFailure } from '@/lib/api';
-import { ClockCounterClockwiseIcon, GearIcon } from '@phosphor-icons/react';
+import {
+    ClockCounterClockwiseIcon,
+    GearIcon,
+    WarningIcon,
+} from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-    useParams,
-    useRouter,
-    useRouterState,
-    useSearch,
-} from '@tanstack/react-router';
+import { useParams, useRouter, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import EntryClassDangerZone from './entry-class-danger-zone';
 import EntryClassForm from './entry-class-form';
 
 type EntryClass = components['schemas']['EntryClass'];
@@ -35,23 +39,29 @@ const ENTRY_CLASS_SETTINGS_ITEMS = [
         description: 'View entry class history',
         adminOnly: true,
     },
+    {
+        id: 'danger-zone',
+        label: 'Danger zone',
+        icon: WarningIcon,
+        description: "Actions that can't be undone",
+        destructive: true,
+        adminOnly: true,
+    },
 ];
 
-const defaultEntryClassSettingsTabId = ENTRY_CLASS_SETTINGS_ITEMS[0]?.id ?? 'settings';
+const INTERNAL_SUBTYPES = new Set(['alias', 'note', 'file', 'digest', 'enrichment']);
 
 export default function EntryClassSettingsPage() {
     const params = useParams({ strict: false });
     const subtype = (params as any).id as string;
     const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false });
-    const tab = (search as any)?.tab ?? defaultEntryClassSettingsTabId;
+    const search = useSearch({ strict: false }) as { tab?: string };
     const queryClient = useQueryClient();
     const { isAdmin } = useAuthState();
     const items = ENTRY_CLASS_SETTINGS_ITEMS.filter(
-        (item) => isAdmin || !item.adminOnly,
+        (item) =>
+            (isAdmin || !item.adminOnly) &&
+            (item.id !== 'danger-zone' || !INTERNAL_SUBTYPES.has(subtype)),
     );
 
     const {
@@ -81,19 +91,6 @@ export default function EntryClassSettingsPage() {
         !failed,
     );
 
-    const changeTab = (tabId: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...(search as any), tab: tabId },
-            replace: true,
-        });
-    };
-
-    const currentTab =
-        items.find((item) => item.id === tab) ??
-        items.find((item) => item.id === defaultEntryClassSettingsTabId);
-    const currentDescription = currentTab?.description ?? '';
-
     if (failed) {
         return (
             <LoadError
@@ -115,40 +112,36 @@ export default function EntryClassSettingsPage() {
         );
     }
 
+    const sectionContent: Record<string, ReactNode> = {
+        settings: (
+            <EntryClassForm
+                id={subtype}
+                onSaved={(newEntryClass: EntryClass) => {
+                    if (newEntryClass.subtype && newEntryClass.subtype !== subtype) {
+                        queryClient.invalidateQueries({
+                            queryKey: queryKeys.entryClasses.apiDetail(
+                                newEntryClass.subtype,
+                            ),
+                        });
+                        router.navigate({
+                            to: `/manage/entry-classes/${encodeURIComponent(newEntryClass.subtype)}` as any,
+                        });
+                    }
+                }}
+            />
+        ),
+        history: <HistoryTable contentType='entryclass' objectId={subtype} />,
+        'danger-zone': <EntryClassDangerZone subtype={subtype} />,
+    };
+
     return (
         <SettingsPageLayout
             title={entryClass?.subtype || subtype}
-            description={currentDescription || 'Manage entry class'}
-            tabs={items}
-            tab={currentTab?.id}
-            onTabChange={changeTab}
-            section={{
-                title: currentTab?.label || 'Settings',
-                description: currentDescription,
-            }}
+            description='Manage entry class configuration.'
+            sections={items}
+            initialSection={search.tab}
         >
-            {currentTab?.id === 'history' ? (
-                <HistoryTable contentType='entryclass' objectId={subtype} />
-            ) : (
-                <EntryClassForm
-                    id={subtype}
-                    onSaved={(newEntryClass: EntryClass) => {
-                        if (
-                            newEntryClass.subtype &&
-                            newEntryClass.subtype !== subtype
-                        ) {
-                            queryClient.invalidateQueries({
-                                queryKey: queryKeys.entryClasses.apiDetail(
-                                    newEntryClass.subtype,
-                                ),
-                            });
-                            router.navigate({
-                                to: `/manage/entry-classes/${encodeURIComponent(newEntryClass.subtype)}` as any,
-                            });
-                        }
-                    }}
-                />
-            )}
+            <SettingsSections items={items} content={sectionContent} />
         </SettingsPageLayout>
     );
 }

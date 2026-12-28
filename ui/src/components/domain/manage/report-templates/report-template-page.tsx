@@ -1,4 +1,7 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSection,
+} from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
 import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
@@ -17,12 +20,7 @@ import {
     TextTIcon,
 } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
-import {
-    useParams,
-    useRouter,
-    useRouterState,
-    useSearch,
-} from '@tanstack/react-router';
+import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import CreateReportTemplateDialog from './dialogs/create-report-template-dialog';
 import ReportTemplateAssets from './report-template-assets';
@@ -35,23 +33,19 @@ import {
 import ReportTemplatePreview from './report-template-preview';
 import { useMakeDefaultReportTemplate } from './use-make-default-report-template';
 
-const TABS = [
+// Branding and Typography & CSS are sections of the form.
+const SECTIONS = [
     { id: 'branding', label: 'Branding', icon: TextTIcon },
     { id: 'typography', label: 'Typography & CSS', icon: TextAaIcon },
     { id: 'assets', label: 'Images & Fonts', icon: ImageIcon },
     { id: 'preview', label: 'Preview', icon: EyeIcon },
 ] as const;
-type TabId = (typeof TABS)[number]['id'];
 
 export default function ReportTemplatePage() {
     const params = useParams({ strict: false });
     const templateId = (params as any).id as string;
     const router = useRouter();
-    const location = useRouterState({ select: (state) => state.location });
     const search = useSearch({ strict: false }) as { tab?: string };
-    const tab: TabId = TABS.some((t) => t.id === search.tab)
-        ? (search.tab as TabId)
-        : 'branding';
     const [duplicateOpen, setDuplicateOpen] = useState(false);
 
     const {
@@ -79,14 +73,6 @@ export default function ReportTemplatePage() {
     );
 
     const makeDefault = useMakeDefaultReportTemplate();
-
-    const changeTab = (id: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...search, tab: id } as any,
-            replace: true,
-        });
-    };
 
     if (failed) {
         return (
@@ -147,10 +133,8 @@ export default function ReportTemplatePage() {
                         </PageBarButton>
                     </>
                 }
-                tabs={TABS}
-                tab={tab}
-                onTabChange={changeTab}
-                contentClassName='gap-6'
+                sections={SECTIONS}
+                initialSection={search.tab}
             >
                 {!template.editable && (
                     <Alert role='note'>
@@ -162,18 +146,22 @@ export default function ReportTemplatePage() {
                         </AlertDescription>
                     </Alert>
                 )}
-                {/* Stays mounted so unsaved edits survive tab changes; keyed so
-                    they never carry over to another template. */}
-                <ReportTemplateForm
-                    key={template.id}
-                    template={template}
-                    section={tab}
-                    onSectionChange={changeTab}
-                />
-                {tab === 'assets' && <ReportTemplateAssets template={template} />}
-                {tab === 'preview' && (
+                {/* Keyed so unsaved edits never carry over to another template. */}
+                <ReportTemplateForm key={template.id} template={template} />
+                <SettingsSection
+                    id='assets'
+                    title='Images & Fonts'
+                    description='Logo, images, fonts and stylesheet files the report uses'
+                >
+                    <ReportTemplateAssets template={template} />
+                </SettingsSection>
+                <SettingsSection
+                    id='preview'
+                    title='Preview'
+                    description='A sample PDF report with the last saved version of this template'
+                >
                     <ReportTemplatePreview templateId={template.id} />
-                )}
+                </SettingsSection>
             </SettingsPageLayout>
             <CreateReportTemplateDialog
                 open={duplicateOpen}

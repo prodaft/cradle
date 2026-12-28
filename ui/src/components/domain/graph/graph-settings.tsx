@@ -82,7 +82,6 @@ export default function GraphSettings({
                 <TabsContent value='appearance' className='mt-3'>
                     <ScrollArea className='max-h-[50vh]'>
                         <FieldGroup className='gap-4'>
-                            {/* Node Size */}
                             <Field>
                                 <div className='flex items-center justify-between w-full mb-1.5'>
                                     <FieldLabel className='text-xs'>
@@ -108,7 +107,6 @@ export default function GraphSettings({
                                 />
                             </Field>
 
-                            {/* Link Width */}
                             <Field>
                                 <div className='flex items-center justify-between w-full mb-1.5'>
                                     <FieldLabel className='text-xs'>

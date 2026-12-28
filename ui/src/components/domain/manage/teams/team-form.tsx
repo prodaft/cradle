@@ -2,17 +2,6 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldContent,
@@ -24,15 +13,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { setFormFieldErrors } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { teamSchema, type TeamFormData } from './team-fields';
 
@@ -43,9 +30,6 @@ interface TeamFormProps {
 }
 
 export default function TeamForm({ team }: TeamFormProps) {
-    const { isAdmin } = useAuthState();
-    const router = useRouter();
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const canManage = !!team.can_manage;
 
     const {
@@ -78,25 +62,6 @@ export default function TeamForm({ team }: TeamFormProps) {
         },
         onSuccess: (saved) =>
             reset({ name: saved.name, description: saved.description ?? '' }),
-    });
-
-    const deleteTeam = useMutation({
-        mutationFn: async () => {
-            const { error, response } = await fetchClient.DELETE('/teams/{team_id}/', {
-                params: { path: { team_id: team.id } },
-            });
-            if (error) throw { response, error };
-        },
-        meta: {
-            successMessage: 'Team deleted',
-            invalidateQueries: [
-                ...invalidate(...queryKeys.teams.all()),
-                { queryKey: queryKeys.access.entityUsers() },
-                { queryKey: queryKeys.access.users() },
-                { queryKey: queryKeys.entities.details() },
-            ],
-        },
-        onSuccess: () => router.navigate({ to: '/manage/teams' as any }),
     });
 
     const save = handleSubmit(async (values) => {
@@ -185,62 +150,8 @@ export default function TeamForm({ team }: TeamFormProps) {
                             </Field>
                         )}
                     />
-
-                    {isAdmin && (
-                        <>
-                            <Separator />
-
-                            <Field orientation='responsive'>
-                                <FieldContent>
-                                    <FieldLabel className='text-sm block'>
-                                        Delete
-                                    </FieldLabel>
-                                    <FieldDescription>
-                                        Members lose the access they had through this
-                                        team. Their direct grants are kept, and entities
-                                        this team owned become unowned.
-                                    </FieldDescription>
-                                </FieldContent>
-                                <Button
-                                    type='button'
-                                    variant='destructive'
-                                    size='sm'
-                                    className='self-start md:self-center'
-                                    onClick={() => setIsDeleteOpen(true)}
-                                >
-                                    Delete
-                                </Button>
-                            </Field>
-                        </>
-                    )}
                 </FieldGroup>
             </form>
-            {isAdmin && (
-                <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-                    <AlertDialogContent className='sm:max-w-md'>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Delete {team.name}?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This removes the team, its memberships and its entity
-                                access. It cannot be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel variant='outline' size='sm'>
-                                Cancel
-                            </AlertDialogCancel>
-                            <AlertDialogAction
-                                variant='destructive'
-                                size='sm'
-                                disabled={deleteTeam.isPending}
-                                onClick={() => deleteTeam.mutate()}
-                            >
-                                Delete
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
         </>
     );
 }

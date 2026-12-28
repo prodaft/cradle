@@ -147,7 +147,6 @@ function createCradleTheme(isDarkMode: boolean) {
             '.cm-searchMatch-selected': {
                 outline: '2px solid var(--ring)',
             },
-            // Tooltip styling for autocomplete and lint overlays
             '.cm-tooltip': {
                 backgroundColor: 'var(--popover)',
                 color: 'var(--popover-foreground)',

@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusTag } from '@/components/base/status-icon/status-tag';
@@ -25,19 +26,15 @@ import {
 import { queryKeys } from '@/hooks/query';
 import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { parseAPIError, UserFacingError } from '@/lib/api';
 import { truncateText } from '@/lib/dashboard';
 import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
 import { downloadInBackground } from '@/lib/download';
-import {
-    sortFromUrl,
-    sortToOrderBy,
-    sortToUrl,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import {
     ArrowsClockwiseIcon,
     DotsThreeIcon,
@@ -47,7 +44,6 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -67,59 +63,18 @@ const DEFAULT_ORDER_BY = '-created_at';
  */
 export default function ReportsList() {
     useDockPanelTab({ title: 'Reports', icon: 'reports' });
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ from: '/_authenticated/reports' });
-    const statusFilter = search.status;
-    const page = Number(search.reports_page ?? 1) || 1;
-    const pageSize = Number(search.reports_pagesize ?? 20) || 20;
-    const appliedSearch = search.search ?? '';
-
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
-        usePageRowSelection([page, pageSize, appliedSearch, statusFilter]);
-
-    const searchState = useMemo<SearchState>(() => {
-        const values: Record<string, string[]> = {};
-        if (statusFilter) values.status = [statusFilter];
-        return {
-            q: appliedSearch || undefined,
-            values,
-            dates: {},
-            sort: sortFromUrl(
-                search.reports_sort_field,
-                search.reports_sort_direction,
-                SEARCH_SCHEMA,
-            ),
-        };
-    }, [
-        appliedSearch,
-        statusFilter,
-        search.reports_sort_field,
-        search.reports_sort_direction,
-    ]);
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            const sort = sortToUrl(state.sort, SEARCH_SCHEMA);
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    reports_page: 1,
-                    search: state.q || undefined,
-                    status: state.values.status?.[0],
-                    reports_sort_field: sort.field,
-                    reports_sort_direction: sort.direction,
-                } as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
+        usePageRowSelection([page, pageSize, searchState]);
 
     const { mutateAsync: fetchReport } = useMutation({
         mutationFn: async ({
@@ -151,27 +106,32 @@ export default function ReportsList() {
     const orderBy = sortToOrderBy(searchState.sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY;
 
     const listQuery = useMemo((): ListQuery => {
+        const { q, values, dates } = searchState;
+        const anonymized = values.anonymized?.[0];
         return Object.fromEntries(
             Object.entries({
                 page,
                 page_size: pageSize,
                 order_by: orderBy,
-                search: appliedSearch || undefined,
-                status: statusFilter,
+                search: q,
+                status: values.status?.[0],
+                strategy: values.strategy?.[0],
+                anonymized: anonymized ? anonymized === 'yes' : undefined,
+                created_at_gte: dayStartIso(dates.created?.after),
+                created_at_lte: dayEndIso(dates.created?.before),
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
-    }, [page, pageSize, orderBy, appliedSearch, statusFilter]);
+    }, [page, pageSize, orderBy, searchState]);
 
     const reportsQuery = $api.useQuery('get', '/reports/', {
         params: { query: listQuery },
     });
     const { data: reports, isLoading } = reportsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, reportsQuery);
 
     const rows = reports?.results ?? [];
 
     const totalPages = reports?.total_pages || 1;
-
-    const { goToPage, changePageSize } = useSearchParamPaging('reports');
 
     const { mutate: retryReports } = useBulkAction(
         async (id) => {
@@ -292,7 +252,9 @@ export default function ReportsList() {
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
+                        <div className='w-36'>
+                            <DateTime value={item.created_at} />
+                        </div>
                     );
                 },
             },
@@ -369,8 +331,8 @@ export default function ReportsList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: reports?.count,
@@ -380,13 +342,12 @@ export default function ReportsList() {
         <div className='w-full h-full space-y-4'>
             <PageHeader title='Reports' description='Manage & View Your Reports' />
 
-            {/* Content Area */}
             <div className='flex flex-col space-y-4 px-4 pb-4'>
                 <DataTable
                     table={table}
-                    {...tableLoadError(reportsQuery)}
+                    {...(outOfRange ? {} : tableLoadError(reportsQuery))}
                     showViewOptions
-                    isLoading={isLoading}
+                    isLoading={isLoading || outOfRange}
                     onRowClick={async (row) => {
                         try {
                             const details = await fetchReport({

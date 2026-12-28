@@ -50,11 +50,6 @@ const signupSchema = z
         path: ['passwordCheck'],
     });
 
-/**
- * Signup component - renders the signup form.
- * Creates new user in the system.
- * On success, redirects to login. On error, displays an error message.
- */
 export default function Signup() {
     const [alert, setAlert] = useState<{
         show: boolean;

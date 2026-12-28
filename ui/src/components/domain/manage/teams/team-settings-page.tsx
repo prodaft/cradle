@@ -1,5 +1,9 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSections,
+} from '@/components/base/settings-page-layout/settings-page-layout';
 import { Badge } from '@/components/custom/badge';
+import { HISTORY_PARAM_PREFIX } from '@/components/domain/history/history-search-schema';
 import HistoryTable from '@/components/domain/history/history-table';
 import LoadError from '@/components/feedback/load-error';
 import NotFound from '@/components/feedback/not-found';
@@ -12,16 +16,13 @@ import {
     GearIcon,
     ShieldIcon,
     UsersThreeIcon,
+    WarningIcon,
 } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
-
-import {
-    useParams,
-    useRouter,
-    useRouterState,
-    useSearch,
-} from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import TeamAccessForm from './team-access-form';
+import TeamDangerZone from './team-danger-zone';
 import TeamForm from './team-form';
 import TeamMembersForm from './team-members-form';
 
@@ -54,19 +55,23 @@ const TEAM_SETTINGS_ITEMS = [
         description: 'Changes to this team',
         adminOnly: true,
     },
+    {
+        id: 'danger-zone',
+        label: 'Danger zone',
+        icon: WarningIcon,
+        description: "Actions that can't be undone",
+        destructive: true,
+        adminOnly: true,
+    },
 ];
 
 export default function TeamSettingsPage() {
     const params = useParams({ strict: false });
     const teamId = (params as any).id as string;
-    const router = useRouter();
-    const location = useRouterState({ select: (state) => state.location });
-    const search = useSearch({ strict: false });
+    const search = useSearch({ strict: false }) as { tab?: string };
     const { isAdmin } = useAuthState();
 
     const items = TEAM_SETTINGS_ITEMS.filter((item) => isAdmin || !item.adminOnly);
-    const requestedTab = (search as any)?.tab ?? 'settings';
-    const currentTab = items.find((item) => item.id === requestedTab) ?? items[0];
 
     const {
         data: team,
@@ -90,14 +95,6 @@ export default function TeamSettingsPage() {
     const loadError = error ?? failureReason;
     const failed = isLoadFailure(loadError, team);
     useDockPanelTab({ title: team?.name || '', icon: 'manage-teams' }, !failed);
-
-    const changeTab = (tabId: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...(search as any), tab: tabId },
-            replace: true,
-        });
-    };
 
     if (failed) {
         return (
@@ -123,6 +120,19 @@ export default function TeamSettingsPage() {
     }
 
     const teamWithId = { ...team, id: team.id };
+    const sectionContent: Record<string, ReactNode> = {
+        settings: <TeamForm team={teamWithId} />,
+        members: <TeamMembersForm team={teamWithId} />,
+        access: <TeamAccessForm team={teamWithId} />,
+        history: (
+            <HistoryTable
+                contentType='team'
+                objectId={teamId}
+                paramPrefix={HISTORY_PARAM_PREFIX}
+            />
+        ),
+        'danger-zone': <TeamDangerZone teamId={team.id} teamName={team.name} />,
+    };
 
     return (
         <SettingsPageLayout
@@ -139,24 +149,11 @@ export default function TeamSettingsPage() {
                 </>
             }
             titleClassName='flex items-center gap-2'
-            description={team.description || currentTab?.description}
-            tabs={items}
-            tab={currentTab?.id}
-            onTabChange={changeTab}
-            section={{
-                title: currentTab?.label,
-                description: currentTab?.description,
-            }}
+            description={team.description || 'Manage team details, members and access.'}
+            sections={items}
+            initialSection={search.tab}
         >
-            {currentTab?.id === 'members' ? (
-                <TeamMembersForm team={teamWithId} />
-            ) : currentTab?.id === 'access' ? (
-                <TeamAccessForm team={teamWithId} />
-            ) : currentTab?.id === 'history' ? (
-                <HistoryTable contentType='team' objectId={teamId} />
-            ) : (
-                <TeamForm team={teamWithId} />
-            )}
+            <SettingsSections items={items} content={sectionContent} />
         </SettingsPageLayout>
     );
 }

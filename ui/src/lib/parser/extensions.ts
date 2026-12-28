@@ -7,14 +7,7 @@ import type { MarkdownIt, Token } from 'markdown-it';
 type FileDownload = components['schemas']['FileDownload'];
 type FileReferenceWithNote = components['schemas']['FileReferenceWithNote'];
 
-/**
- * Creates a download path for a file. This path corresponds to the download endpoint in the backend.
- * The base URL (e.g. `http://localhost:8000`) is the same as the backend API's.
- *
- * @param file - File information
- * @param apiBaseUrl - Base URL of the backend
- * @returns Download link
- */
+/** `apiBaseUrl` includes the API path, e.g. `http://localhost:8000/api`. */
 const createDownloadPath = (
     file: FileReferenceWithNote,
     apiBaseUrl: string,
@@ -36,15 +29,7 @@ const fileIdFromDownloadPath = (href: string): string | null => {
     return match ? decodeURIComponent(match[1]!) : null;
 };
 
-/**
- * Prepends links to the top of the markdown content. This will not be visible in the preview.
- * These links correspond to the backend API download endpoints.
- *
- * @param mdContent - Markdown content
- * @param fileData - File data
- * @param apiBaseUrl - Base URL for creating download paths
- * @returns Markdown content with links prepended
- */
+/** The links are reference definitions, which the preview doesn't show. */
 const prependLinks = (
     mdContent: string,
     fileData: FileReferenceWithNote[],
@@ -279,7 +264,6 @@ export async function parseWithExtensions(
             attrs += ` title="${escapeHtml(title)}"`;
         }
 
-        // Add max-width styling to match RichEditor (40% max-width)
         attrs += ' style="max-width: 40%; cursor: default;"';
 
         return `<img ${attrs}>`;
@@ -288,17 +272,10 @@ export async function parseWithExtensions(
     const { data: metadata, content: body } = splitFrontMatter(mdContent);
     mdContent = body;
 
-    // Preprocess to preserve multiple consecutive empty lines
-    // Replace patterns of 3+ consecutive newlines (representing 2+ empty lines)
-    // with a pattern that markdown-it will preserve as separate paragraphs
-    // We use a zero-width space (\u200B) which is invisible but counts as content
+    // markdown-it drops extra blank lines: each blank line beyond the first becomes a
+    // zero-width-space paragraph, turned into <br> after rendering.
     const preprocessedContent = mdContent.replace(/\n\n\n+/g, (match) => {
-        // Count how many empty lines we have (number of newlines - 2)
-        // e.g., \n\n\n = 3 newlines = 1 empty line, \n\n\n\n = 4 newlines = 2 empty lines
         const emptyLineCount = match.length - 2;
-        // Replace with that many empty line markers, each as a separate paragraph
-        // Each empty line becomes: \n\n\u200B\n\n (paragraph with zero-width space)
-        // We need to preserve the initial \n\n and then add \u200B\n\n for each empty line
         return '\n\n' + '\u200B\n\n'.repeat(emptyLineCount);
     });
 
@@ -310,8 +287,6 @@ export async function parseWithExtensions(
     await processTokens(tokens);
     let html = md.renderer.render(tokens, md.options, env);
 
-    // Post-process HTML to convert zero-width space paragraphs to <br> tags
-    // This handles paragraphs that only contain zero-width spaces (our empty line markers)
     html = html.replace(/<p>\s*\u200B\s*<\/p>/g, '<p><br></p>');
 
     return { html, metadata };
@@ -325,7 +300,6 @@ export function parseWithExtensionsInline(md: MarkdownIt, mdContent: string): st
     const tokens = md.parse(mdContent, {});
     const plainText = extractPlainText(tokens);
 
-    // Clean up whitespace and return
     return plainText.trim().replace(/\s+/g, ' ');
 }
 
@@ -336,7 +310,6 @@ function extractPlainText(tokens: Token[]): string {
         const token = tokens[i];
         if (!token) continue;
 
-        // For inline tokens, extract their content
         if (token.type === 'inline' && token.children) {
             const inlineText = extractInlineText(token.children);
             if (inlineText) {
@@ -345,9 +318,7 @@ function extractPlainText(tokens: Token[]): string {
                 }
                 text += inlineText;
             }
-        }
-        // For block tokens that might have inline content
-        else if (token.children && token.children.length > 0) {
+        } else if (token.children && token.children.length > 0) {
             const childText = extractPlainText(token.children);
             if (childText) {
                 if (text && !text.endsWith(' ')) {
@@ -403,7 +374,6 @@ function extractInlineText(tokens: Token[]): string {
                 break;
         }
 
-        // Recursively process children if any
         if (token.children && token.children.length > 0) {
             text += extractInlineText(token.children);
         }

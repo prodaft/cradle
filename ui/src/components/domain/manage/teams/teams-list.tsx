@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import PageHeader from '@/components/base/page-header/page-header';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import {
@@ -28,11 +29,11 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { pluralize } from '@/lib/utils';
 import {
     ClockCounterClockwiseIcon,
     PencilIcon,
@@ -42,10 +43,11 @@ import {
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import AddTeamForm from './add-team-form';
+import { SEARCH_SCHEMA } from './teams-list-search-schema';
 
 type Team = components['schemas']['Team'];
 type TeamRow = Team & { id: string };
@@ -53,17 +55,21 @@ type TeamRow = Team & { id: string };
 export default function TeamsList() {
     useDockPanelTab({ title: 'Teams', icon: 'manage-teams' });
     const router = useRouter();
-    const location = useRouterState({ select: (state) => state.location });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.teams_page ?? 1) || 1;
-    const pageSize = Number(search?.teams_pagesize ?? 20) || 20;
-    const applied = ((search?.teams_search ?? '') as string).trim();
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
+    const created = searchState.dates.created;
 
     const { isAdmin } = useAuthState();
     const queryClient = useQueryClient();
     const [isAddOpen, setIsAddOpen] = useState(false);
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
-        usePageRowSelection([page, pageSize, applied]);
+        usePageRowSelection([page, pageSize, searchState]);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
 
@@ -72,11 +78,14 @@ export default function TeamsList() {
             query: {
                 page,
                 page_size: pageSize,
-                ...(applied ? { search: applied } : {}),
+                search: searchState.q,
+                created_at_gte: dayStartIso(created?.after),
+                created_at_lte: dayEndIso(created?.before),
             },
         },
     });
     const { data: teamsPage, isPending } = teamsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, teamsQuery);
 
     const rows = (teamsPage?.results ?? []) as TeamRow[];
 
@@ -116,24 +125,6 @@ export default function TeamsList() {
             });
         },
         [router],
-    );
-
-    const navigateSearch = useCallback(
-        (patch: Record<string, unknown>) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: { ...search, ...patch } as any,
-                replace: true,
-            });
-        },
-        [router, location.pathname, search],
-    );
-
-    const { goToPage, changePageSize } = useSearchParamPaging('teams');
-
-    const searchState = useMemo<SearchState>(
-        () => ({ q: applied || undefined, values: {}, dates: {} }),
-        [applied],
     );
 
     const columns = useMemo<DataTableColumnDef<TeamRow>[]>(
@@ -176,7 +167,7 @@ export default function TeamsList() {
                 header: 'Created At',
                 cell: ({ row }) => (
                     <div className='w-36'>
-                        {formatDateTime(row.original.created_at, '-')}
+                        <DateTime value={row.original.created_at} fallback='-' />
                     </div>
                 ),
                 enableSorting: false,
@@ -237,8 +228,8 @@ export default function TeamsList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: isAdmin,
         pageCount: Math.max(1, teamsPage?.total_pages ?? 1),
         rowCount: teamsPage?.count,
@@ -282,24 +273,21 @@ export default function TeamsList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(teamsQuery)}
+                            {...(outOfRange ? {} : tableLoadError(teamsQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             emptyMessage={
-                                applied ? 'No teams match your search' : 'No teams yet'
+                                searchState.q || created
+                                    ? 'No teams match your search'
+                                    : 'No teams yet'
                             }
                             onRowClick={(team) => openSettings(team.id)}
                             getRowHref={(team) => `/manage/teams/${team.id}`}
                         >
                             <SearchInput
-                                schema={FREE_TEXT_SCHEMA}
+                                schema={SEARCH_SCHEMA}
                                 value={searchState}
-                                onApply={(state) =>
-                                    navigateSearch({
-                                        teams_page: 1,
-                                        teams_search: state.q || undefined,
-                                    })
-                                }
+                                onApply={applySearch}
                                 placeholder='Search teams...'
                             />
                         </DataTable>

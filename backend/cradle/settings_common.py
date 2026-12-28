@@ -157,6 +157,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.exception_handler.custom_exception_handler",
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/minute",
+        "access_request": "20/hour",
     },
 }
 

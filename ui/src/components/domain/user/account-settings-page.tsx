@@ -1,13 +1,20 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSections,
+} from '@/components/base/settings-page-layout/settings-page-layout';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import {
     ClockCounterClockwiseIcon,
     PencilSimpleIcon,
     UserIcon,
+    WarningIcon,
 } from '@phosphor-icons/react';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { $api } from '@services/openapi/client';
+import { useSearch } from '@tanstack/react-router';
 import { Link, Lock, Palette } from 'lucide-react';
+import type { ReactNode } from 'react';
 import AccountAppearanceForm from './account-appearance-form';
+import AccountDangerZone from './account-danger-zone';
 import AccountEditorForm from './account-editor-form';
 import AccountOAuthList from './account-oauth-list';
 import AccountProfile from './account-profile';
@@ -43,7 +50,7 @@ const ACCOUNT_SETTINGS_ITEMS = [
         id: 'appearance',
         label: 'Appearance',
         icon: Palette,
-        description: 'Choose the color theme for this browser',
+        description: 'Color theme for this browser, and how dates are shown',
     },
     {
         id: 'editor',
@@ -51,9 +58,14 @@ const ACCOUNT_SETTINGS_ITEMS = [
         icon: PencilSimpleIcon,
         description: 'Configure editor behavior, templates, and snippets',
     },
+    {
+        id: 'danger-zone',
+        label: 'Danger zone',
+        icon: WarningIcon,
+        description: "Actions that can't be undone",
+        destructive: true,
+    },
 ];
-
-const defaultAccountSettingsTabId = ACCOUNT_SETTINGS_ITEMS[0]?.id ?? 'account';
 
 interface AccountSettingsProps {
     target?: string;
@@ -64,49 +76,37 @@ export default function AccountSettingsPage({ target = 'me' }: AccountSettingsPr
         title: target === 'me' ? 'Settings' : 'Account',
         icon: target === 'me' ? 'account-settings' : 'manage-users',
     });
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
     const search = useSearch({ from: '/_authenticated/settings' });
 
-    const tab = (search as any)?.tab ?? defaultAccountSettingsTabId;
+    const configQuery = $api.useQuery('get', '/auth/config/', undefined, {
+        select: (config) => config.oauth_methods,
+    });
+    const oauthMethods = configQuery.data ?? [];
 
-    const changeTab = (tabId: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...(search as any), tab: tabId },
-            replace: true,
-        });
+    const settingsItems = ACCOUNT_SETTINGS_ITEMS.filter(
+        (item) =>
+            (item.id !== 'oauth' || oauthMethods.length > 0) &&
+            (item.id !== 'appearance' || target === 'me'),
+    );
+
+    const sectionContent: Record<string, ReactNode> = {
+        account: <AccountProfile />,
+        security: <AccountSecurityActions target={target} />,
+        sessions: <ActiveSessions userId={target} />,
+        oauth: <AccountOAuthList target={target} oauthMethods={oauthMethods} />,
+        appearance: <AccountAppearanceForm />,
+        editor: <AccountEditorForm target={target} />,
+        'danger-zone': <AccountDangerZone target={target} />,
     };
-
-    const settingsItems =
-        target === 'me'
-            ? ACCOUNT_SETTINGS_ITEMS
-            : ACCOUNT_SETTINGS_ITEMS.filter((item) => item.id !== 'appearance');
-
-    const currentTab =
-        settingsItems.find((item) => item.id === tab) ??
-        settingsItems.find((item) => item.id === defaultAccountSettingsTabId);
 
     return (
         <SettingsPageLayout
             title='Settings'
             description='Manage your account settings and preferences.'
-            tabs={settingsItems}
-            tab={tab}
-            onTabChange={changeTab}
-            section={{
-                title: currentTab?.label || 'Settings',
-                description: currentTab?.description ?? '',
-            }}
+            sections={settingsItems}
+            initialSection={search.tab}
         >
-            {tab === 'account' && <AccountProfile />}
-            {tab === 'security' && <AccountSecurityActions target={target} />}
-            {tab === 'sessions' && <ActiveSessions userId={target} />}
-            {tab === 'oauth' && <AccountOAuthList target={target} />}
-            {tab === 'appearance' && target === 'me' && <AccountAppearanceForm />}
-            {tab === 'editor' && <AccountEditorForm target={target} />}
+            <SettingsSections items={settingsItems} content={sectionContent} />
         </SettingsPageLayout>
     );
 }

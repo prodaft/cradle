@@ -1,18 +1,18 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import TableSkeleton from '@/components/base/table-skeleton/table-skeleton';
 import { DataTable } from '@/components/custom/data-table/data-table';
 import { DataTableViewOptions } from '@/components/custom/data-table/data-table-view-options';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { usePagedSearch } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import {
     type DataTableColumnDef,
     type DataTableRow,
     tableLoadError,
 } from '@/lib/data-table';
-import { EMPTY_SEARCH_STATE } from '@/lib/search-query/search-schema';
-import { cn, formatDateTime, pluralize } from '@/lib/utils';
+import { cn, pluralize } from '@/lib/utils';
 import {
     CaretDownIcon,
     CubeIcon,
@@ -138,6 +138,7 @@ interface HistoryTableProps {
     renderActions?: (shown: Shown) => ReactNode;
     /** The note revision that is current, to mark the event that made it on the chain. */
     currentRevision?: string;
+    paramPrefix?: string;
 }
 
 /**
@@ -152,7 +153,13 @@ export default function HistoryTable({
     omitColumns,
     renderActions,
     currentRevision,
+    paramPrefix,
 }: HistoryTableProps) {
+    const searchSchema = username
+        ? USER_SCOPED_HISTORY_SEARCH_SCHEMA
+        : contentType && HAS_LINKED.has(contentType)
+          ? LINKED_HISTORY_SEARCH_SCHEMA
+          : HISTORY_SEARCH_SCHEMA;
     const {
         page,
         pageSize,
@@ -160,14 +167,13 @@ export default function HistoryTable({
         onPageSizeChange,
         applied: searchState,
         applySearch,
-    } = usePagedSearch();
+    } = useUrlPagedSearch({ schema: searchSchema, prefix: paramPrefix });
     const [expanded, setExpanded] = useState<ExpandedState>({});
     const ownNoun = contentType ? nounOf(contentType) : undefined;
 
     useEffect(() => {
-        applySearch(EMPTY_SEARCH_STATE);
         setExpanded({});
-    }, [contentType, objectId, username, applySearch]);
+    }, [contentType, objectId, username]);
 
     const query = useMemo(
         () =>
@@ -184,12 +190,31 @@ export default function HistoryTable({
         [page, pageSize, contentType, objectId, username, searchState],
     );
 
-    const historyQuery = $api.useQuery('get', '/history/', { params: { query } });
+    const historyQuery = $api.useQuery(
+        'get',
+        '/history/',
+        { params: { query } },
+        {
+            placeholderData: (previous, previousQuery) => {
+                const shown = (
+                    previousQuery?.queryKey[2] as
+                        { params: { query: HistoryListQuery } } | undefined
+                )?.params.query;
+                const sameScope =
+                    shown?.content_type === contentType &&
+                    shown?.object_id === objectId &&
+                    (!username || shown?.user === username);
+                return sameScope ? previous : undefined;
+            },
+        },
+    );
     const { data, isLoading, isPaused } = historyQuery;
+    const outOfRange = useInRangePage(page, onPageChange, historyQuery);
 
     const rows = useMemo(() => {
         const results = data?.results ?? [];
-        const lastPage = page >= (data?.total_pages || 1);
+        const shownPage = data?.page ?? 1;
+        const lastPage = shownPage >= (data?.total_pages || 1);
         return results.map((event, index): Row => {
             const src = event.src_event as Shown | null | undefined;
             const shown = src ?? (event as Shown);
@@ -200,11 +225,11 @@ export default function HistoryTable({
                 copied: !!src,
                 search: restrictedSearch(shown),
                 text: isDiff(shown.details) ? null : (shown.details ?? null),
-                above: page > 1 || index > 0,
+                above: shownPage > 1 || index > 0,
                 below: !lastPage || index < results.length - 1,
             };
         });
-    }, [data, page]);
+    }, [data]);
 
     const subjectless = !!omitColumns?.includes('subject');
 
@@ -334,7 +359,7 @@ export default function HistoryTable({
                             !subjectless && 'text-right',
                         )}
                     >
-                        {formatDateTime(row.original.event.created_at)}
+                        <DateTime value={row.original.event.created_at} />
                     </span>
                 ),
             },
@@ -347,7 +372,6 @@ export default function HistoryTable({
                 size: subjectless ? FIT : 120,
                 enableHiding: false,
                 cell: ({ row }) => {
-                    // Per-row controls sit right before the caret.
                     const actions = renderActions?.(row.original.shown);
                     if (!row.getCanExpand())
                         return actions ? (
@@ -428,8 +452,8 @@ export default function HistoryTable({
             {isPaused && <OfflineIndicator />}
             <DataTable
                 table={table}
-                {...tableLoadError(historyQuery)}
-                isLoading={isLoading}
+                {...(outOfRange ? {} : tableLoadError(historyQuery))}
+                isLoading={isLoading || outOfRange}
                 loadingPlaceholder={
                     <TableSkeleton
                         showToolbar={false}
@@ -446,13 +470,7 @@ export default function HistoryTable({
                 data-testid='history-table'
             >
                 <SearchInput
-                    schema={
-                        username
-                            ? USER_SCOPED_HISTORY_SEARCH_SCHEMA
-                            : contentType && HAS_LINKED.has(contentType)
-                              ? LINKED_HISTORY_SEARCH_SCHEMA
-                              : HISTORY_SEARCH_SCHEMA
-                    }
+                    schema={searchSchema}
                     value={searchState}
                     onApply={applySearch}
                     placeholder='Search history...'

@@ -57,7 +57,6 @@ export function parseMarkdownInline(mdContent: string | undefined): string | und
 
         return parseWithExtensionsInline(md, mdContent);
     } catch (error: any) {
-        // Handle network or authorization errors by returning undefined.
         if (
             error.code === 'ERR_NETWORK' ||
             (error.response && error.response.status === 401)

@@ -14,12 +14,11 @@ from core.exceptions import CoreErrorCodes
 from core.openapi import get_error_responses
 from entries.exceptions import EntriesErrorCodes
 from entries.lookup import get_entity
-from notifications.models import AccessGrantedNotification, MessageNotification
+from notifications.models import AccessGrantedNotification
 from teams.rules import can_set_user_access
 from user.exceptions import UserErrorCodes, UserNotFoundException
 from user.models import CradleUser
 
-from ..enums import ACCESS_RANK, AccessType
 from ..exceptions import AccessChangeNotAllowedException, AccessErrorCodes
 from ..models import Access
 from ..serializers import AccessSerializer
@@ -75,23 +74,6 @@ class UpdateAccess(APIView):
             Access.objects.update_or_create(
                 user=updated_user, entity=updated_entity, defaults={"access_type": access_type}
             )
-            after = Access.objects.effective_access_type(updated_user, updated_entity)
-
-            if after != before:
-                if after == AccessType.NONE:
-                    MessageNotification.objects.create(
-                        user=updated_user, message=f'Your access to "{updated_entity.name}" was removed.'
-                    )
-                elif ACCESS_RANK[after] > ACCESS_RANK[before]:
-                    AccessGrantedNotification.objects.create(
-                        user=updated_user,
-                        entity=updated_entity,
-                        message=f'Your access to "{updated_entity.name}" was changed to {after.label}.',
-                    )
-                else:
-                    MessageNotification.objects.create(
-                        user=updated_user,
-                        message=f'Your access to "{updated_entity.name}" was lowered to {after.label}.',
-                    )
+            AccessGrantedNotification.notify_change(updated_user, updated_entity, before)
 
         return Response({"access_type": access_type}, status=status.HTTP_200_OK)

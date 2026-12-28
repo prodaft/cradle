@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
     ActionBar,
@@ -18,7 +19,7 @@ import { usePageRowSelection } from '@/hooks/use-page-row-selection';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef, type tableLoadError } from '@/lib/data-table';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { pluralize } from '@/lib/utils';
 import { TrashIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -185,7 +186,9 @@ export default function DigestsTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
+                        <div className='w-36'>
+                            <DateTime value={item.created_at} />
+                        </div>
                     );
                 },
             },

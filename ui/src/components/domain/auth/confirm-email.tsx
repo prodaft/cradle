@@ -13,11 +13,6 @@ import { Spinner } from '@/components/ui/spinner';
 const STORAGE_KEY = 'confirm-email-result';
 const tokensInFlight = new Set<string>();
 
-/**
- * ConfirmEmail component.
- * Allows a user to confirm their email
- * On error, displays an error message.
- */
 export default function ConfirmEmail() {
     const router = useRouter();
     const { isLoggedIn } = useAuthActions();

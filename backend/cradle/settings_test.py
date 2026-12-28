@@ -7,7 +7,7 @@ SECRET_KEY = "django-insecure-0in+njnc5mjf3xuh$yjy+$s@78-!9rh$qjzv@aqw+*c$zh&d*&
 # Relax rate limiting in tests (tests run many requests in quick succession)
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,  # noqa: F405
-    "DEFAULT_THROTTLE_RATES": {"auth": "10000/minute"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10000/minute", "access_request": "10000/minute"},
 }
 
 DEBUG = True

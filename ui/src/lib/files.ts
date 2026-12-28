@@ -1,19 +1,7 @@
-/**
- * File upload and handling utilities
- */
-
 import { UserFacingError } from '@/lib/api';
 import bytes from 'bytes';
 
-/**
- * Upload a file to a presigned URL (e.g., MinIO)
- *
- * @param presignedUrl - The presigned URL for file upload
- * @param file - The file to upload
- * @param onProgress - Optional callback receiving the uploaded fraction (0..1)
- * @returns The response from the upload
- * @throws UserFacingError if the file upload fails
- */
+/** @throws UserFacingError if the upload fails */
 export async function uploadFile(
     presignedUrl: string,
     file: File,

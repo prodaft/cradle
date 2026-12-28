@@ -35,12 +35,6 @@ export function graphNodes(graph: components['schemas']['SubGraph']): Node[] {
     }));
 }
 
-/**
- * Filters nodes based on disabled types
- * @param nodes - All nodes in the graph
- * @param disabledTypes - Set of disabled node types
- * @returns Filtered nodes
- */
 function filterNodes<T extends Node>(nodes: T[], disabledTypes: Set<string>): T[] {
     if (!disabledTypes || disabledTypes.size === 0) {
         return nodes;
@@ -52,12 +46,6 @@ function filterNodes<T extends Node>(nodes: T[], disabledTypes: Set<string>): T[
     });
 }
 
-/**
- * Filters edges based on disabled types and available nodes
- * @param edges - All edges in the graph
- * @param filteredNodes - Filtered nodes array
- * @returns Filtered edges
- */
 function filterEdges<T extends Node, E extends GraphEdge>(
     edges: E[],
     filteredNodes: T[],
@@ -66,10 +54,8 @@ function filterEdges<T extends Node, E extends GraphEdge>(
         return [];
     }
 
-    // Create a set of visible node IDs for quick lookup
     const visibleNodeIds = new Set(filteredNodes.map((node) => node.id));
 
-    // Only keep edges where both source and target nodes are visible
     return edges.filter((edge) => {
         return (
             visibleNodeIds.has(String(edge.src)) && visibleNodeIds.has(String(edge.dst))

@@ -15,9 +15,6 @@ import { FunnelIcon, XIcon } from '@phosphor-icons/react';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import React, { Dispatch, SetStateAction, useMemo, useState } from 'react';
 
-/**
- * SearchFilterSection component props
- */
 interface SearchFilterSectionProps {
     subtypes: string[];
     selectedSubtypes: string[];
@@ -137,7 +134,6 @@ export default function SearchFilterSection({
                       })}
             </div>
 
-            {/* Right side: popover trigger + clear */}
             <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
                 <PopoverTrigger
                     render={

@@ -5,20 +5,16 @@ import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Button } from '@/components/ui/button';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { tableLoadError } from '@/lib/data-table';
-import {
-    sortFromUrl,
-    sortToOrderBy,
-    sortToUrl,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
+import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
 import { cn, pluralize } from '@/lib/utils';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { operations } from '@services/openapi/schema';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
-import { SEARCH_SCHEMA, validateSearchSchema } from './enrichment-list-search-schema';
+import { useMemo, useState } from 'react';
+import { SEARCH_SCHEMA } from './enrichment-list-search-schema';
 import EnrichmentTable from './enrichment-table';
 
 type ListQuery = NonNullable<operations['enrichments_list']['parameters']['query']>;
@@ -30,142 +26,46 @@ export interface EnrichmentListProps {
     entryId?: number;
 }
 
-interface ListParams {
-    title?: string;
-    status?: string;
-    user?: string;
-    sort_field?: string;
-    sort_direction?: 'asc' | 'desc';
-}
-
-function toSearchState(params: ListParams): SearchState {
-    return {
-        q: params.title || undefined,
-        values: {
-            ...(params.status ? { status: [params.status] } : {}),
-            ...(params.user ? { user: [params.user] } : {}),
-        },
-        dates: {},
-        sort: sortFromUrl(params.sort_field, params.sort_direction, SEARCH_SCHEMA),
-    };
-}
-
-function toListParams(state: SearchState): ListParams {
-    const sort = sortToUrl(state.sort, SEARCH_SCHEMA);
-    return {
-        title: state.q || undefined,
-        status: state.values.status?.[0],
-        user: state.values.user?.[0] || undefined,
-        sort_field: sort.field,
-        sort_direction: sort.direction,
-    };
-}
-
 export default function EnrichmentList({
     hidePageHeader = false,
     entryId,
 }: EnrichmentListProps = {}) {
     useDockPanelTab({ title: 'Enrichment', icon: 'enrichment' }, !hidePageHeader);
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false });
-    const isScoped = entryId != null;
-
     const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [scopedPage, setScopedPage] = useState(1);
-    const [scopedPageSize, setScopedPageSize] = useState(20);
-    const [scopedParams, setScopedParams] = useState<ListParams>({});
-
-    const params: ListParams = isScoped
-        ? scopedParams
-        : {
-              title: search.title as string | undefined,
-              status: search.status as string | undefined,
-              user: search.user as string | undefined,
-              sort_field: search.sort_field as string | undefined,
-              sort_direction: search.sort_direction as 'asc' | 'desc' | undefined,
-          };
-    const { title, status, user, sort_field, sort_direction } = params;
-    const activePage = isScoped ? scopedPage : Number(search.page ?? 1) || 1;
-    const pageSize = isScoped ? scopedPageSize : Number(search.pagesize) || 20;
-
-    const searchState = useMemo(
-        () =>
-            toSearchState({
-                title,
-                status,
-                user,
-                sort_field,
-                sort_direction,
-            }),
-        [title, status, user, sort_field, sort_direction],
-    );
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({ schema: SEARCH_SCHEMA });
 
     const listQuery = useMemo((): ListQuery => {
+        const { q, values, dates, sort } = searchState;
         return Object.fromEntries(
             Object.entries({
-                page: activePage,
+                page,
                 page_size: pageSize,
-                title: title || undefined,
-                user: user || undefined,
-                // Narrow the (already valid) status string to the API's enum type.
-                status: validateSearchSchema.shape.status.parse(status),
-                // Unknown sort fields (stale URLs) fall back to the default instead of a 400.
-                order_by:
-                    sortToOrderBy(searchState.sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY,
+                title: q,
+                user: values.user?.[0],
+                status: values.status?.[0],
+                created_at_gte: dayStartIso(dates.created?.after),
+                created_at_lte: dayEndIso(dates.created?.before),
+                order_by: sortToOrderBy(sort, SEARCH_SCHEMA) ?? DEFAULT_ORDER_BY,
                 ...(entryId != null ? { entry_id: String(entryId) } : {}),
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
-    }, [activePage, pageSize, title, user, status, searchState.sort, entryId]);
+    }, [page, pageSize, searchState, entryId]);
 
     const requestsQuery = $api.useQuery('get', '/enrichments/', {
         params: { query: listQuery },
     });
     const { data: requestsPage, isLoading, isPaused } = requestsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, requestsQuery);
 
     const rows = requestsPage?.results ?? [];
     const totalPages = requestsPage?.total_pages ?? 1;
-
-    const navigateSearch = useCallback(
-        (patch: Record<string, unknown>) => {
-            const next: Record<string, unknown> = { ...search, ...patch };
-            for (const key of Object.keys(next)) {
-                if (next[key] === undefined || next[key] === '') delete next[key];
-            }
-            router.navigate({
-                to: location.pathname as any,
-                search: next as any,
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
-
-    const goToPage = useCallback(
-        (target: number) => {
-            if (isScoped) {
-                setScopedPage(target);
-            } else {
-                navigateSearch({ page: target });
-            }
-        },
-        [isScoped, navigateSearch],
-    );
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            const next = toListParams(state);
-            if (isScoped) {
-                setScopedParams(next);
-                setScopedPage(1);
-            } else {
-                navigateSearch({ ...next, page: 1 });
-            }
-        },
-        [isScoped, navigateSearch],
-    );
 
     const rerunRequests = useBulkAction(
         async (id) => {
@@ -203,15 +103,6 @@ export default function EnrichmentList({
         },
     );
 
-    const changePageSize = (size: number) => {
-        if (isScoped) {
-            setScopedPageSize(size);
-            setScopedPage(1);
-        } else {
-            navigateSearch({ page: 1, pagesize: String(size) });
-        }
-    };
-
     return (
         <div className='w-full h-full'>
             {!hidePageHeader && (
@@ -246,14 +137,14 @@ export default function EnrichmentList({
 
                 <EnrichmentTable
                     rows={rows}
-                    isLoading={isLoading}
-                    loadError={tableLoadError(requestsQuery)}
-                    page={activePage}
+                    isLoading={isLoading || outOfRange}
+                    loadError={outOfRange ? undefined : tableLoadError(requestsQuery)}
+                    page={page}
                     totalPages={totalPages}
                     totalCount={requestsPage?.count}
-                    onPageChange={goToPage}
+                    onPageChange={onPageChange}
                     pageSize={pageSize}
-                    onPageSizeChange={changePageSize}
+                    onPageSizeChange={onPageSizeChange}
                     searchState={searchState}
                     onSearchApply={applySearch}
                     onDelete={deleteRequests.mutate}

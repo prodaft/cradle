@@ -26,33 +26,25 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
 import { invalidate, queryKeys } from '@/hooks/query';
-import { usePaging } from '@/hooks/use-paged-search';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import { SignOutIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
-import { type components, teamRoleEnumValues } from '@services/openapi/schema';
+import type { components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+    ROLE_LABELS,
+    ROLE_OPTIONS,
+    TEAM_MEMBERS_PARAM_PREFIX,
+    TEAM_MEMBERS_SEARCH_SCHEMA,
+} from './team-settings-search-schema';
 
 type Team = components['schemas']['Team'];
 type TeamMember = components['schemas']['TeamMember'];
 type TeamRole = components['schemas']['TeamRoleEnum'];
-
-const ROLE_LABELS = {
-    lead: 'Lead',
-    member: 'Member',
-} satisfies Record<TeamRole, string>;
-
-const ROLE_OPTIONS = teamRoleEnumValues.map((value) => ({
-    value,
-    label: ROLE_LABELS[value],
-}));
 
 interface TeamMembersFormProps {
     team: Team & { id: string };
@@ -61,24 +53,10 @@ interface TeamMembersFormProps {
 export default function TeamMembersForm({ team }: TeamMembersFormProps) {
     const { isAdmin, userId } = useAuthState();
     const canManage = !!team.can_manage;
-    const paging = usePaging();
-    const { onPageChange: setPage } = paging;
-    const [appliedSearch, setAppliedSearch] = useState('');
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
-    );
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            setAppliedSearch(state.q ?? '');
-            setPage(1);
-        },
-        [setPage],
-    );
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: TEAM_MEMBERS_SEARCH_SCHEMA,
+        prefix: TEAM_MEMBERS_PARAM_PREFIX,
+    });
     const [selected, setSelected] = useState<ComboboxOption | null>(null);
     const [newRole, setNewRole] = useState<TeamRole>('member');
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -95,11 +73,13 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
             query: {
                 page: paging.page,
                 page_size: paging.pageSize,
-                ...(appliedSearch ? { search: appliedSearch } : {}),
+                search: applied.q,
+                role: applied.values.role?.[0] as TeamRole | undefined,
             },
         },
     });
     const { data: membersPage, isPending, isFetching } = membersQuery;
+    const outOfRange = useInRangePage(paging.page, paging.onPageChange, membersQuery);
 
     const invalidateOnChange = [
         ...invalidate(...queryKeys.teams.all()),
@@ -386,19 +366,19 @@ export default function TeamMembersForm({ team }: TeamMembersFormProps) {
             </Dialog>
             <DataTable
                 table={table}
-                {...tableLoadError(membersQuery)}
+                {...(outOfRange ? {} : tableLoadError(membersQuery))}
                 density='compact'
-                isLoading={isPending}
+                isLoading={isPending || outOfRange}
                 emptyMessage={
-                    appliedSearch
+                    applied.q || applied.values.role
                         ? 'No members match your search'
                         : 'This team has no members yet'
                 }
                 showPagination={(membersPage?.count ?? 0) > 0 || isFetching}
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={TEAM_MEMBERS_SEARCH_SCHEMA}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search members...'
                 />

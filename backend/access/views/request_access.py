@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.openapi import get_error_responses
+from core.throttling import AccessRequestRateThrottle
 from entries.exceptions import EntityNotFoundException, EntriesErrorCodes
 from entries.models import Entry
 from notifications.models import AccessRequestNotification
@@ -26,6 +27,8 @@ class AccessRequestView(APIView):
     A repeat of a request that is still unread answers like the first one, so it reveals nothing about earlier
     requests, such as a restricted note's hidden entities.
     """
+
+    throttle_classes = [AccessRequestRateThrottle]
 
     def send_request(
         self,

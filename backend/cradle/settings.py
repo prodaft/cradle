@@ -14,6 +14,7 @@ env.read_env()  # Read environment variables from a .env file if present
 
 sentry_sdk.init(
     dsn=env.str("SENTRY_DSN", ""),
+    environment=env.str("SENTRY_ENVIRONMENT", "") or "production",
     traces_sample_rate=1.0,
 )
 

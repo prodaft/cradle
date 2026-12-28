@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import { StatusTag } from '@/components/base/status-icon/status-tag';
 import {
@@ -17,7 +18,7 @@ import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
 import { type DataTableColumnDef, type tableLoadError } from '@/lib/data-table';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { pluralize } from '@/lib/utils';
 import { ArrowsClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
 import type { components } from '@services/openapi/schema';
 import { useRouter } from '@tanstack/react-router';
@@ -144,7 +145,9 @@ export default function EnrichmentTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-40'>{formatDateTime(item.created_at)}</div>
+                        <div className='w-40'>
+                            <DateTime value={item.created_at} />
+                        </div>
                     );
                 },
             },

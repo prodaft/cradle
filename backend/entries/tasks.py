@@ -4,7 +4,6 @@ from celery import chord, group, shared_task
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection, transaction
-from django.db.models import Q
 
 from core.decorators import debounce_task, distributed_lock
 from intelio.tasks import propagate_acvec_digest, propagate_acvec_enrich
@@ -43,11 +42,12 @@ def update_accesses(entry_id, propagate_inline=False):
         note_model.objects.bulk_update(update_notes, ["access_vector"])
 
     alias_relations = list(
-        Relation.objects.filter(
-            Q(e1=entry) | Q(e2=entry),
+        Relation.objects.involving([entry])
+        .filter(
             reason=RelationReason.ALIAS,
             content_type=ContentType.objects.get_for_model(Entry),
-        ).select_related("e1__entry_class", "e2__entry_class")
+        )
+        .select_related("e1__entry_class", "e2__entry_class")
     )
     for relation in alias_relations:
         relation.access_vector = Relation.alias_acvec(relation.e1, relation.e2)

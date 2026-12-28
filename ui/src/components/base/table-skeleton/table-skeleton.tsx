@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils';
 import React from 'react';
 
 interface TableSkeletonProps {
-    /** Number of skeleton rows */
     rows?: number;
     /** Number of columns (cell widths alternate) */
     columns?: number;

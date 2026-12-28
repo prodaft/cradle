@@ -42,7 +42,7 @@ class LspEntryClasses(APIView):
 
     def get(self, request: Request) -> Response:
         """Return entry classes grouped by subtype, excluding internal classes."""
-        queryset = EntryClass.objects.filter(~Q(subtype__in=INTERNAL_SUBTYPES))
+        queryset = EntryClass.objects.non_virtual()
         serializer = LspEntryClassSerializer(queryset, many=True)
         grouped_data = {item["subtype"]: item for item in serializer.data}
         return Response({"entry_classes": grouped_data}, status=status.HTTP_200_OK)
@@ -102,10 +102,7 @@ class CompletionTrie(APIView):
                 status=status.HTTP_200_OK,
             )
 
-        classes = EntryClass.objects.filter(
-            ~Q(subtype__in=INTERNAL_SUBTYPES),
-            Q(type=EntryType.ENTITY) | ~Q(options=""),
-        )
+        classes = EntryClass.objects.non_virtual().filter(Q(type=EntryType.ENTITY) | ~Q(options=""))
         return Response(
             get_lsp_pack(user, classes, prefix or ""),
             status=status.HTTP_200_OK,

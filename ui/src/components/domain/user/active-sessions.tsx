@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import TableActionsButton from '@/components/base/table-actions-button/table-actions-button';
 import {
@@ -18,60 +19,48 @@ import { useAuthActions } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkAction } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    sortToOrderBy,
-    type SearchSchema,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { sortToOrderBy } from '@/lib/search-query/search-schema';
+import { pluralize } from '@/lib/utils';
 import { TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
+
+import { SESSIONS_SEARCH_SCHEMA } from './active-sessions-search-schema';
 
 interface ActiveSessionsProps {
     userId: string;
+    paramPrefix?: string;
 }
-
-const SEARCH_SCHEMA: SearchSchema = {
-    sortFields: [
-        { value: 'device_info', label: 'Device' },
-        { value: 'ip_address', label: 'IP address' },
-        { value: 'created', label: 'Created', api: 'created_at' },
-        { value: 'last_activity', label: 'Last activity', api: 'last_activity_at' },
-        { value: 'expires_at', label: 'Expires' },
-    ],
-};
 
 const formatDeviceInfo = (deviceInfo: string | null): string => {
     if (!deviceInfo) return 'Unknown device';
     return deviceInfo.length > 50 ? deviceInfo.substring(0, 50) + '...' : deviceInfo;
 };
 
-/**
- * ActiveSessions component - Displays and manages active user sessions
- */
-export default function ActiveSessions({ userId }: ActiveSessionsProps) {
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
+export default function ActiveSessions({ userId, paramPrefix }: ActiveSessionsProps) {
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch({
+        schema: SESSIONS_SEARCH_SCHEMA,
+        prefix: paramPrefix,
+        defaultPageSize: 10,
     });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.sessions_page ?? 1) || 1;
-    const pageSize = Number(search?.sessions_pagesize ?? 10) || 10;
-
-    const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH_STATE);
     const [isRevokeOpen, setIsRevokeOpen] = useState(false);
     const [pendingRevokeIds, setPendingRevokeIds] = useState<string[]>([]);
     const { logOut } = useAuthActions();
 
     const listQuery = useMemo(() => {
         const { q, sort } = searchState;
-        const orderBy = sortToOrderBy(sort, SEARCH_SCHEMA);
+        const orderBy = sortToOrderBy(sort, SESSIONS_SEARCH_SCHEMA);
         return {
             page,
             page_size: pageSize,
@@ -89,6 +78,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         },
     });
     const { data: sessions, isPending } = sessionsQuery;
+    const outOfRange = useInRangePage(page, onPageChange, sessionsQuery);
     type SessionRow = components['schemas']['UserSession'];
     const rows: SessionRow[] = useMemo(() => sessions?.results ?? [], [sessions]);
 
@@ -125,43 +115,6 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
     }, []);
 
     const totalPages = Math.max(1, sessions?.total_pages ?? 1);
-
-    const goTo = useCallback(
-        (target: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: ((prev: any) => ({
-                    ...prev,
-                    sessions_page: String(target),
-                })) as any,
-                replace: true,
-            });
-        },
-        [router, location.pathname],
-    );
-
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            setSearchState(state);
-            goTo(1);
-        },
-        [goTo],
-    );
-
-    const changePageSize = useCallback(
-        (size: number) => {
-            router.navigate({
-                to: location.pathname as any,
-                search: {
-                    ...search,
-                    sessions_pagesize: String(size),
-                    sessions_page: '1',
-                },
-                replace: true,
-            });
-        },
-        [search, router, location.pathname],
-    );
 
     const columns = useMemo<DataTableColumnDef<SessionRow>[]>(
         () => [
@@ -211,7 +164,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDateTime(item.created_at, '')}
+                            <DateTime value={item.created_at} fallback='' />
                         </span>
                     );
                 },
@@ -226,7 +179,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDateTime(item.last_activity_at, '')}
+                            <DateTime value={item.last_activity_at} fallback='' />
                         </span>
                     );
                 },
@@ -241,7 +194,7 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
                     const item = row.original;
                     return (
                         <span className='text-sm text-muted-foreground'>
-                            {formatDateTime(item.expires_at, '')}
+                            <DateTime value={item.expires_at} fallback='' />
                         </span>
                     );
                 },
@@ -289,8 +242,8 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goTo,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         enableRowSelection: true,
         pageCount: totalPages,
         rowCount: sessions?.count,
@@ -305,12 +258,12 @@ export default function ActiveSessions({ userId }: ActiveSessionsProps) {
         <div className='w-full space-y-4'>
             <DataTable
                 table={table}
-                {...tableLoadError(sessionsQuery)}
+                {...(outOfRange ? {} : tableLoadError(sessionsQuery))}
                 showViewOptions
-                isLoading={isPending}
+                isLoading={isPending || outOfRange}
             >
                 <SearchInput
-                    schema={SEARCH_SCHEMA}
+                    schema={SESSIONS_SEARCH_SCHEMA}
                     value={searchState}
                     onApply={applySearch}
                     placeholder='Search device or IP... (sort:-last_activity)'

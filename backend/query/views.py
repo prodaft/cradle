@@ -47,8 +47,6 @@ def _get_accessible_entries(user):
     },
 )
 class EntryListQuery(ListAPIView):
-    """List entries with filters (type, subtype, name, search, referenced_in)."""
-
     authentication_classes = API_KEY_AUTHENTICATION_CLASSES
 
     serializer_class = EntryResponseSerializer

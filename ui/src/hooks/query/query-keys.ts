@@ -22,7 +22,6 @@ export const invalidate = (...keys: readonly QueryKey[]) =>
     keys.map((queryKey) => ({ queryKey }));
 
 export const queryKeys = {
-    // Notes
     notes: {
         apiList: () => apiKey('/notes/'),
         apiDetail: (id: string) =>
@@ -33,30 +32,25 @@ export const queryKeys = {
         apiDetails: () => apiKey('/notes/{note_id}/'),
     },
 
-    // Reports
     reports: {
         lists: () => apiKey('/reports/'),
     },
 
-    // Report templates
     reportTemplates: {
         list: () => apiKey('/reports/templates/'),
         details: () => apiKey('/reports/templates/{template_id}/'),
         previews: () => apiKey('/reports/templates/{template_id}/preview/'),
     },
 
-    // Files
     files: {
         apiList: () => apiKey('/files/'),
         apiDetails: () => apiKey('/files/{file_id}/'),
     },
 
-    // Type mappings
     typeMappings: {
         list: () => apiKey('/mappings/'),
     },
 
-    // Enrichment
     enrichment: {
         enrichers: {
             list: () => apiKey('/enrichers/'),
@@ -69,7 +63,6 @@ export const queryKeys = {
         relations: () => apiKey('/enrichments/{enrichment_id}/relations/'),
     },
 
-    // Knowledge Graph
     knowledgeGraph: {
         full: () => [...apiKey('/knowledge-graph/'), 'full'] as const,
         all: () =>
@@ -81,7 +74,6 @@ export const queryKeys = {
             ] as const,
     },
 
-    // Users
     users: {
         apiList: () => apiKey('/users/'),
         apiDetails: () => apiKey('/users/{user_id}/'),
@@ -107,7 +99,6 @@ export const queryKeys = {
                   ] as const),
     },
 
-    // Entities
     entities: {
         lists: () => apiKey('/query/'),
         stream: () => apiKey('/entities/stream/'),
@@ -151,7 +142,6 @@ export const queryKeys = {
         lists: () => apiKey('/teams/'),
     },
 
-    // Entry Classes
     entryClasses: {
         apiList: () => apiKey('/entry-classes/'),
         stream: () => apiKey('/entry-classes/stream/'),
@@ -162,19 +152,16 @@ export const queryKeys = {
             ] as const,
     },
 
-    // Management
     management: {
         settings: () => apiKey('/management/settings/'),
     },
 
-    // Notifications
     notifications: {
         unreadCount: () => apiKey('/notifications/unread-count/'),
         all: () =>
             [apiKey('/notifications/'), queryKeys.notifications.unreadCount()] as const,
     },
 
-    // Digests
     digests: {
         all: () =>
             [

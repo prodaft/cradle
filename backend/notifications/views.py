@@ -17,15 +17,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from access.enums import AccessType
+from access.exceptions import AccessChangeNotAllowedException, AccessErrorCodes
+from access.models import Access
 from core.exceptions import CoreErrorCodes
 from core.openapi import PAGINATION_ERRORS, get_error_responses, pagination_parameters
 from core.pagination import TotalPagesPagination
 from core.validators import validate_bool_param
+from teams.rules import can_set_user_access
 from user.models import CradleUser
 
-from .exceptions import NotificationErrorCodes, NotificationNotFoundException
+from .exceptions import NotificationErrorCodes
+from .lookup import get_own_access_request, get_own_notification
 from .managers import UNREAD
-from .models import MessageNotification
+from .models import AccessRequestNotification, MessageNotification
 from .serializers import (
     AccessGrantedNotificationSerializer,
     AccessRequestNotificationSerializer,
@@ -33,6 +38,7 @@ from .serializers import (
     DigestErrorNotificationSerializer,
     EnrichmentCompleteNotificationSerializer,
     EnrichmentErrorNotificationSerializer,
+    GrantAccessSerializer,
     MessageNotificationSerializer,
     NewUserNotificationSerializer,
     NoteSharedNotificationSerializer,
@@ -43,14 +49,6 @@ from .serializers import (
     UnreadNotificationsSerializer,
     UpdateNotificationSerializer,
 )
-
-
-def _get_notification_or_404(user: CradleUser, notification_id: UUID) -> MessageNotification:
-    """Fetch notification by id and user, or raise NotificationNotFoundException."""
-    try:
-        return MessageNotification.objects.get(id=notification_id, user=user)
-    except MessageNotification.DoesNotExist:
-        raise NotificationNotFoundException(detail="That notification could not be found.")
 
 
 @extend_schema_view(
@@ -123,7 +121,7 @@ class NotificationList(APIView):
             qs = qs.unread()
 
         notifications = (
-            qs.select_related("new_user")
+            qs.select_related("new_user", "requesting_user", "entity", "denied_by")
             .annotate(
                 is_unread_status=Case(
                     When(UNREAD, then=True),
@@ -135,7 +133,9 @@ class NotificationList(APIView):
 
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(notifications, request)
-        serializer = NotificationSerializer(page, many=True)
+        access_requests = [n for n in page if isinstance(n, AccessRequestNotification)]
+        requester_access = Access.objects.effective_access_types((n.requesting_user, n.entity) for n in access_requests)
+        serializer = NotificationSerializer(page, many=True, context={"requester_access": requester_access})
         return paginator.get_paginated_response(serializer.data)
 
 
@@ -156,11 +156,76 @@ class NotificationDetail(APIView):
     )
     def patch(self, request: Request, notification_id: UUID) -> Response:
         """Update notification read/unread status."""
-        notification = _get_notification_or_404(cast(CradleUser, request.user), notification_id)
+        notification = get_own_notification(cast(CradleUser, request.user), notification_id)
         serializer = UpdateNotificationSerializer(notification, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             serializer.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        summary="Grant access request",
+        description=(
+            "Gives the requesting user of this access request notification direct access to its entity. It only "
+            "raises access: when the user already has that access or more, nothing changes and the response is 409. "
+            "The same rules apply as for setting a user's access to the entity."
+        ),
+        request=GrantAccessSerializer,
+        responses={
+            204: {"description": "Access granted"},
+            **get_error_responses(
+                NotificationErrorCodes.NOTIFICATION_NOT_FOUND,
+                AccessErrorCodes.ACCESS_CHANGE_NOT_ALLOWED,
+                AccessErrorCodes.ACCESS_ALREADY_GRANTED,
+                include_validation_error=True,
+            ),
+        },
+    )
+)
+class NotificationGrantAccess(APIView):
+    def post(self, request: Request, notification_id: UUID) -> Response:
+        user = cast(CradleUser, request.user)
+        notification = get_own_access_request(user, notification_id)
+        serializer = GrantAccessSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        access_type = serializer.validated_data["access_type"]
+        if not can_set_user_access(user, notification.requesting_user, notification.entity, access_type):
+            raise AccessChangeNotAllowedException(
+                detail="You do not have permission to change this user's access for this entity."
+            )
+        notification.grant(access_type)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        summary="Deny access request",
+        description=(
+            "Denies the access request this notification is about, for everyone it was sent to, and tells the "
+            "requesting user. Anyone who may grant the requester read access to the entity may deny it. Denying a "
+            "request that is already denied changes nothing; a requester who has the access they asked for by now "
+            "cannot be denied. The requester may ask again later."
+        ),
+        request=None,
+        responses={
+            204: {"description": "Access request denied"},
+            **get_error_responses(
+                NotificationErrorCodes.NOTIFICATION_NOT_FOUND,
+                AccessErrorCodes.ACCESS_CHANGE_NOT_ALLOWED,
+                AccessErrorCodes.ACCESS_ALREADY_GRANTED,
+            ),
+        },
+    )
+)
+class NotificationDenyAccess(APIView):
+    def post(self, request: Request, notification_id: UUID) -> Response:
+        user = cast(CradleUser, request.user)
+        notification = get_own_access_request(user, notification_id)
+        if not can_set_user_access(user, notification.requesting_user, notification.entity, AccessType.READ):
+            raise AccessChangeNotAllowedException(detail="You do not have permission to deny this access request.")
+        notification.deny(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

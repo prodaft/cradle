@@ -64,10 +64,6 @@ export const ActionBarButton = memo(function ActionBarButton({
 
 interface ActionBarSearchProps {
     placeholder: string;
-    /**
-     * Controlled value (optional). If provided, the input will sync to it.
-     * Keep this stable to avoid unnecessary re-renders.
-     */
     value?: string;
     /** Initial value for uncontrolled mode. */
     initialValue?: string;
@@ -77,7 +73,7 @@ interface ActionBarSearchProps {
     onDebouncedChange?: (value: string) => void;
     /** Called on every change, before debouncing. */
     onValueChange?: (value: string) => void;
-    /** Called immediately when user submits (Enter / search button). */
+    /** Called immediately when the user presses Enter. */
     onSubmit?: (value: string) => void;
     /** Called when the input becomes empty after user input. */
     onClear?: () => void;

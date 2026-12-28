@@ -1,10 +1,8 @@
+import { validateSearchSchema } from '@/components/domain/manage/entities/entity-settings-search-schema';
 import { createFileRoute } from '@tanstack/react-router';
-import * as z from 'zod';
 
 export const Route = createFileRoute(
     '/_authenticated/manage/_manage-auth/entities/$id',
 )({
-    validateSearch: z.object({
-        tab: z.string().optional(),
-    }),
+    validateSearch: validateSearchSchema,
 });

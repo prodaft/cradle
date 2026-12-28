@@ -38,14 +38,18 @@ export default function DashboardLayout({
     children,
 }: DashboardLayoutProps) {
     const router = useRouter();
-    const search = useSearch({ strict: false });
+    const heading = useSearch({
+        strict: false,
+        select: (search) => search.heading as string | undefined,
+    });
     const pathname = useRouterState({ select: (state) => state.location.pathname });
     const dashboard = useRef<HTMLDivElement>(null);
 
+    // Tabs share the bare table params (`page`, `search`…), so a new tab starts without them.
     const changeTab = (tabId: string) => {
         router.navigate({
             to: pathname as any,
-            search: { ...(search as any), tab: tabId },
+            search: { heading, tab: tabId } as any,
             replace: true,
         });
     };

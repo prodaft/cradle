@@ -1,4 +1,5 @@
 import { ActionBarButton } from '@/components/base/action-bar-controls/action-bar-controls';
+import { DateTime } from '@/components/base/date-time/date-time';
 import PreviewTip from '@/components/base/preview/preview-tip';
 import { SearchInput } from '@/components/base/search-input/search-input';
 import type { StatusType } from '@/components/base/status-icon/status-icon';
@@ -31,7 +32,7 @@ import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys } from '@/hooks/query';
 import { useBulkAction, useBulkDelete } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { truncateText } from '@/lib/dashboard';
 import {
@@ -40,9 +41,8 @@ import {
     tableLoadError,
 } from '@/lib/data-table';
 import { parseMarkdownInline } from '@/lib/parser/parse';
-import { dayEndIso, dayStartIso } from '@/lib/search-query/dates';
 import type { SearchState } from '@/lib/search-query/search-schema';
-import { formatDateTime, pluralize } from '@/lib/utils';
+import { pluralize } from '@/lib/utils';
 import {
     ArrowClockwiseIcon,
     DotsThreeIcon,
@@ -55,14 +55,13 @@ import {
 } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components, operations } from '@services/openapi/schema';
-import { useRouter, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { type CellContext, flexRender } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NotePreviewContent } from './note-preview-content';
 import {
     NOTES_SEARCH_SCHEMA,
     NOTES_SEARCH_SCHEMA_NO_FLEETING,
-    orderByFromUrl,
 } from './notes-list-search-schema';
 import { useRequestNoteAccess } from './use-request-note-access';
 
@@ -135,17 +134,9 @@ type OptimizedEntryResponse = components['schemas']['OptimizedEntryResponse'];
 
 type ListQuery = NonNullable<operations['notes_list']['parameters']['query']>;
 
-/**
- * Props for `NotesTable`: fields sent to GET `/notes/` plus URL-scoped keys
- * not present on the generated `notes_list` operation (until OpenAPI is updated).
- */
 export type NotesTableQueryInput = Partial<Omit<ListQuery, 'linked_to'>> & {
     linked_to?: number | string;
     linked_to_exact_match?: boolean;
-    created_date_from?: string;
-    created_date_to?: string;
-    updated_date_from?: string;
-    updated_date_to?: string;
 };
 
 interface SearchField {
@@ -153,8 +144,16 @@ interface SearchField {
     onApply: (state: SearchState) => void;
 }
 
+interface Paging {
+    page: number;
+    pageSize: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+}
+
 interface NotesTableProps {
     scope: NotesTableQueryInput | null;
+    paging: Paging;
     hideFleetingNotes?: boolean;
     hideActionBar?: boolean;
     search?: SearchField | null;
@@ -164,6 +163,7 @@ interface NotesTableProps {
 
 export default function NotesTable({
     scope,
+    paging,
     hideFleetingNotes = false,
     hideActionBar = false,
     search: searchField = null,
@@ -171,10 +171,8 @@ export default function NotesTable({
     onCount = null,
 }: NotesTableProps) {
     const router = useRouter();
-    const search = useSearch({ strict: false }) as any;
     const { isAdmin } = useAuthState();
-    const page = Number(search?.notes_page ?? 1) || 1;
-    const orderBy = orderByFromUrl(search ?? {});
+    const { page, pageSize, onPageChange } = paging;
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
     const [isReportOpen, setIsReportOpen] = useState(false);
@@ -188,7 +186,6 @@ export default function NotesTable({
     const [isRelinkOpen, setIsRelinkOpen] = useState(false);
     const [pendingRelinkIds, setPendingRelinkIds] = useState<string[]>([]);
 
-    const pageSize = Number(search?.notes_pagesize ?? 20) || 20;
     const containerRef = useRef<HTMLDivElement>(null);
 
     const listQuery = useMemo((): ListQuery | null => {
@@ -207,7 +204,7 @@ export default function NotesTable({
             Object.entries({
                 page,
                 page_size: pageSize,
-                order_by: orderBy,
+                order_by: scope.order_by,
                 linked_to:
                     scope.linked_to != null ? String(scope.linked_to) : undefined,
                 file: scope.file,
@@ -217,18 +214,14 @@ export default function NotesTable({
                 author: scope.author,
                 editor: scope.editor,
                 references: scope.references,
-                created_at_gte:
-                    dayStartIso(scope.created_date_from) ?? scope.created_at_gte,
-                created_at_lte:
-                    dayEndIso(scope.created_date_to) ?? scope.created_at_lte,
-                updated_at_gte:
-                    dayStartIso(scope.updated_date_from) ?? scope.updated_at_gte,
-                updated_at_lte:
-                    dayEndIso(scope.updated_date_to) ?? scope.updated_at_lte,
+                created_at_gte: scope.created_at_gte,
+                created_at_lte: scope.created_at_lte,
+                updated_at_gte: scope.updated_at_gte,
+                updated_at_lte: scope.updated_at_lte,
                 truncate: scope.truncate,
             }).filter(([, v]) => v !== undefined),
         ) as ListQuery;
-    }, [page, pageSize, scope, hideFleetingNotes, orderBy]);
+    }, [page, pageSize, scope, hideFleetingNotes]);
     const { rowSelection, setRowSelection, checkedIds, clearSelection } =
         usePageRowSelection(listQuery);
 
@@ -239,6 +232,7 @@ export default function NotesTable({
         { enabled: scope != null && listQuery != null },
     );
     const { data: notesData, isLoading, isPaused } = notesQuery;
+    const outOfRange = useInRangePage(page, onPageChange, notesQuery);
 
     const rows = useMemo(() => notesData?.results ?? [], [notesData]);
     const totalPages = notesData?.total_pages || 1;
@@ -249,8 +243,6 @@ export default function NotesTable({
             onCount({ current: rows.length, total: totalCount });
         }
     }, [rows.length, totalCount, onCount]);
-
-    const { goToPage, changePageSize } = useSearchParamPaging('notes');
 
     const relinkNotes = useBulkAction(
         async (id) => {
@@ -420,7 +412,9 @@ export default function NotesTable({
                 cell: ({ row }) => {
                     const item = row.original;
                     return (
-                        <div className='w-36'>{formatDateTime(item.created_at)}</div>
+                        <div className='w-36'>
+                            <DateTime value={item.created_at} />
+                        </div>
                     );
                 },
             },
@@ -435,7 +429,7 @@ export default function NotesTable({
                     const item = row.original;
                     return (
                         <div className='w-36'>
-                            {formatDateTime(item.updated_at, '-')}
+                            <DateTime value={item.updated_at} fallback='-' />
                         </div>
                     );
                 },
@@ -594,10 +588,7 @@ export default function NotesTable({
         },
         getRowId: (row, index) => String(row.id ?? index),
         onRowSelectionChange: setRowSelection,
-        page,
-        pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        ...paging,
         enableRowSelection: (row) => row.original.accessible,
         pageCount: totalPages,
         rowCount: notesData?.count,
@@ -658,9 +649,9 @@ export default function NotesTable({
                 <div className='grid grid-cols-1 gap-2'>
                     <DataTable
                         table={table}
-                        {...tableLoadError(notesQuery)}
+                        {...(outOfRange ? {} : tableLoadError(notesQuery))}
                         showViewOptions
-                        isLoading={isLoading}
+                        isLoading={isLoading || outOfRange}
                         onRowClick={(item) =>
                             router.navigate({ to: `/notes/${item.id}` as any })
                         }

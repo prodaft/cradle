@@ -28,21 +28,21 @@ import {
 import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthState } from '@/hooks/auth/use-auth';
-import { invalidate, queryKeys } from '@/hooks/query';
-import { usePaging } from '@/hooks/use-paged-search';
+import { invalidate, queryKeys, useNdjsonQuery } from '@/hooks/query';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { tableLoadError, type DataTableColumnDef } from '@/lib/data-table';
-import {
-    EMPTY_SEARCH_STATE,
-    FREE_TEXT_SCHEMA,
-    type SearchState,
-} from '@/lib/search-query/search-schema';
 import { PlusIcon, ShieldPlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+    TEAM_ACCESS_PARAM_PREFIX,
+    teamAccessSearchSchema,
+} from './team-settings-search-schema';
 
 type Team = components['schemas']['Team'];
 type TeamAccess = components['schemas']['TeamAccess'];
@@ -59,24 +59,19 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
     const queryClient = useQueryClient();
     const { isManager } = useAuthState();
     const canManage = !!team.can_manage;
-    const paging = usePaging();
-    const { onPageChange: setPage } = paging;
-    const [appliedSearch, setAppliedSearch] = useState('');
-
-    const searchState = useMemo<SearchState>(
-        () =>
-            appliedSearch
-                ? { ...EMPTY_SEARCH_STATE, q: appliedSearch }
-                : EMPTY_SEARCH_STATE,
-        [appliedSearch],
+    const { data: entityClasses } = useNdjsonQuery({
+        path: '/entry-classes/stream/',
+        params: { query: { type: 'entity' } },
+        staleTime: 5 * 60_000,
+    });
+    const searchSchema = useMemo(
+        () => teamAccessSearchSchema((entityClasses ?? []).map((c) => c.subtype)),
+        [entityClasses],
     );
-    const applySearch = useCallback(
-        (state: SearchState) => {
-            setAppliedSearch(state.q ?? '');
-            setPage(1);
-        },
-        [setPage],
-    );
+    const { applied, applySearch, ...paging } = useUrlPagedSearch({
+        schema: searchSchema,
+        prefix: TEAM_ACCESS_PARAM_PREFIX,
+    });
     const [selected, setSelected] = useState<ComboboxOption | null>(null);
     const [newAccess, setNewAccess] = useState<AccessLevel>('read');
     const [isGrantOpen, setIsGrantOpen] = useState(false);
@@ -105,11 +100,15 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
             query: {
                 page: paging.page,
                 page_size: paging.pageSize,
-                ...(appliedSearch ? { search: appliedSearch } : {}),
+                search: applied.q,
+                access: applied.values.access?.[0] as
+                    Exclude<AccessLevel, 'none'> | undefined,
+                subtype: applied.values.class,
             },
         },
     });
     const { data: accessPage, isPending, isFetching } = accessQuery;
+    const outOfRange = useInRangePage(paging.page, paging.onPageChange, accessQuery);
 
     const searchEntities = async (search: string): Promise<ComboboxOption[]> => {
         const { data, error, response } = await fetchClient.GET('/query/', {
@@ -380,11 +379,11 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
             </Dialog>
             <DataTable
                 table={table}
-                {...tableLoadError(accessQuery)}
+                {...(outOfRange ? {} : tableLoadError(accessQuery))}
                 density='compact'
-                isLoading={isPending}
+                isLoading={isPending || outOfRange}
                 emptyMessage={
-                    appliedSearch
+                    applied.q || applied.values.access || applied.values.class
                         ? 'No entities match your search'
                         : 'This team has no entity access yet'
                 }
@@ -395,8 +394,8 @@ export default function TeamAccessForm({ team }: TeamAccessFormProps) {
                 }
             >
                 <SearchInput
-                    schema={FREE_TEXT_SCHEMA}
-                    value={searchState}
+                    schema={searchSchema}
+                    value={applied}
                     onApply={applySearch}
                     placeholder='Search entities...'
                 />

@@ -2,19 +2,8 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldContent,
@@ -36,8 +25,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import InlineLoadError from '@/components/feedback/inline-load-error';
@@ -113,9 +101,6 @@ export default function EntityForm({ id = null }: EntityFormProps) {
     const formId = useId();
     const queryClient = useQueryClient();
     const { isAdmin } = useAuthState();
-    const router = useRouter();
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [confirmText, setConfirmText] = useState('');
     const searchAliases = useMutation({
         mutationFn: async (searchTerm: string) => {
             const { data, error, response } = await fetchClient.GET(
@@ -185,21 +170,6 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                 { queryKey: queryKeys.access.users() },
             ],
         },
-    });
-
-    const deleteEntity = useMutation({
-        mutationFn: async () => {
-            const { error, response } = await fetchClient.DELETE(
-                '/entities/{entity_id}/',
-                { params: { path: { entity_id: Number(id) } } },
-            );
-            if (error) throw { response, error };
-        },
-        meta: {
-            successMessage: 'Entity deleted successfully',
-            invalidateQueries: queryKeys.entryLists().map((queryKey) => ({ queryKey })),
-        },
-        onSuccess: () => router.navigate({ to: '/manage/entities' as any }),
     });
 
     const { data: teamsPage } = $api.useQuery(
@@ -344,8 +314,6 @@ export default function EntityForm({ id = null }: EntityFormProps) {
             </div>
         );
     }
-
-    const confirmPhrase = entity ? `${entity.subtype}:${entity.name}` : 'DELETE';
 
     return (
         <>
@@ -703,86 +671,10 @@ export default function EntityForm({ id = null }: EntityFormProps) {
                                     </Field>
                                 )}
                             />
-
-                            {isAdmin && (
-                                <>
-                                    <Separator />
-
-                                    <Field orientation='responsive'>
-                                        <FieldContent>
-                                            <FieldLabel className='text-sm block'>
-                                                Delete
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Related notes are kept, but their links
-                                                to this entity are removed.
-                                            </FieldDescription>
-                                        </FieldContent>
-                                        <Button
-                                            type='button'
-                                            variant='destructive'
-                                            size='sm'
-                                            className='self-start md:self-center'
-                                            onClick={() => setIsDeleteOpen(true)}
-                                        >
-                                            Delete
-                                        </Button>
-                                    </Field>
-                                </>
-                            )}
                         </FieldGroup>
                     </div>
                 </section>
             </form>
-            {isAdmin && (
-                <AlertDialog
-                    open={isDeleteOpen}
-                    onOpenChange={(open) => {
-                        setIsDeleteOpen(open);
-                        if (!open) setConfirmText('');
-                    }}
-                >
-                    <AlertDialogContent className='sm:max-w-md'>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Delete {confirmPhrase}?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This keeps related notes but removes the links to this
-                                entity. It cannot be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <FieldGroup className='gap-4'>
-                            <Field>
-                                <FieldLabel htmlFor='confirm-delete-entity'>
-                                    Type below to confirm
-                                </FieldLabel>
-                                <Input
-                                    id='confirm-delete-entity'
-                                    type='text'
-                                    placeholder={`Type "${confirmPhrase}" to confirm`}
-                                    value={confirmText}
-                                    onChange={(e) => setConfirmText(e.target.value)}
-                                />
-                            </Field>
-                        </FieldGroup>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel variant='outline' size='sm'>
-                                Cancel
-                            </AlertDialogCancel>
-                            <AlertDialogAction
-                                variant='destructive'
-                                size='sm'
-                                disabled={
-                                    confirmText !== confirmPhrase ||
-                                    deleteEntity.isPending
-                                }
-                                onClick={() => deleteEntity.mutate()}
-                            >
-                                Delete
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
         </>
     );
 }

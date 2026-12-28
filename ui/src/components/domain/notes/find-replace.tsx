@@ -103,7 +103,7 @@ export default function FindReplace({
         >
             <div className='flex flex-col gap-2'>
                 <div className='flex gap-1 items-start'>
-                    {/* Toggle Button - h-auto so self-stretch can span the visible rows */}
+                    {/* h-auto so self-stretch can span the visible rows */}
                     {canReplace && (
                         <TooltipHint
                             label={replaceOpen ? 'Hide replace' : 'Show replace'}
@@ -126,9 +126,7 @@ export default function FindReplace({
                         </TooltipHint>
                     )}
 
-                    {/* Fields Container */}
                     <div className='flex flex-col gap-2 flex-1 min-w-0'>
-                        {/* Find Input */}
                         <div className='flex flex-col gap-1'>
                             <div className='flex items-center gap-1 min-w-0'>
                                 <InputGroup className='flex-1 bg-muted'>
@@ -256,7 +254,6 @@ export default function FindReplace({
                             </div>
                         </div>
 
-                        {/* Replace Input */}
                         {canReplace && replaceOpen && (
                             <div className='flex flex-col gap-1'>
                                 <div className='flex items-center gap-1 min-w-0'>

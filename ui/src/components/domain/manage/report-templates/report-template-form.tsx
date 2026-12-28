@@ -2,6 +2,7 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
+import { SettingsSection } from '@/components/base/settings-page-layout/settings-page-layout';
 import {
     Field,
     FieldContent,
@@ -19,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { fetchClient } from '@services/openapi/client';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId } from 'react';
 import { type FieldPath, type UseFormRegister, useForm } from 'react-hook-form';
 import * as z from 'zod';
 import type { ReportTemplateDetail } from './report-template-options';
@@ -45,22 +46,17 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-/** The tab each field is on, in the order the fields appear. */
-const FIELD_SECTIONS = Object.entries({
-    name: 'branding',
-    description: 'branding',
-    organization: 'branding',
-    tagline: 'branding',
-    contact: 'branding',
-    disclaimer: 'branding',
-    font_family: 'typography',
-    stylesheet: 'typography',
-} satisfies Record<keyof FormValues, 'branding' | 'typography'>) as [
-    keyof FormValues,
-    string,
-][];
-
-const FIELD_NAMES = FIELD_SECTIONS.map(([name]) => name);
+/** In the order the fields appear on the page. */
+const FIELD_NAMES = Object.keys({
+    name: true,
+    description: true,
+    organization: true,
+    tagline: true,
+    contact: true,
+    disclaimer: true,
+    font_family: true,
+    stylesheet: true,
+} satisfies Record<keyof FormValues, true>) as (keyof FormValues)[];
 
 function toFormValues(template: ReportTemplateDetail): FormValues {
     return {
@@ -125,26 +121,17 @@ function TextField({
 function SectionTitle({ children }: { children: React.ReactNode }) {
     return (
         <div className='space-y-4'>
-            <h3 className='font-semibold text-base'>{children}</h3>
+            <h4 className='font-semibold text-base'>{children}</h4>
             <Separator />
         </div>
     );
 }
 
-interface ReportTemplateFormProps {
-    template: ReportTemplateDetail;
-    /** The visible tab; the form's sections show on 'branding' and 'typography'. */
-    section: string;
-    /** Called to show the tab of the first invalid field when a save fails validation. */
-    onSectionChange: (section: string) => void;
-}
-
-/** Branding texts, font and stylesheet of a template; read-only unless it is a custom one. */
 export default function ReportTemplateForm({
     template,
-    section,
-    onSectionChange,
-}: ReportTemplateFormProps) {
+}: {
+    template: ReportTemplateDetail;
+}) {
     const formId = useId();
     const readOnly = !template.editable;
     const {
@@ -160,16 +147,6 @@ export default function ReportTemplateForm({
         defaultValues: toFormValues(template),
         shouldFocusError: false,
     });
-    const [pendingFocus, setPendingFocus] = useState<keyof FormValues | null>(null);
-
-    useEffect(() => {
-        if (!pendingFocus) return;
-        const target = FIELD_SECTIONS.find(([name]) => name === pendingFocus);
-        if (target?.[1] !== section) return;
-        setFocus(pendingFocus);
-        setPendingFocus(null);
-    }, [pendingFocus, section, setFocus]);
-
     // A refetch (e.g. after an asset upload) refreshes the values without dropping unsaved edits.
     useEffect(() => {
         reset(toFormValues(template), { keepDirtyValues: true });
@@ -199,10 +176,8 @@ export default function ReportTemplateForm({
     });
 
     const showFirstInvalid = (isInvalid: (name: keyof FormValues) => boolean) => {
-        const first = FIELD_SECTIONS.find(([name]) => isInvalid(name));
-        if (!first) return;
-        setPendingFocus(first[0]);
-        if (first[1] !== section) onSectionChange(first[1]);
+        const first = FIELD_NAMES.find(isInvalid);
+        if (first) setFocus(first);
     };
 
     const field = (
@@ -235,6 +210,7 @@ export default function ReportTemplateForm({
             )}
             <form
                 id={formId}
+                className='flex flex-col gap-10'
                 onSubmit={handleSubmit(
                     async (values) => {
                         try {
@@ -247,76 +223,79 @@ export default function ReportTemplateForm({
                     (invalid) => showFirstInvalid((name) => !!invalid[name]),
                 )}
             >
-                <div
-                    className={cn(
-                        'flex flex-col gap-8',
-                        section !== 'branding' && 'hidden',
-                    )}
+                <SettingsSection
+                    id='branding'
+                    title='Branding'
+                    description='Name, cover and footer texts'
                 >
-                    <div className='flex flex-col gap-4'>
-                        <SectionTitle>Template</SectionTitle>
-                        <FieldGroup className='gap-4'>
-                            {field('name', 'Name')}
-                            {field('description', 'Description', {
-                                description: 'Shown when choosing a template.',
-                                multiline: true,
-                                rows: 2,
-                            })}
-                        </FieldGroup>
+                    <div className='flex flex-col gap-8'>
+                        <div className='flex flex-col gap-4'>
+                            <SectionTitle>Template</SectionTitle>
+                            <FieldGroup className='gap-4'>
+                                {field('name', 'Name')}
+                                {field('description', 'Description', {
+                                    description: 'Shown when choosing a template.',
+                                    multiline: true,
+                                    rows: 2,
+                                })}
+                            </FieldGroup>
+                        </div>
+                        <div className='flex flex-col gap-4'>
+                            <SectionTitle>Cover and footer</SectionTitle>
+                            <FieldGroup className='gap-4'>
+                                {field('organization', 'Organization', {
+                                    description:
+                                        'Name on the cover and in the footer. Empty shows CRADLE (with its wordmark when there is no logo).',
+                                    placeholder: 'CRADLE',
+                                })}
+                                {field('tagline', 'Tagline', {
+                                    description:
+                                        'Line under the organization name on the cover.',
+                                })}
+                                {field('contact', 'Contact', {
+                                    description:
+                                        'Contact line at the bottom of the cover.',
+                                    placeholder: 'intel@example.com',
+                                })}
+                                {field('disclaimer', 'Disclaimer', {
+                                    description: 'Printed at the bottom of every page.',
+                                    multiline: true,
+                                    rows: 3,
+                                })}
+                            </FieldGroup>
+                        </div>
                     </div>
-                    <div className='flex flex-col gap-4'>
-                        <SectionTitle>Cover and footer</SectionTitle>
-                        <FieldGroup className='gap-4'>
-                            {field('organization', 'Organization', {
-                                description:
-                                    'Name on the cover and in the footer. Empty shows CRADLE (with its wordmark when there is no logo).',
-                                placeholder: 'CRADLE',
-                            })}
-                            {field('tagline', 'Tagline', {
-                                description:
-                                    'Line under the organization name on the cover.',
-                            })}
-                            {field('contact', 'Contact', {
-                                description: 'Contact line at the bottom of the cover.',
-                                placeholder: 'intel@example.com',
-                            })}
-                            {field('disclaimer', 'Disclaimer', {
-                                description: 'Printed at the bottom of every page.',
-                                multiline: true,
-                                rows: 3,
-                            })}
-                        </FieldGroup>
-                    </div>
-                </div>
-                <div
-                    className={cn(
-                        'flex flex-col gap-8',
-                        section !== 'typography' && 'hidden',
-                    )}
+                </SettingsSection>
+                <SettingsSection
+                    id='typography'
+                    title='Typography & CSS'
+                    description='Report font and custom stylesheet'
                 >
-                    <div className='flex flex-col gap-4'>
-                        <SectionTitle>Font</SectionTitle>
-                        <FieldGroup className='gap-4'>
-                            {field('font_family', 'Font family', {
+                    <div className='flex flex-col gap-8'>
+                        <div className='flex flex-col gap-4'>
+                            <SectionTitle>Font</SectionTitle>
+                            <FieldGroup className='gap-4'>
+                                {field('font_family', 'Font family', {
+                                    description:
+                                        'Which uploaded font family to use. Empty uses the first one.',
+                                    placeholder: 'Roboto',
+                                })}
+                            </FieldGroup>
+                        </div>
+                        <div className='flex flex-col gap-4'>
+                            <SectionTitle>Custom CSS</SectionTitle>
+                            {field('stylesheet', 'Stylesheet', {
                                 description:
-                                    'Which uploaded font family to use. Empty uses the first one.',
-                                placeholder: 'Roboto',
+                                    'Added after the default styles. Colors, text sizes and weights, page margins and the watermark\'s size, rotation and opacity are --report-* variables you set in :root (a new template lists them all, commented out). You can also style any element, and use stylesheet files (Images & Fonts section) by file name, e.g. url("partner.png").',
+                                placeholder:
+                                    ':root {\n  --report-accent: #3d536e;\n  --report-page-margin: 25mm;\n  --report-watermark-angle: -45deg;\n}',
+                                multiline: true,
+                                mono: true,
+                                rows: 24,
                             })}
-                        </FieldGroup>
+                        </div>
                     </div>
-                    <div className='flex flex-col gap-4'>
-                        <SectionTitle>Custom CSS</SectionTitle>
-                        {field('stylesheet', 'Stylesheet', {
-                            description:
-                                'Added after the default styles. Colors, text sizes and weights, page margins and the watermark\'s size, rotation and opacity are --report-* variables you set in :root (a new template lists them all, commented out). You can also style any element, and use stylesheet files (Images & Fonts tab) by file name, e.g. url("partner.png").',
-                            placeholder:
-                                ':root {\n  --report-accent: #3d536e;\n  --report-page-margin: 25mm;\n  --report-watermark-angle: -45deg;\n}',
-                            multiline: true,
-                            mono: true,
-                            rows: 24,
-                        })}
-                    </div>
-                </div>
+                </SettingsSection>
             </form>
         </>
     );

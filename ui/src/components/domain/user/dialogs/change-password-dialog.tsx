@@ -38,26 +38,11 @@ const changePasswordSchema = z
 
 type FormData = z.infer<typeof changePasswordSchema>;
 
-/**
- * ChangePasswordDialog component props
- */
 interface ChangePasswordDialogProps {
-    /** Whether the dialog is open */
     open: boolean;
-    /** Callback when dialog open state changes */
     onOpenChange: (open: boolean) => void;
 }
 
-/**
- * ChangePasswordDialog component - allows an authenticated user to change their password
- * by providing their old password and a new password in a dialog.
- *
- * @example
- * ```tsx
- * const [open, setOpen] = useState(false);
- * <ChangePasswordDialog open={open} onOpenChange={setOpen} />
- * ```
- */
 export default function ChangePasswordDialog({
     open,
     onOpenChange,

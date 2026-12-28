@@ -38,13 +38,8 @@ import SearchFilterSection from './search-filter';
 
 type EntryResult = components['schemas']['EntryResponse'];
 
-/**
- * SearchDialog component props
- */
 interface SearchDialogProps {
-    /** Whether the dialog is open */
     isOpen: boolean;
-    /** Function to close the dialog */
     onClose: () => void;
 }
 
@@ -55,16 +50,6 @@ interface AppliedSearch {
     pageSize: number;
 }
 
-/**
- * Dialog to search for entries
- *
- * Features:
- * - Full-screen overlay with search functionality
- * - Filters by entry class
- * - Shows paginated search results
- * - Supports Enter to search
- * - Advanced search that bypasses filters
- */
 export default function SearchDialog({
     isOpen,
     onClose,

@@ -1,10 +1,6 @@
-"""Shared utilities for model introspection and query parameter validation.
-
-Provides fields_to_form (Django model -> form schema), validate_order_by for order_by
-query parameter validation, and apply_ordering to order a queryset by it.
-"""
-
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models
+from django_filters.fields import IsoDateTimeField
 
 from .exceptions import InvalidRequestException
 
@@ -98,3 +94,18 @@ def validate_order_by(order_by: str | None, valid_fields: list[str] | dict[str, 
 def apply_ordering(queryset, order_by: str | None, valid_fields: list[str] | dict[str, str]):
     """Order *queryset* by the validated ``order_by`` param (see :func:`validate_order_by`), newest first if blank."""
     return queryset.order_by(*(validate_order_by(order_by, valid_fields) or ["-created_at"]))
+
+
+def apply_date_range(queryset, query_params, field: str = "created_at"):
+    """Keep rows whose *field* is within the ``<field>_gte`` and ``<field>_lte`` params (ISO 8601, both optional)."""
+    for suffix in ("gte", "lte"):
+        param = f"{field}_{suffix}"
+        raw = query_params.get(param)
+        if not raw:
+            continue
+        try:
+            moment = IsoDateTimeField().clean(raw)
+        except DjangoValidationError:
+            raise InvalidRequestException(detail=f'Query parameter "{param}" must be an ISO 8601 date and time.')
+        queryset = queryset.filter(**{f"{field}__{suffix}": moment})
+    return queryset

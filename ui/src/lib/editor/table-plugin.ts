@@ -18,10 +18,7 @@ interface MarkdownItWithHandlers extends MarkdownItInstance {
     }>;
 }
 
-/**
- * Markdown-it plugin for cradle links
- * Handles [[type:value|alias]]@timestamp syntax
- */
+/** Links may end in a date the backend accepts: `(dd-mm-yyyy)` or `(HH:MM dd-mm-yyyy)`. */
 function cradleLinksPlugin(
     md: MarkdownItWithHandlers,
     entryColors: Map<string, string>,
@@ -39,7 +36,9 @@ function cradleLinksPlugin(
 
         const match = state.src
             .substring(start)
-            .match(/^\[\[([^:\]]+):([^\]|]+)(?:\|([^\]]+))?\]\](?:@(\S+))?/);
+            .match(
+                /^\[\[([^:\]]+):([^\]|]+)(?:\|([^\]]+))?\]\](\((?:\d{2}:\d{2}\s+)?\d{2}-\d{2}-\d{4}\))?/,
+            );
 
         if (!match) {
             return false;
@@ -78,7 +77,7 @@ function cradleLinksPlugin(
         let html = `<span class="${linkId}" style="color: ${color}; text-decoration: underline; cursor: pointer;">${md.utils.escapeHtml(displayText)}</span>`;
 
         if (timestamp) {
-            html += `<span style="color: ${color}; font-size: 0.85em; opacity: 0.7; margin-left: 0.2em;">@${md.utils.escapeHtml(timestamp)}</span>`;
+            html += `<span class="${linkId}" style="color: ${color}; margin-left: 4px; text-decoration: underline; cursor: pointer;">${md.utils.escapeHtml(timestamp)}</span>`;
         }
 
         if (!md.cradleLinkHandlers) {
@@ -95,9 +94,6 @@ function cradleLinksPlugin(
 const TABLE_ROW_HEIGHT_PX = 37;
 const TABLE_LINE_BOXES_PX = 49;
 
-/**
- * Widget to render markdown tables as HTML tables
- */
 class TableWidget extends WidgetType {
     rows: string[][];
     headers: string[];
@@ -221,14 +217,13 @@ class TableWidget extends WidgetType {
         if (md.cradleLinkHandlers && md.cradleLinkHandlers.length > 0) {
             requestAnimationFrame(() => {
                 md.cradleLinkHandlers!.forEach(({ linkId, url, navigate }) => {
-                    const link = wrapper.querySelector(`.${linkId}`);
-                    if (link) {
+                    wrapper.querySelectorAll(`.${linkId}`).forEach((link) => {
                         link.addEventListener('click', (e: Event) => {
                             e.preventDefault();
                             e.stopPropagation();
                             navigate(url, {});
                         });
-                    }
+                    });
                 });
             });
         }
@@ -257,9 +252,6 @@ function parseAlignment(delimiter: string): ('left' | 'center' | 'right')[] {
     });
 }
 
-/**
- * Parse a table from markdown text
- */
 function parseTable(text: string): {
     headers: string[];
     rows: string[][];
@@ -296,9 +288,6 @@ function parseTable(text: string): {
     return { headers, rows, alignments };
 }
 
-/**
- * Build table decorations for the current editor state
- */
 function buildTableDecorations(
     state: EditorState,
     sourceMode: boolean,
@@ -348,9 +337,6 @@ function buildTableDecorations(
     return Decoration.set(widgets, true);
 }
 
-/**
- * Creates a StateField to render markdown tables as HTML tables
- */
 export function tablePlugin(
     entryColors: Map<string, string>,
     navigate: (url: string, options?: NavigateOptions) => void,

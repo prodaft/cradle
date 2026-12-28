@@ -6,7 +6,7 @@ weight = 9
 +++
 
 ## Profile and sessions
-The Account tab shows your ID, username, email, platform role and team
+The Account section shows your ID, username, email, platform role and team
 memberships. Your role is assigned by an administrator. Review active sessions
 so you can sign out other devices if needed. The active sessions list shows where
 you are signed in and lets you revoke access from other devices.
@@ -31,5 +31,9 @@ edit the default note template and manage snippets for commonly used markdown
 patterns.
 
 ## Appearance
-Choose a light or dark theme, or follow your system setting. The choice is
-saved in your browser, so each device keeps its own theme.
+Choose a light or dark theme, or follow your system setting, and how dates
+and times are shown: day first (31/12/2026, 14:30), month first
+(12/31/2026, 2:30 PM), month name (31 Dec 2026, 14:30) or ISO 8601
+(2026-12-31 14:30). The theme is saved in your browser, so each device keeps
+its own; the date format is saved on your account and follows you to every
+device.

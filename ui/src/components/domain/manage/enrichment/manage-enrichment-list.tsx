@@ -18,15 +18,15 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { invalidate, queryKeys } from '@/hooks/query';
 import { useBulkAction } from '@/hooks/use-bulk-action';
 import { usePageRowSelection } from '@/hooks/use-page-row-selection';
-import { useSearchParamPaging } from '@/hooks/use-search-param-paging';
+import { useInRangePage, useUrlPagedSearch } from '@/hooks/use-search-param-paging';
 import { useServerTable } from '@/hooks/use-server-table';
 import { type DataTableColumnDef, tableLoadError } from '@/lib/data-table';
-import { FREE_TEXT_SCHEMA, type SearchState } from '@/lib/search-query/search-schema';
+import { FREE_TEXT_SCHEMA } from '@/lib/search-query/search-schema';
 import { pluralize } from '@/lib/utils';
 import { CheckCircleIcon, PencilIcon, ProhibitIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
-import { useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 
 type EnricherRow = components['schemas']['EnrichmentSubclass'];
@@ -55,12 +55,15 @@ const refreshEnrichers = {
 export default function ManageEnrichmentList() {
     useDockPanelTab({ title: 'Enrichment', icon: 'manage-enrichment' });
     const router = useRouter();
-    const pathname = useRouterState({ select: (state) => state.location.pathname });
-    const search = useSearch({ strict: false }) as any;
-    const page = Number(search?.enrichers_page ?? 1) || 1;
-    const pageSize = Number(search?.enrichers_pagesize ?? 20) || 20;
-    const applied = ((search?.enrichers_search ?? '') as string).trim();
-    const { goToPage, changePageSize } = useSearchParamPaging('enrichers');
+    const {
+        page,
+        pageSize,
+        onPageChange,
+        onPageSizeChange,
+        applied: searchState,
+        applySearch,
+    } = useUrlPagedSearch();
+    const applied = searchState.q;
     const { rowSelection, setRowSelection, clearSelection } = usePageRowSelection([
         page,
         pageSize,
@@ -77,6 +80,7 @@ export default function ManageEnrichmentList() {
         },
     });
     const { data: enrichersPage, isPending } = enrichersQuery;
+    const outOfRange = useInRangePage(page, onPageChange, enrichersQuery);
     const rows = useMemo(() => enrichersPage?.results ?? [], [enrichersPage]);
     const selected = useMemo(
         () => rows.filter((row) => rowSelection[row.class_name]),
@@ -195,16 +199,11 @@ export default function ManageEnrichmentList() {
         onRowSelectionChange: setRowSelection,
         page,
         pageSize,
-        onPageChange: goToPage,
-        onPageSizeChange: changePageSize,
+        onPageChange,
+        onPageSizeChange,
         pageCount: enrichersPage?.total_pages ?? 1,
         rowCount: enrichersPage?.count,
     });
-
-    const searchState = useMemo<SearchState>(
-        () => ({ q: applied || undefined, values: {}, dates: {} }),
-        [applied],
-    );
 
     return (
         <div className='w-full h-full'>
@@ -217,9 +216,9 @@ export default function ManageEnrichmentList() {
                     <div className='flex-1 space-y-4'>
                         <DataTable
                             table={table}
-                            {...tableLoadError(enrichersQuery)}
+                            {...(outOfRange ? {} : tableLoadError(enrichersQuery))}
                             showViewOptions
-                            isLoading={isPending}
+                            isLoading={isPending || outOfRange}
                             emptyMessage={
                                 applied
                                     ? 'No enrichers match your search'
@@ -231,17 +230,7 @@ export default function ManageEnrichmentList() {
                             <SearchInput
                                 schema={FREE_TEXT_SCHEMA}
                                 value={searchState}
-                                onApply={(state) =>
-                                    router.navigate({
-                                        to: pathname as any,
-                                        search: ((prev: any) => ({
-                                            ...prev,
-                                            enrichers_page: 1,
-                                            enrichers_search: state.q || undefined,
-                                        })) as any,
-                                        replace: true,
-                                    })
-                                }
+                                onApply={applySearch}
                                 placeholder='Search enrichers...'
                             />
                         </DataTable>

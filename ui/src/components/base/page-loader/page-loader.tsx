@@ -7,20 +7,9 @@ interface PageLoaderProps {
     fill?: 'screen' | 'container';
     /** Show logo above spinner */
     logo?: boolean;
-    /** Optional loading message */
     text?: string | null;
 }
 
-/**
- * Shared page loading indicator for route loading and Suspense fallbacks.
- *
- * @example
- * ```tsx
- * <PageLoader />                          // Auth init, content area
- * <PageLoader fill="screen" logo />       // Initial app load
- * <PageLoader fill="container" />         // Suspense inside layout
- * ```
- */
 export default function PageLoader({
     fill = 'screen',
     logo = false,

@@ -464,6 +464,10 @@ function PanelRouteSync({
     panelApi,
 }: PanelRouteSyncProps): null {
     const href = useRouterState({ select: (state) => locationHref(state.location) });
+    const historyIndex = useRouterState({
+        select: (state) => state.location.state.__TSR_index,
+    });
+    const syncedRef = useRef({ href, historyIndex });
 
     useEffect(() => {
         const currentParams = panelApi.getParameters<AppRouteTabParams>();
@@ -472,10 +476,15 @@ function PanelRouteSync({
             schedulePersistDockviewLayout(containerApi);
         }
 
+        const synced = syncedRef.current;
+        syncedRef.current = { href, historyIndex };
         if (isActive && locationHref(outerRouter.state.location) !== href) {
-            navigateToHref(outerRouter, href, false);
+            // A replace in the panel (paging, search) replaces the browser entry too.
+            const replaced =
+                href !== synced.href && historyIndex === synced.historyIndex;
+            navigateToHref(outerRouter, href, replaced);
         }
-    }, [containerApi, href, isActive, outerRouter, panelApi]);
+    }, [containerApi, href, historyIndex, isActive, outerRouter, panelApi]);
 
     return null;
 }
@@ -500,7 +509,8 @@ const RoutePanel: React.FunctionComponent<IDockviewPanelProps<AppRouteTabParams>
     }, [href, panelRouter]);
 
     return (
-        <div className='relative box-border h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-background text-foreground'>
+        // The scroll padding keeps a focused field clear of a sticky page bar.
+        <div className='relative box-border h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-background text-foreground has-data-sticky-page-bar:scroll-pt-14'>
             <DockPanelTabProvider
                 panelApi={props.api}
                 title={props.params.tabTitle ?? ''}

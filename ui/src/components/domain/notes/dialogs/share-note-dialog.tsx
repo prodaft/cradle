@@ -1,3 +1,4 @@
+import { DateTime } from '@/components/base/date-time/date-time';
 import { CopyButton } from '@/components/custom/copy-hint';
 import { SelectContent } from '@/components/custom/select';
 import { TooltipHint } from '@/components/custom/tooltip';
@@ -16,7 +17,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { apiKey, invalidate } from '@/hooks/query/query-keys';
 import { isLoadFailure } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
-import { formatDateTime } from '@/lib/utils';
 import { LinkIcon, TrashIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import type { components } from '@services/openapi/schema';
@@ -219,7 +219,7 @@ export default function ShareNoteDialog({
                                         {accessLabel(link.access_type ?? 'read')} link
                                         <span className='text-muted-foreground'>
                                             {' · created '}
-                                            {formatDateTime(link.created_at)}
+                                            <DateTime value={link.created_at} />
                                         </span>
                                     </span>
                                     <CopyButton

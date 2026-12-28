@@ -21,11 +21,6 @@ const getRedirectPath = (from: string | { pathname: string } | undefined) =>
             : from
         : from?.pathname || '/';
 
-/**
- * Login component - renders the login form.
- * Sets the username and password states for the AuthProvider when successfully logged in with the server
- * On error, displays an error message.
- */
 export default function Login() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');

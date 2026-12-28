@@ -2,7 +2,6 @@ import {
     SettingsHeaderActionsPortal,
     SettingsSaveButton,
 } from '@/components/base/settings-header-actions/settings-header-actions';
-import { AlertDialogAction } from '@/components/custom/alert-dialog';
 import { ColorInput } from '@/components/custom/color-input';
 import { MultiCombobox } from '@/components/custom/combobox';
 import { SelectContent } from '@/components/custom/select';
@@ -13,16 +12,6 @@ import {
 } from '@/components/domain/manage/entry-classes/entry-class-options';
 import { useTeamOptions } from '@/components/domain/manage/entry-classes/use-team-options';
 import OfflineIndicator from '@/components/feedback/offline-indicator';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldContent,
@@ -37,7 +26,6 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuthState } from '@/hooks/auth/use-auth';
 import { queryKeys, useNdjsonQuery } from '@/hooks/query';
 import { setFormFieldErrors } from '@/lib/api';
 import { GoldenRatioColorGenerator } from '@/lib/colors';
@@ -47,15 +35,12 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
 import { entryTypeEnumValues, type components } from '@services/openapi/schema';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import * as z from 'zod';
 
 type EntryClass = components['schemas']['EntryClass'];
 type EntryClassRequest = components['schemas']['EntryClassRequest'];
-
-const INTERNAL_SUBTYPES = new Set(['alias', 'note', 'file', 'digest', 'enrichment']);
 
 interface EntryClassFormProps {
     /** Subtype of the entry class being edited. */
@@ -143,11 +128,6 @@ function getEntryClassFormFromApi(
 
 export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
     const formId = useId();
-    const { isAdmin } = useAuthState();
-    const router = useRouter();
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [confirmText, setConfirmText] = useState('');
-    const canDelete = isAdmin && !INTERNAL_SUBTYPES.has(id);
     const colorGenerator = useMemo(() => new GoldenRatioColorGenerator(0.5, 0.65), []);
     const defaultColor = useMemo(() => colorGenerator.nextHexColor(), [colorGenerator]);
     const entryClassDefaults = useMemo(
@@ -247,25 +227,6 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
         },
     });
 
-    const deleteEntryClass = useMutation({
-        mutationFn: async () => {
-            const { error, response } = await fetchClient.DELETE(
-                '/entry-classes/{class_subtype}/',
-                { params: { path: { class_subtype: id } } },
-            );
-            if (error) throw { response, error };
-        },
-        meta: {
-            successMessage: 'Entry class deleted successfully',
-            invalidateQueries: [
-                { queryKey: queryKeys.entryClasses.apiList() },
-                { queryKey: queryKeys.entryClasses.stream() },
-                ...queryKeys.entryLists().map((queryKey) => ({ queryKey })),
-            ],
-        },
-        onSuccess: () => router.navigate({ to: '/manage/entry-classes' as any }),
-    });
-
     const onSubmit = async (data: EntryClassFormValues) => {
         const payload: EntryClassRequest = {
             generative_regex: data.generativeRegex,
@@ -325,18 +286,297 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                 />
             </SettingsHeaderActionsPortal>
             <form id={formId} onSubmit={handleSubmit(onSubmit)}>
-                <div className='flex flex-col gap-6'>
-                    {/* Basic Section */}
-                    <div className='flex flex-col gap-4'>
-                        <div className='space-y-4'>
-                            <h3 className='font-semibold text-base'>
-                                Basic Information
-                            </h3>
-                            <Separator className='mt-4' />
-                        </div>
-                        <FieldGroup className='gap-4'>
+                <FieldGroup className='gap-4'>
+                    <Controller
+                        name='type'
+                        control={control}
+                        render={({ field, fieldState }) => (
+                            <Field
+                                orientation='responsive'
+                                data-invalid={fieldState.invalid}
+                            >
+                                <FieldContent>
+                                    <FieldLabel className='text-sm block mb-0.5'>
+                                        Class Type
+                                        <span className='text-destructive ml-1'>*</span>
+                                    </FieldLabel>
+                                    <FieldDescription>
+                                        Artifact or Entity classification
+                                    </FieldDescription>
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </FieldContent>
+                                <Select
+                                    items={typeOptions}
+                                    value={field.value?.value || ''}
+                                    onValueChange={(value) => {
+                                        const option = typeOptions.find(
+                                            (opt) => opt.value === value,
+                                        );
+                                        field.onChange(
+                                            option
+                                                ? {
+                                                      value: option.value,
+                                                      label: option.label,
+                                                  }
+                                                : typeOptions[0],
+                                        );
+                                    }}
+                                >
+                                    <SelectTrigger
+                                        className='self-start md:self-center'
+                                        aria-invalid={fieldState.invalid}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? 'type-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue placeholder='Select type' />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {typeOptions.map((option) => (
+                                            <SelectItem
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+                        )}
+                    />
+
+                    <Separator />
+
+                    <Controller
+                        name='subtype'
+                        control={control}
+                        render={({ field, fieldState }) => (
+                            <Field
+                                orientation='responsive'
+                                data-invalid={fieldState.invalid}
+                            >
+                                <FieldContent>
+                                    <FieldLabel
+                                        htmlFor='subtype'
+                                        className='text-sm block mb-0.5'
+                                    >
+                                        Name
+                                        <span className='text-destructive ml-1'>*</span>
+                                    </FieldLabel>
+                                    <FieldDescription>
+                                        Unique identifier for this entry class
+                                    </FieldDescription>
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </FieldContent>
+                                <div className='shrink-0 self-start md:self-center'>
+                                    <Input
+                                        {...field}
+                                        id='subtype'
+                                        aria-invalid={fieldState.invalid}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? 'subtype-error'
+                                                : undefined
+                                        }
+                                    />
+                                </div>
+                            </Field>
+                        )}
+                    />
+                    <Separator />
+                    <Controller
+                        name='description'
+                        control={control}
+                        render={({ field, fieldState }) => (
+                            <Field
+                                orientation='vertical'
+                                data-invalid={fieldState.invalid}
+                            >
+                                <FieldContent>
+                                    <FieldLabel
+                                        htmlFor='description'
+                                        className='text-sm block mb-0.5'
+                                    >
+                                        Description
+                                    </FieldLabel>
+                                    <FieldDescription className='text-sm mb-2'>
+                                        Brief explanation of this entry class
+                                    </FieldDescription>
+                                </FieldContent>
+                                <Textarea
+                                    {...field}
+                                    id='description'
+                                    placeholder='Description'
+                                    rows={3}
+                                    aria-invalid={fieldState.invalid}
+                                    aria-describedby={
+                                        fieldState.invalid
+                                            ? 'description-error'
+                                            : undefined
+                                    }
+                                />
+                                {fieldState.invalid && (
+                                    <FieldError className='text-sm mt-1'>
+                                        {fieldState.error?.message}
+                                    </FieldError>
+                                )}
+                            </Field>
+                        )}
+                    />
+
+                    <Separator />
+
+                    <Controller
+                        name='color'
+                        control={control}
+                        render={({ field, fieldState }) => (
+                            <Field
+                                orientation='responsive'
+                                data-invalid={fieldState.invalid}
+                            >
+                                <FieldContent>
+                                    <FieldLabel
+                                        htmlFor='entry-class-color'
+                                        className='text-sm block mb-0.5'
+                                    >
+                                        Color
+                                        <span className='text-destructive ml-1'>*</span>
+                                    </FieldLabel>
+                                    <FieldDescription>
+                                        Display color for this entry class
+                                    </FieldDescription>
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </FieldContent>
+                                <div className='w-72 shrink-0 self-start md:self-center'>
+                                    <ColorInput
+                                        id='entry-class-color'
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        onBlur={field.onBlur}
+                                        ref={field.ref}
+                                        aria-invalid={fieldState.invalid}
+                                    >
+                                        <InputGroupButton
+                                            size='icon-xs'
+                                            aria-label='Random color'
+                                            onClick={generateRandomColor}
+                                        >
+                                            <ArrowsClockwiseIcon weight='bold' />
+                                        </InputGroupButton>
+                                    </ColorInput>
+                                </div>
+                            </Field>
+                        )}
+                    />
+
+                    <Separator />
+
+                    {isEntity && (
+                        <>
                             <Controller
-                                name='type'
+                                name='prefix'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel
+                                                htmlFor='prefix'
+                                                className='text-sm block mb-0.5'
+                                            >
+                                                Prefix
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Prefix used when generating entity names
+                                            </FieldDescription>
+                                            {fieldState.invalid && (
+                                                <FieldError className='text-sm mt-1'>
+                                                    {fieldState.error?.message}
+                                                </FieldError>
+                                            )}
+                                        </FieldContent>
+                                        <div className='shrink-0 self-start md:self-center'>
+                                            <Input
+                                                {...field}
+                                                id='prefix'
+                                                aria-invalid={fieldState.invalid}
+                                                aria-describedby={
+                                                    fieldState.invalid
+                                                        ? 'prefix-error'
+                                                        : undefined
+                                                }
+                                            />
+                                        </div>
+                                    </Field>
+                                )}
+                            />
+                            <Separator />
+                            <Controller
+                                name='teams'
+                                control={control}
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        orientation='responsive'
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel
+                                                htmlFor='entry-class-teams'
+                                                className='text-sm block mb-0.5'
+                                            >
+                                                Teams
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Only admins and leads of these teams can
+                                                create entities of this class. Leave
+                                                empty to allow any team.
+                                            </FieldDescription>
+                                            {fieldState.invalid && (
+                                                <FieldError className='text-sm mt-1'>
+                                                    {fieldState.error?.message}
+                                                </FieldError>
+                                            )}
+                                        </FieldContent>
+                                        <div className='w-64 shrink-0 self-start md:self-center'>
+                                            <MultiCombobox
+                                                value={field.value}
+                                                options={teamOptions}
+                                                placeholder='Any team'
+                                                onChange={field.onChange}
+                                                emptyText='No teams found'
+                                                inputProps={{
+                                                    id: 'entry-class-teams',
+                                                }}
+                                            />
+                                        </div>
+                                    </Field>
+                                )}
+                            />
+                            <Separator />
+                        </>
+                    )}
+
+                    {isArtifact && (
+                        <>
+                            <Controller
+                                name='typeFormat'
                                 control={control}
                                 render={({ field, fieldState }) => (
                                     <Field
@@ -345,13 +585,10 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                     >
                                         <FieldContent>
                                             <FieldLabel className='text-sm block mb-0.5'>
-                                                Class Type
-                                                <span className='text-destructive ml-1'>
-                                                    *
-                                                </span>
+                                                Format
                                             </FieldLabel>
                                             <FieldDescription>
-                                                Artifact or Entity classification
+                                                Validation format for artifact values
                                             </FieldDescription>
                                             {fieldState.invalid && (
                                                 <FieldError className='text-sm mt-1'>
@@ -360,10 +597,10 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                             )}
                                         </FieldContent>
                                         <Select
-                                            items={typeOptions}
+                                            items={formatOptions}
                                             value={field.value?.value || ''}
                                             onValueChange={(value) => {
-                                                const option = typeOptions.find(
+                                                const option = formatOptions.find(
                                                     (opt) => opt.value === value,
                                                 );
                                                 field.onChange(
@@ -372,7 +609,7 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                                               value: option.value,
                                                               label: option.label,
                                                           }
-                                                        : typeOptions[0],
+                                                        : null,
                                                 );
                                             }}
                                         >
@@ -381,14 +618,14 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                                 aria-invalid={fieldState.invalid}
                                                 aria-describedby={
                                                     fieldState.invalid
-                                                        ? 'type-error'
+                                                        ? 'typeFormat-error'
                                                         : undefined
                                                 }
                                             >
-                                                <SelectValue placeholder='Select type' />
+                                                <SelectValue placeholder='Select format' />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {typeOptions.map((option) => (
+                                                {formatOptions.map((option) => (
                                                     <SelectItem
                                                         key={option.value}
                                                         value={option.value}
@@ -401,200 +638,103 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                     </Field>
                                 )}
                             />
-
                             <Separator />
 
-                            <Controller
-                                name='subtype'
-                                control={control}
-                                render={({ field, fieldState }) => (
-                                    <Field
-                                        orientation='responsive'
-                                        data-invalid={fieldState.invalid}
-                                    >
-                                        <FieldContent>
-                                            <FieldLabel
-                                                htmlFor='subtype'
-                                                className='text-sm block mb-0.5'
-                                            >
-                                                Name
-                                                <span className='text-destructive ml-1'>
-                                                    *
-                                                </span>
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Unique identifier for this entry class
-                                            </FieldDescription>
-                                            {fieldState.invalid && (
-                                                <FieldError className='text-sm mt-1'>
-                                                    {fieldState.error?.message}
-                                                </FieldError>
-                                            )}
-                                        </FieldContent>
-                                        <div className='shrink-0 self-start md:self-center'>
-                                            <Input
-                                                {...field}
-                                                id='subtype'
-                                                aria-invalid={fieldState.invalid}
-                                                aria-describedby={
-                                                    fieldState.invalid
-                                                        ? 'subtype-error'
-                                                        : undefined
-                                                }
-                                            />
-                                        </div>
-                                    </Field>
-                                )}
-                            />
-                            <Separator />
-                            <Controller
-                                name='description'
-                                control={control}
-                                render={({ field, fieldState }) => (
-                                    <Field
-                                        orientation='vertical'
-                                        data-invalid={fieldState.invalid}
-                                    >
-                                        <FieldContent>
-                                            <FieldLabel
-                                                htmlFor='description'
-                                                className='text-sm block mb-0.5'
-                                            >
-                                                Description
-                                            </FieldLabel>
-                                            <FieldDescription className='text-sm mb-2'>
-                                                Brief explanation of this entry class
-                                            </FieldDescription>
-                                        </FieldContent>
-                                        <Textarea
-                                            {...field}
-                                            id='description'
-                                            placeholder='Description'
-                                            rows={3}
-                                            aria-invalid={fieldState.invalid}
-                                            aria-describedby={
-                                                fieldState.invalid
-                                                    ? 'description-error'
-                                                    : undefined
-                                            }
-                                        />
-                                        {fieldState.invalid && (
-                                            <FieldError className='text-sm mt-1'>
-                                                {fieldState.error?.message}
-                                            </FieldError>
-                                        )}
-                                    </Field>
-                                )}
-                            />
-
-                            <Separator />
-
-                            <Controller
-                                name='color'
-                                control={control}
-                                render={({ field, fieldState }) => (
-                                    <Field
-                                        orientation='responsive'
-                                        data-invalid={fieldState.invalid}
-                                    >
-                                        <FieldContent>
-                                            <FieldLabel
-                                                htmlFor='entry-class-color'
-                                                className='text-sm block mb-0.5'
-                                            >
-                                                Color
-                                                <span className='text-destructive ml-1'>
-                                                    *
-                                                </span>
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Display color for this entry class
-                                            </FieldDescription>
-                                            {fieldState.invalid && (
-                                                <FieldError className='text-sm mt-1'>
-                                                    {fieldState.error?.message}
-                                                </FieldError>
-                                            )}
-                                        </FieldContent>
-                                        <div className='w-72 shrink-0 self-start md:self-center'>
-                                            <ColorInput
-                                                id='entry-class-color'
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                                onBlur={field.onBlur}
-                                                ref={field.ref}
-                                                aria-invalid={fieldState.invalid}
-                                            >
-                                                <InputGroupButton
-                                                    size='icon-xs'
-                                                    aria-label='Random color'
-                                                    onClick={generateRandomColor}
-                                                >
-                                                    <ArrowsClockwiseIcon weight='bold' />
-                                                </InputGroupButton>
-                                            </ColorInput>
-                                        </div>
-                                    </Field>
-                                )}
-                            />
-                        </FieldGroup>
-                    </div>
-                    {/* Advanced Section */}
-                    <div className='flex flex-col gap-4'>
-                        <div className='space-y-4'>
-                            <h3 className='font-semibold text-base'>
-                                Advanced Settings
-                            </h3>
-                            <Separator className='mt-4' />
-                        </div>
-                        <FieldGroup className='gap-4'>
-                            {isEntity && (
+                            {isOptionsFormat && (
                                 <>
                                     <Controller
-                                        name='prefix'
+                                        name='options'
                                         control={control}
                                         render={({ field, fieldState }) => (
                                             <Field
-                                                orientation='responsive'
+                                                orientation='vertical'
                                                 data-invalid={fieldState.invalid}
                                             >
                                                 <FieldContent>
                                                     <FieldLabel
-                                                        htmlFor='prefix'
+                                                        htmlFor='options'
                                                         className='text-sm block mb-0.5'
                                                     >
-                                                        Prefix
+                                                        Options
                                                     </FieldLabel>
-                                                    <FieldDescription>
-                                                        Prefix used when generating
-                                                        entity names
+                                                    <FieldDescription className='text-sm mb-2'>
+                                                        Allowed values (one per line)
                                                     </FieldDescription>
-                                                    {fieldState.invalid && (
-                                                        <FieldError className='text-sm mt-1'>
-                                                            {fieldState.error?.message}
-                                                        </FieldError>
-                                                    )}
                                                 </FieldContent>
-                                                <div className='shrink-0 self-start md:self-center'>
-                                                    <Input
-                                                        {...field}
-                                                        id='prefix'
-                                                        aria-invalid={
-                                                            fieldState.invalid
-                                                        }
-                                                        aria-describedby={
-                                                            fieldState.invalid
-                                                                ? 'prefix-error'
-                                                                : undefined
-                                                        }
-                                                    />
-                                                </div>
+                                                <Textarea
+                                                    {...field}
+                                                    id='options'
+                                                    placeholder='Enter possible values separated by newlines.'
+                                                    rows={6}
+                                                    aria-invalid={fieldState.invalid}
+                                                    aria-describedby={
+                                                        fieldState.invalid
+                                                            ? 'options-error'
+                                                            : undefined
+                                                    }
+                                                />
+                                                {fieldState.invalid && (
+                                                    <FieldError className='text-sm mt-1'>
+                                                        {fieldState.error?.message}
+                                                    </FieldError>
+                                                )}
                                             </Field>
                                         )}
                                     />
                                     <Separator />
+                                </>
+                            )}
+
+                            {isRegexFormat && (
+                                <>
                                     <Controller
-                                        name='teams'
+                                        name='regex'
+                                        control={control}
+                                        render={({ field, fieldState }) => (
+                                            <Field
+                                                orientation='vertical'
+                                                data-invalid={fieldState.invalid}
+                                            >
+                                                <FieldContent>
+                                                    <FieldLabel
+                                                        htmlFor='regex'
+                                                        className='text-sm block mb-0.5'
+                                                    >
+                                                        Regex
+                                                    </FieldLabel>
+                                                    <FieldDescription className='text-sm mb-2'>
+                                                        Regular expression for
+                                                        validation
+                                                    </FieldDescription>
+                                                </FieldContent>
+                                                <Textarea
+                                                    {...field}
+                                                    id='regex'
+                                                    placeholder='Enter the regex for the class.'
+                                                    rows={3}
+                                                    aria-invalid={fieldState.invalid}
+                                                    aria-describedby={
+                                                        fieldState.invalid
+                                                            ? 'regex-error'
+                                                            : undefined
+                                                    }
+                                                />
+                                                {fieldState.invalid && (
+                                                    <FieldError className='text-sm mt-1'>
+                                                        {fieldState.error?.message}
+                                                    </FieldError>
+                                                )}
+                                            </Field>
+                                        )}
+                                    />
+                                    <Separator />
+                                </>
+                            )}
+
+                            {!isOptionsFormat && (
+                                <>
+                                    <Controller
+                                        name='generativeRegex'
                                         control={control}
                                         render={({ field, fieldState }) => (
                                             <Field
@@ -603,16 +743,14 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                             >
                                                 <FieldContent>
                                                     <FieldLabel
-                                                        htmlFor='entry-class-teams'
+                                                        htmlFor='generativeRegex'
                                                         className='text-sm block mb-0.5'
                                                     >
-                                                        Teams
+                                                        Generative Regex
                                                     </FieldLabel>
                                                     <FieldDescription>
-                                                        Only admins and leads of these
-                                                        teams can create entities of
-                                                        this class. Leave empty to allow
-                                                        any team.
+                                                        Regex used to generate random
+                                                        sample values
                                                     </FieldDescription>
                                                     {fieldState.invalid && (
                                                         <FieldError className='text-sm mt-1'>
@@ -621,15 +759,18 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                                     )}
                                                 </FieldContent>
                                                 <div className='w-64 shrink-0 self-start md:self-center'>
-                                                    <MultiCombobox
-                                                        value={field.value}
-                                                        options={teamOptions}
-                                                        placeholder='Any team'
-                                                        onChange={field.onChange}
-                                                        emptyText='No teams found'
-                                                        inputProps={{
-                                                            id: 'entry-class-teams',
-                                                        }}
+                                                    <Input
+                                                        {...field}
+                                                        id='generativeRegex'
+                                                        placeholder='e.g. [A-Z]{3}-[0-9]{4}'
+                                                        aria-invalid={
+                                                            fieldState.invalid
+                                                        }
+                                                        aria-describedby={
+                                                            fieldState.invalid
+                                                                ? 'generativeRegex-error'
+                                                                : undefined
+                                                        }
                                                     />
                                                 </div>
                                             </Field>
@@ -638,360 +779,50 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                     <Separator />
                                 </>
                             )}
+                        </>
+                    )}
 
-                            {isArtifact && (
-                                <>
-                                    <Controller
-                                        name='typeFormat'
-                                        control={control}
-                                        render={({ field, fieldState }) => (
-                                            <Field
-                                                orientation='responsive'
-                                                data-invalid={fieldState.invalid}
-                                            >
-                                                <FieldContent>
-                                                    <FieldLabel className='text-sm block mb-0.5'>
-                                                        Format
-                                                    </FieldLabel>
-                                                    <FieldDescription>
-                                                        Validation format for artifact
-                                                        values
-                                                    </FieldDescription>
-                                                    {fieldState.invalid && (
-                                                        <FieldError className='text-sm mt-1'>
-                                                            {fieldState.error?.message}
-                                                        </FieldError>
-                                                    )}
-                                                </FieldContent>
-                                                <Select
-                                                    items={formatOptions}
-                                                    value={field.value?.value || ''}
-                                                    onValueChange={(value) => {
-                                                        const option =
-                                                            formatOptions.find(
-                                                                (opt) =>
-                                                                    opt.value === value,
-                                                            );
-                                                        field.onChange(
-                                                            option
-                                                                ? {
-                                                                      value: option.value,
-                                                                      label: option.label,
-                                                                  }
-                                                                : null,
-                                                        );
-                                                    }}
-                                                >
-                                                    <SelectTrigger
-                                                        className='self-start md:self-center'
-                                                        aria-invalid={
-                                                            fieldState.invalid
-                                                        }
-                                                        aria-describedby={
-                                                            fieldState.invalid
-                                                                ? 'typeFormat-error'
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        <SelectValue placeholder='Select format' />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {formatOptions.map((option) => (
-                                                            <SelectItem
-                                                                key={option.value}
-                                                                value={option.value}
-                                                            >
-                                                                {option.label}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </Field>
-                                        )}
-                                    />
-                                    <Separator />
-
-                                    {isOptionsFormat && (
-                                        <>
-                                            <Controller
-                                                name='options'
-                                                control={control}
-                                                render={({ field, fieldState }) => (
-                                                    <Field
-                                                        orientation='vertical'
-                                                        data-invalid={
-                                                            fieldState.invalid
-                                                        }
-                                                    >
-                                                        <FieldContent>
-                                                            <FieldLabel
-                                                                htmlFor='options'
-                                                                className='text-sm block mb-0.5'
-                                                            >
-                                                                Options
-                                                            </FieldLabel>
-                                                            <FieldDescription className='text-sm mb-2'>
-                                                                Allowed values (one per
-                                                                line)
-                                                            </FieldDescription>
-                                                        </FieldContent>
-                                                        <Textarea
-                                                            {...field}
-                                                            id='options'
-                                                            placeholder='Enter possible values separated by newlines.'
-                                                            rows={6}
-                                                            aria-invalid={
-                                                                fieldState.invalid
-                                                            }
-                                                            aria-describedby={
-                                                                fieldState.invalid
-                                                                    ? 'options-error'
-                                                                    : undefined
-                                                            }
-                                                        />
-                                                        {fieldState.invalid && (
-                                                            <FieldError className='text-sm mt-1'>
-                                                                {
-                                                                    fieldState.error
-                                                                        ?.message
-                                                                }
-                                                            </FieldError>
-                                                        )}
-                                                    </Field>
-                                                )}
-                                            />
-                                            <Separator />
-                                        </>
-                                    )}
-
-                                    {isRegexFormat && (
-                                        <>
-                                            <Controller
-                                                name='regex'
-                                                control={control}
-                                                render={({ field, fieldState }) => (
-                                                    <Field
-                                                        orientation='vertical'
-                                                        data-invalid={
-                                                            fieldState.invalid
-                                                        }
-                                                    >
-                                                        <FieldContent>
-                                                            <FieldLabel
-                                                                htmlFor='regex'
-                                                                className='text-sm block mb-0.5'
-                                                            >
-                                                                Regex
-                                                            </FieldLabel>
-                                                            <FieldDescription className='text-sm mb-2'>
-                                                                Regular expression for
-                                                                validation
-                                                            </FieldDescription>
-                                                        </FieldContent>
-                                                        <Textarea
-                                                            {...field}
-                                                            id='regex'
-                                                            placeholder='Enter the regex for the class.'
-                                                            rows={3}
-                                                            aria-invalid={
-                                                                fieldState.invalid
-                                                            }
-                                                            aria-describedby={
-                                                                fieldState.invalid
-                                                                    ? 'regex-error'
-                                                                    : undefined
-                                                            }
-                                                        />
-                                                        {fieldState.invalid && (
-                                                            <FieldError className='text-sm mt-1'>
-                                                                {
-                                                                    fieldState.error
-                                                                        ?.message
-                                                                }
-                                                            </FieldError>
-                                                        )}
-                                                    </Field>
-                                                )}
-                                            />
-                                            <Separator />
-                                        </>
-                                    )}
-
-                                    {!isOptionsFormat && (
-                                        <>
-                                            <Controller
-                                                name='generativeRegex'
-                                                control={control}
-                                                render={({ field, fieldState }) => (
-                                                    <Field
-                                                        orientation='responsive'
-                                                        data-invalid={
-                                                            fieldState.invalid
-                                                        }
-                                                    >
-                                                        <FieldContent>
-                                                            <FieldLabel
-                                                                htmlFor='generativeRegex'
-                                                                className='text-sm block mb-0.5'
-                                                            >
-                                                                Generative Regex
-                                                            </FieldLabel>
-                                                            <FieldDescription>
-                                                                Regex used to generate
-                                                                random sample values
-                                                            </FieldDescription>
-                                                            {fieldState.invalid && (
-                                                                <FieldError className='text-sm mt-1'>
-                                                                    {
-                                                                        fieldState.error
-                                                                            ?.message
-                                                                    }
-                                                                </FieldError>
-                                                            )}
-                                                        </FieldContent>
-                                                        <div className='w-64 shrink-0 self-start md:self-center'>
-                                                            <Input
-                                                                {...field}
-                                                                id='generativeRegex'
-                                                                placeholder='e.g. [A-Z]{3}-[0-9]{4}'
-                                                                aria-invalid={
-                                                                    fieldState.invalid
-                                                                }
-                                                                aria-describedby={
-                                                                    fieldState.invalid
-                                                                        ? 'generativeRegex-error'
-                                                                        : undefined
-                                                                }
-                                                            />
-                                                        </div>
-                                                    </Field>
-                                                )}
-                                            />
-                                            <Separator />
-                                        </>
-                                    )}
-                                </>
-                            )}
-
-                            <Controller
-                                name='children'
-                                control={control}
-                                render={({ field, fieldState }) => (
-                                    <Field
-                                        orientation='responsive'
-                                        data-invalid={fieldState.invalid}
-                                    >
-                                        <FieldContent>
-                                            <FieldLabel
-                                                htmlFor='entry-class-children'
-                                                className='text-sm block mb-0.5'
-                                            >
-                                                Children
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Entry classes that can be children of
-                                                this class
-                                            </FieldDescription>
-                                            {fieldState.invalid && (
-                                                <FieldError className='text-sm mt-1'>
-                                                    {fieldState.error?.message}
-                                                </FieldError>
-                                            )}
-                                        </FieldContent>
-                                        <div className='w-64 shrink-0 self-start md:self-center'>
-                                            <MultiCombobox
-                                                value={field.value}
-                                                options={childOptions}
-                                                placeholder='Select children...'
-                                                onChange={field.onChange}
-                                                emptyText='No entry classes found'
-                                                inputProps={{
-                                                    id: 'entry-class-children',
-                                                }}
-                                            />
-                                        </div>
-                                    </Field>
-                                )}
-                            />
-
-                            {canDelete && (
-                                <>
-                                    <Separator />
-
-                                    <Field orientation='responsive'>
-                                        <FieldContent>
-                                            <FieldLabel className='text-sm block'>
-                                                Delete
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Entries of this class are removed. Notes
-                                                are kept but lose their links to them.
-                                            </FieldDescription>
-                                        </FieldContent>
-                                        <Button
-                                            type='button'
-                                            variant='destructive'
-                                            size='sm'
-                                            className='self-start md:self-center'
-                                            onClick={() => setIsDeleteOpen(true)}
-                                        >
-                                            Delete
-                                        </Button>
-                                    </Field>
-                                </>
-                            )}
-                        </FieldGroup>
-                    </div>
-                </div>
-            </form>
-            {canDelete && (
-                <AlertDialog
-                    open={isDeleteOpen}
-                    onOpenChange={(open) => {
-                        setIsDeleteOpen(open);
-                        if (!open) setConfirmText('');
-                    }}
-                >
-                    <AlertDialogContent className='sm:max-w-md'>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Delete {id}?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This removes the entry class and its entries. It cannot
-                                be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <FieldGroup className='gap-4'>
-                            <Field>
-                                <FieldLabel htmlFor='confirm-delete-entry-class'>
-                                    Type below to confirm
-                                </FieldLabel>
-                                <Input
-                                    id='confirm-delete-entry-class'
-                                    type='text'
-                                    placeholder={`Type "${id}" to confirm`}
-                                    value={confirmText}
-                                    onChange={(e) => setConfirmText(e.target.value)}
-                                />
-                            </Field>
-                        </FieldGroup>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel variant='outline' size='sm'>
-                                Cancel
-                            </AlertDialogCancel>
-                            <AlertDialogAction
-                                variant='destructive'
-                                size='sm'
-                                disabled={
-                                    confirmText !== id || deleteEntryClass.isPending
-                                }
-                                onClick={() => deleteEntryClass.mutate()}
+                    <Controller
+                        name='children'
+                        control={control}
+                        render={({ field, fieldState }) => (
+                            <Field
+                                orientation='responsive'
+                                data-invalid={fieldState.invalid}
                             >
-                                Delete
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
+                                <FieldContent>
+                                    <FieldLabel
+                                        htmlFor='entry-class-children'
+                                        className='text-sm block mb-0.5'
+                                    >
+                                        Children
+                                    </FieldLabel>
+                                    <FieldDescription>
+                                        Entry classes that can be children of this class
+                                    </FieldDescription>
+                                    {fieldState.invalid && (
+                                        <FieldError className='text-sm mt-1'>
+                                            {fieldState.error?.message}
+                                        </FieldError>
+                                    )}
+                                </FieldContent>
+                                <div className='w-64 shrink-0 self-start md:self-center'>
+                                    <MultiCombobox
+                                        value={field.value}
+                                        options={childOptions}
+                                        placeholder='Select children...'
+                                        onChange={field.onChange}
+                                        emptyText='No entry classes found'
+                                        inputProps={{
+                                            id: 'entry-class-children',
+                                        }}
+                                    />
+                                </div>
+                            </Field>
+                        )}
+                    />
+                </FieldGroup>
+            </form>
         </>
     );
 }

@@ -4,7 +4,7 @@ from typing import cast
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch
 from django.db.utils import IntegrityError
 from django.urls import reverse
 from django_filters.rest_framework import DjangoFilterBackend
@@ -71,6 +71,17 @@ from ..utils.oauth import oauth_methods
 from ..utils.step_up import require_step_up, validate_step_up
 from ..utils.tokens import current_refresh_jti, record_session, set_token_cookies, token_expires_at
 
+USER_ORDER_FIELDS = ["username", "role", "last_active_at", "date_joined"]
+
+
+def user_ordering(order_by: str | None) -> list:
+    """The users list's ordering for an ``order_by`` param: empty dates last either way, then by username."""
+    fields = validate_order_by(order_by, USER_ORDER_FIELDS) or ["username"]
+    return [
+        F(field.removeprefix("-")).desc(nulls_last=True) if field.startswith("-") else F(field).asc(nulls_last=True)
+        for field in fields
+    ] + ["username"]
+
 
 @extend_schema_view(
     get=extend_schema(
@@ -78,11 +89,24 @@ from ..utils.tokens import current_refresh_jti, record_session, set_token_cookie
         description="Returns a paginated list of all users. Only available to admin users.",
         parameters=[
             *pagination_parameters(),
+            OpenApiParameter(
+                name="order_by",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "Order users by field(s). Prefix with '-' for descending order. Multiple fields can be separated "
+                    f"by commas. Valid fields: {', '.join(USER_ORDER_FIELDS)}. Users who were never active come last. "
+                    "Default: username"
+                ),
+                required=False,
+                default="username",
+            ),
         ],
         responses={
             200: TotalPagesPagination().get_paginated_response_serializer(UserRetrieveSerializer),
             **get_error_responses(
                 *PAGINATION_ERRORS,
+                CoreErrorCodes.INVALID_REQUEST,
                 include_validation_error=True,
             ),
         },
@@ -123,7 +147,7 @@ class UserList(ListCreateAPIView):
                 ),
             )
             .all()
-            .order_by("username")
+            .order_by(*user_ordering(self.request.query_params.get("order_by")))
         )
 
     def get_serializer_class(self):

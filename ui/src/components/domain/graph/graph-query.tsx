@@ -103,11 +103,9 @@ export default function GraphQuery({
     return (
         <div className='h-full rounded-xl flex flex-col relative'>
             <div className='flex flex-col flex-1 overflow-hidden h-[85vh]'>
-                {/* Header with title */}
                 <div className='flex justify-between items-center pl-4 pr-3 py-3'>
                     <h2 className='text-lg font-semibold'>{panelTitle}</h2>
                 </div>
-                {/* Close button */}
                 <Button
                     variant='ghost'
                     size='icon-sm'

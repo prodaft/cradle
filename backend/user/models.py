@@ -35,6 +35,13 @@ class UserRoles(models.TextChoices):
     USER = "author"  # Writer of notes
 
 
+class DateFormat(models.TextChoices):
+    DAY_FIRST = "day_first", "Day first"
+    MONTH_FIRST = "month_first", "Month first"
+    MONTH_NAME = "month_name", "Month name"
+    ISO = "iso", "ISO 8601"
+
+
 class CradleUser(AbstractUser, LoggableModelMixin):
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email: models.EmailField = models.EmailField(unique=True, help_text="User email address (used for login)")
@@ -64,6 +71,12 @@ class CradleUser(AbstractUser, LoggableModelMixin):
     )
     vim_mode: models.BooleanField = models.BooleanField(
         default=False, help_text="Whether to enable Vim keybindings in the editor"
+    )
+    date_format: models.CharField = models.CharField(
+        max_length=16,
+        choices=DateFormat.choices,
+        default=DateFormat.DAY_FIRST,
+        help_text="How dates and times are shown",
     )
 
     last_active_at: models.DateTimeField = models.DateTimeField(

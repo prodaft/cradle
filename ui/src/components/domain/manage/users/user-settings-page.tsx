@@ -1,6 +1,11 @@
-import { SettingsPageLayout } from '@/components/base/settings-page-layout/settings-page-layout';
+import {
+    SettingsPageLayout,
+    SettingsSections,
+} from '@/components/base/settings-page-layout/settings-page-layout';
+import { HISTORY_PARAM_PREFIX } from '@/components/domain/history/history-search-schema';
 import HistoryTable from '@/components/domain/history/history-table';
 import ActiveSessions from '@/components/domain/user/active-sessions';
+import { SESSIONS_PARAM_PREFIX } from '@/components/domain/user/active-sessions-search-schema';
 import LoadError from '@/components/feedback/load-error';
 import { useDockPanelTab } from '@/components/layout/dock-panel-tab-context';
 import { Separator } from '@/components/ui/separator';
@@ -13,15 +18,13 @@ import {
     PasswordIcon,
     UserIcon,
     UsersThreeIcon,
+    WarningIcon,
 } from '@phosphor-icons/react';
 import { $api } from '@services/openapi/client';
-import {
-    useParams,
-    useRouter,
-    useRouterState,
-    useSearch,
-} from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import UserAccountForm from './user-account-form';
+import UserDangerZone from './user-danger-zone';
 import UserManagementActions from './user-management-actions';
 import UserPermissionsForm from './user-permissions-form';
 import UserTeamsForm from './user-teams-form';
@@ -57,19 +60,19 @@ const USER_SETTINGS_ITEMS = [
         icon: PasswordIcon,
         description: 'View and manage active user sessions',
     },
+    {
+        id: 'danger-zone',
+        label: 'Danger zone',
+        icon: WarningIcon,
+        description: "Actions that can't be undone",
+        destructive: true,
+    },
 ];
-
-const defaultUserSettingsTabId = USER_SETTINGS_ITEMS[0]?.id ?? 'account';
 
 export default function UserSettingsPage() {
     const params = useParams({ strict: false });
     const userId = (params as any).id as string;
-    const router = useRouter();
-    const location = useRouterState({
-        select: (state) => state.location,
-    });
-    const search = useSearch({ strict: false });
-    const tab = (search as any)?.tab ?? defaultUserSettingsTabId;
+    const search = useSearch({ strict: false }) as { tab?: string };
     const { userId: currentUserId } = useAuthState();
 
     const { data, isLoading, error, failureReason, refetch, isFetching } =
@@ -87,23 +90,13 @@ export default function UserSettingsPage() {
         );
 
     const isOtherAdmin = data?.role === 'admin' && data?.id !== currentUserId;
+    const items = USER_SETTINGS_ITEMS.filter(
+        (item) => item.id !== 'danger-zone' || !isOtherAdmin,
+    );
 
     const loadError = error ?? failureReason;
     const failed = isLoadFailure(loadError, data);
     useDockPanelTab({ title: data?.username || '', icon: 'manage-users' }, !failed);
-
-    const handleTabChange = (tabId: string) => {
-        router.navigate({
-            to: location.pathname as any,
-            search: { ...(search as any), tab: tabId },
-            replace: true,
-        });
-    };
-
-    const currentTab =
-        USER_SETTINGS_ITEMS.find((item) => item.id === tab) ??
-        USER_SETTINGS_ITEMS.find((item) => item.id === defaultUserSettingsTabId);
-    const currentDescription = currentTab?.description ?? '';
 
     if (failed) {
         return (
@@ -126,45 +119,45 @@ export default function UserSettingsPage() {
         );
     }
 
-    return (
-        <SettingsPageLayout
-            title={data?.username}
-            description='Manage user account and administrative settings.'
-            tabs={USER_SETTINGS_ITEMS}
-            tab={currentTab?.id}
-            onTabChange={handleTabChange}
-            section={{
-                title: currentTab?.label || 'Settings',
-                description: currentDescription,
-            }}
-        >
-            {currentTab?.id === 'account' && (
-                <>
-                    <UserAccountForm userId={userId} isOtherAdmin={isOtherAdmin} />
-                    {!isOtherAdmin && (
-                        <>
-                            <div className='flex-none mt-8 mb-4'>
-                                <h3 className='text-lg font-medium'>Actions</h3>
+    const sectionContent: Record<string, ReactNode> = {
+        account: (
+            <>
+                <UserAccountForm userId={userId} isOtherAdmin={isOtherAdmin} />
+                {!isOtherAdmin && (
+                    <>
+                        <div className='mt-8 mb-4 space-y-4'>
+                            <div>
+                                <h4 className='font-semibold text-base'>Actions</h4>
                                 <p className='text-sm text-muted-foreground'>
                                     One-time actions for this user, applied immediately
                                 </p>
                             </div>
-                            <Separator className='mb-4 flex-none' />
-                            <UserManagementActions userId={userId} />
-                        </>
-                    )}
-                </>
-            )}
-            {currentTab?.id === 'permissions' && (
-                <UserPermissionsForm id={userId} readOnly={isOtherAdmin} />
-            )}
-            {currentTab?.id === 'teams' && (
-                <UserTeamsForm userId={userId} readOnly={data?.role === 'admin'} />
-            )}
-            {currentTab?.id === 'history' && data?.username && (
-                <HistoryTable username={data.username} />
-            )}
-            {currentTab?.id === 'sessions' && <ActiveSessions userId={userId} />}
+                            <Separator />
+                        </div>
+                        <UserManagementActions userId={userId} />
+                    </>
+                )}
+            </>
+        ),
+        permissions: <UserPermissionsForm id={userId} readOnly={isOtherAdmin} />,
+        teams: <UserTeamsForm userId={userId} readOnly={data?.role === 'admin'} />,
+        history: data?.username && (
+            <HistoryTable username={data.username} paramPrefix={HISTORY_PARAM_PREFIX} />
+        ),
+        sessions: (
+            <ActiveSessions userId={userId} paramPrefix={SESSIONS_PARAM_PREFIX} />
+        ),
+        'danger-zone': <UserDangerZone userId={userId} username={data?.username} />,
+    };
+
+    return (
+        <SettingsPageLayout
+            title={data?.username}
+            description='Manage user account and administrative settings.'
+            sections={items}
+            initialSection={search.tab}
+        >
+            <SettingsSections items={items} content={sectionContent} />
         </SettingsPageLayout>
     );
 }

@@ -3,10 +3,22 @@ import { queryKeys } from '@/hooks/query';
 import { parseQueryError } from '@/lib/api';
 import { fetchClient } from '@services/openapi/client';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 /** A sample PDF report rendered with the template, shown in the browser's PDF viewer. */
 export default function ReportTemplatePreview({ templateId }: { templateId: string }) {
+    const placeholderRef = useRef<HTMLDivElement>(null);
+    const [seen, setSeen] = useState(false);
+    useEffect(() => {
+        const placeholder = placeholderRef.current;
+        if (seen || !placeholder) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry?.isIntersecting) setSeen(true);
+        });
+        observer.observe(placeholder);
+        return () => observer.disconnect();
+    }, [seen]);
+
     const {
         data: pdf,
         isPending,
@@ -21,6 +33,7 @@ export default function ReportTemplatePreview({ templateId }: { templateId: stri
             if (error) throw { response, error };
             return data as Blob;
         },
+        enabled: seen,
         refetchOnWindowFocus: false,
     });
 
@@ -34,7 +47,7 @@ export default function ReportTemplatePreview({ templateId }: { templateId: stri
 
     if (isPending) {
         return (
-            <div className='flex h-64 items-center justify-center'>
+            <div ref={placeholderRef} className='flex h-64 items-center justify-center'>
                 <Spinner className='size-8' />
             </div>
         );
@@ -48,15 +61,10 @@ export default function ReportTemplatePreview({ templateId }: { templateId: stri
         );
     }
     return (
-        <div className='flex flex-col gap-2'>
-            <p className='text-sm text-muted-foreground'>
-                A sample PDF report with the last saved version of this template.
-            </p>
-            <iframe
-                title='Report template preview'
-                src={url}
-                className='h-[75vh] w-full rounded-md border bg-neutral-200'
-            />
-        </div>
+        <iframe
+            title='Report template preview'
+            src={url}
+            className='h-[75vh] w-full rounded-md border bg-neutral-200'
+        />
     );
 }

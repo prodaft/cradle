@@ -37,7 +37,6 @@ type FileDownloadRequest = { fileId: string };
 const FILE_TAG_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-|$)/i;
 
-/** The file a reference key points at; keys match case-insensitively. */
 function findReferencedFile(
     mappings: Record<string, FileReferenceWithNote>,
     key: string,
@@ -256,7 +255,6 @@ class ReferenceImageWidget extends WidgetType implements CopyableWidget {
             // Use cached URL immediately to prevent image flicker
             img.src = cachedUrl;
         } else {
-            // Fetch and cache the URL
             this.resolveMinioLink({
                 fileId: fileId,
             })
@@ -272,21 +270,6 @@ class ReferenceImageWidget extends WidgetType implements CopyableWidget {
         }
 
         return img;
-    }
-
-    /**
-     * Clear the URL cache. Useful when files are updated or when
-     * presigned URLs need to be refreshed.
-     */
-    static clearCache() {
-        ReferenceImageWidget.urlCache.clear();
-    }
-
-    /**
-     * Remove a specific file from the cache.
-     */
-    static invalidateFile(fileId: string) {
-        ReferenceImageWidget.urlCache.delete(fileId);
     }
 }
 
@@ -334,7 +317,6 @@ function parseExternalReference(
         return -1;
     }
 
-    // If unbalanced or EOF
     if (balance !== 0) return -1;
 
     const textEnd = p - 1;
@@ -410,13 +392,13 @@ function parseExternalReference(
 }
 
 /**
- * Lezer Markdown extension to parse custom reference links.
- * It looks for patterns like [text][label] where 'label' exists in the provided mappings.
+ * Looks for patterns like [text][label] where 'label' exists in the provided mappings,
+ * or, outside shortcut references, has a file id's shape (a file that is gone).
  *
- * Prioritizes:
- * 1. [text][label] -> uses 'label' key
- * 2. [text][]      -> uses 'text' key (collapsed reference)
- * 3. [text]        -> uses 'text' key (shortcut reference) - IF text matches a mapping
+ * The key looked up in each form:
+ * - [text][label] -> 'label'
+ * - [text][]      -> 'text' (collapsed reference)
+ * - [text]        -> 'text' (shortcut reference)
  */
 export function referenceLinkSyntax(
     mappings: Record<string, FileReferenceWithNote>,
@@ -462,9 +444,7 @@ export function referenceLinkSyntax(
     };
 }
 
-/**
- * CodeMirror ViewPlugin to render the ExternalReferenceLink nodes.
- */
+/** Renders reference links, with a hover card, and reference images; nothing in source mode. */
 export function referenceLinksPlugin(
     mappings: Record<string, FileReferenceWithNote>,
     resolveMinioLink: (file: FileDownloadRequest) => Promise<FileDownload>,

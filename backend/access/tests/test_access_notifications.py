@@ -2,10 +2,12 @@
 
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from core.throttling import AccessRequestRateThrottle
 from entries.enums import EntryType
 from entries.models import Entry, EntryClass
 from notifications.models import AccessGrantedNotification, AccessRequestNotification, MessageNotification
@@ -13,7 +15,7 @@ from teams.models import Team, TeamAccess, TeamMembership
 from user.models import CradleUser, UserRoles
 from user.tests.utils import session_access_token
 
-from ..enums import AccessType
+from ..enums import AccessRequestOutcome, AccessType
 from ..models import Access
 
 
@@ -37,9 +39,16 @@ class AccessNotificationTestCase(TestCase):
     def headers(self, user):
         return {"HTTP_COOKIE": f"access_token={session_access_token(user)}"}
 
+    def request_read(self, *entities):
+        """What a restricted note's access request does."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return AccessRequestNotification.request_access(
+                self.user,
+                Entry.objects.filter(id__in=[e.id for e in entities]),
+                {AccessType.READ, AccessType.READ_WRITE},
+                lambda entity: "read please",
+            )
 
-@patch("mail.models.send_email_task.delay")
-class AccessRequestNotificationTest(AccessNotificationTestCase):
     def request_access(self, *entities):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(
@@ -49,6 +58,9 @@ class AccessRequestNotificationTest(AccessNotificationTestCase):
                 **self.headers(self.user),
             )
 
+
+@patch("mail.models.send_email_task.delay")
+class AccessRequestNotificationTest(AccessNotificationTestCase):
     def test_one_email_per_granter_for_several_entities(self, send):
         response = self.request_access(self.first, self.second)
 
@@ -107,6 +119,29 @@ class AccessRequestNotificationTest(AccessNotificationTestCase):
         self.assertEqual(AccessRequestNotification.objects.filter(user=self.admin).count(), 2)
         self.assertEqual(send.call_count, 2)
 
+    def test_requests_record_the_lowest_access_that_satisfies_them(self, send):
+        self.request_read(self.first)
+        self.request_access(self.second)
+
+        listed = self.client.get(reverse("notification_list"), **self.headers(self.admin)).json()["results"]
+        self.assertEqual(
+            {n["entity_id"]: n["requested_access"] for n in listed},
+            {self.first.id: "read", self.second.id: "read-write"},
+        )
+
+    def test_asking_for_more_while_a_smaller_request_is_unread_notifies_again(self, send):
+        self.request_read(self.first)
+        self.request_access(self.first)
+        again = self.request_read(self.first)
+
+        self.assertEqual(
+            sorted(
+                AccessRequestNotification.objects.filter(user=self.admin).values_list("requested_access", flat=True)
+            ),
+            [AccessType.READ, AccessType.READ_WRITE],
+        )
+        self.assertEqual(again, AccessRequestOutcome.ALREADY_REQUESTED)
+
     def test_unknown_entity_is_not_found(self, send):
         response = self.client.post(
             reverse("request_entities_access"), {"entity_ids": [0]}, format="json", **self.headers(self.user)
@@ -163,3 +198,222 @@ class AccessUpdateNotificationTest(AccessNotificationTestCase):
 
         self.assertFalse(MessageNotification.objects.filter(user=self.user).exists())
         send.assert_not_called()
+
+
+@patch("mail.models.send_email_task.delay")
+class AccessRequestDenyTest(AccessNotificationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.manager = CradleUser.objects.create_user(
+            username="manager", password="pw", email="manager@x.y", role=UserRoles.MANAGER
+        )
+
+    def deny(self, denier, entity):
+        notification = AccessRequestNotification.objects.get(user=denier, entity=entity, denied_at__isnull=True)
+        return self.client.post(
+            reverse("notification_deny_access", kwargs={"notification_id": notification.id}), **self.headers(denier)
+        )
+
+    def requester_messages(self):
+        return list(
+            MessageNotification.objects.filter(user=self.user, type=MessageNotification.notification_type).values_list(
+                "message", flat=True
+            )
+        )
+
+    def test_deny_closes_the_request_for_every_recipient_and_tells_the_requester(self, send):
+        self.request_access(self.first, self.second)
+
+        response = self.deny(self.admin, self.first)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        first = AccessRequestNotification.objects.filter(entity=self.first)
+        self.assertEqual({n.user for n in first}, {self.admin, self.manager})
+        self.assertTrue(all(n.denied_by == self.admin and n.denied_at for n in first))
+        self.assertFalse(AccessRequestNotification.objects.filter(entity=self.second, denied_at__isnull=False).exists())
+        self.assertEqual(self.requester_messages(), ["Your request for access to an entity was denied."])
+        listed = self.client.get(reverse("notification_list"), **self.headers(self.manager)).json()["results"]
+        denied = {n["entity_id"]: n["denied_by"] and n["denied_by"]["username"] for n in listed}
+        self.assertEqual(denied, {self.first.id: "admin", self.second.id: None})
+
+    def test_denying_again_changes_nothing(self, send):
+        self.request_access(self.first)
+        self.deny(self.admin, self.first)
+        notification = AccessRequestNotification.objects.get(user=self.manager, entity=self.first)
+
+        response = self.client.post(
+            reverse("notification_deny_access", kwargs={"notification_id": notification.id}),
+            **self.headers(self.manager),
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(len(self.requester_messages()), 1)
+        notification.refresh_from_db()
+        self.assertEqual(notification.denied_by, self.admin)
+
+    def test_requester_who_can_read_the_entity_learns_its_name(self, send):
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("request_access", kwargs={"entity_id": self.first.id}), **self.headers(self.user))
+
+        self.deny(self.admin, self.first)
+
+        self.assertEqual(self.requester_messages(), ['Your request for access to "first" was denied.'])
+
+    def test_requester_with_read_write_access_cannot_be_denied(self, send):
+        self.request_access(self.first)
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ_WRITE)
+
+        response = self.deny(self.admin, self.first)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(AccessRequestNotification.objects.filter(denied_at__isnull=False).exists())
+        self.assertEqual(self.requester_messages(), [])
+
+    def test_requester_who_has_the_access_asked_for_cannot_be_denied(self, send):
+        self.request_read(self.first)
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ)
+
+        response = self.deny(self.admin, self.first)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.requester_messages(), [])
+
+    def test_request_without_a_recorded_level_counts_as_asking_for_read_write(self, send):
+        AccessRequestNotification.objects.create(
+            user=self.admin, requesting_user=self.user, entity=self.first, message="old request"
+        )
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ)
+
+        response = self.deny(self.admin, self.first)
+
+        self.assertEqual(response.status_code, 204, response.content)
+
+    def test_requester_can_ask_again_after_a_denial(self, send):
+        self.request_access(self.first)
+        self.deny(self.admin, self.first)
+
+        response = self.request_access(self.first)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            AccessRequestNotification.objects.filter(
+                user=self.admin, entity=self.first, denied_at__isnull=True
+            ).count(),
+            1,
+        )
+
+    def test_only_someone_who_may_grant_access_can_deny(self, send):
+        self.request_access(self.first)
+        analyst = CradleUser.objects.create_user(username="analyst", password="pw", email="analyst@x.y")
+        own = AccessRequestNotification.objects.create(
+            user=analyst, requesting_user=self.user, entity=self.first, message="m"
+        )
+        others = AccessRequestNotification.objects.get(user=self.admin, entity=self.first)
+
+        forbidden = self.client.post(
+            reverse("notification_deny_access", kwargs={"notification_id": own.id}), **self.headers(analyst)
+        )
+        not_found = self.client.post(
+            reverse("notification_deny_access", kwargs={"notification_id": others.id}), **self.headers(self.manager)
+        )
+
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(not_found.status_code, 404)
+        self.assertFalse(AccessRequestNotification.objects.filter(denied_at__isnull=False).exists())
+        self.assertEqual(self.requester_messages(), [])
+
+
+@patch("mail.models.send_email_task.delay")
+class AccessRequestGrantTest(AccessNotificationTestCase):
+    def grant(self, granter, access_type, user=None):
+        notification = AccessRequestNotification.objects.get(user=granter, entity=self.first)
+        return self.client.post(
+            reverse("notification_grant_access", kwargs={"notification_id": notification.id}),
+            {"access_type": access_type},
+            format="json",
+            **self.headers(user or granter),
+        )
+
+    def access(self):
+        return Access.objects.get(user=self.user, entity=self.first).access_type
+
+    def test_grant_raises_access_and_tells_the_requester(self, send):
+        self.request_access(self.first)
+
+        response = self.grant(self.admin, AccessType.READ)
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertEqual(self.access(), AccessType.READ)
+        self.assertEqual(
+            list(AccessGrantedNotification.objects.filter(user=self.user).values_list("message", flat=True)),
+            ['Your access to "first" was changed to Read access.'],
+        )
+
+    def test_grant_never_lowers_access(self, send):
+        self.request_access(self.first)
+        Access.objects.create(user=self.user, entity=self.first, access_type=AccessType.READ_WRITE)
+
+        response = self.grant(self.admin, AccessType.READ)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["detail"], "That user already has read-write access to this entity.")
+        self.assertEqual(self.access(), AccessType.READ_WRITE)
+        self.assertFalse(MessageNotification.objects.filter(user=self.user).exists())
+
+    def test_grant_follows_the_access_rules(self, send):
+        self.request_access(self.first)
+        analyst = CradleUser.objects.create_user(username="analyst", password="pw", email="analyst@x.y")
+        AccessRequestNotification.objects.create(
+            user=analyst, requesting_user=self.user, entity=self.first, message="m"
+        )
+        notification = AccessRequestNotification.objects.get(user=analyst)
+
+        forbidden = self.client.post(
+            reverse("notification_grant_access", kwargs={"notification_id": notification.id}),
+            {"access_type": AccessType.READ},
+            format="json",
+            **self.headers(analyst),
+        )
+        not_found = self.grant(self.admin, AccessType.READ, user=analyst)
+        invalid = self.grant(self.admin, AccessType.NONE)
+
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(not_found.status_code, 404)
+        self.assertEqual(invalid.status_code, 400)
+        self.assertFalse(Access.objects.filter(user=self.user).exists())
+
+
+@patch.object(AccessRequestRateThrottle, "rate", "2/hour", create=True)
+@patch("mail.models.send_email_task.delay")
+class AccessRequestThrottleTest(AccessNotificationTestCase):
+    def setUp(self):
+        super().setUp()
+        # Throttle counters live in the local-memory cache, which outlives each test's transaction.
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_requests_past_the_limit_are_refused(self, send):
+        answers = [self.request_access(self.first) for _ in range(3)]
+
+        self.assertEqual([a.status_code for a in answers], [201, 201, 429])
+        self.assertEqual(answers[2].json()["code"], "TOO_MANY_REQUESTS")
+        self.assertTrue(answers[2].json()["detail"].startswith("Too many requests. Try again in "))
+
+    def test_the_limit_is_per_user_and_shared_between_endpoints(self, send):
+        self.request_access(self.first)
+        self.request_access(self.second)
+
+        single = self.client.post(
+            reverse("request_access", kwargs={"entity_id": self.first.id}), **self.headers(self.user)
+        )
+        other = CradleUser.objects.create_user(username="other", password="pw", email="other@x.y")
+        others = self.client.post(
+            reverse("request_entities_access"),
+            {"entity_ids": [self.first.id]},
+            format="json",
+            **self.headers(other),
+        )
+
+        self.assertEqual(single.status_code, 429)
+        self.assertEqual(others.status_code, 201, others.content)

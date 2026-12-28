@@ -1,14 +1,6 @@
-/**
- * Logger utility for consistent logging across the application
- *
- * Provides structured logging with different levels and optional metadata.
- * Debug and info only run in development; warn/error always hit the console.
- * In production with a DSN, errors (and warnings with meta.important) are forwarded to Sentry.
- */
-
 import * as Sentry from '@sentry/react';
 
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+type LogLevel = 'debug' | 'warn' | 'error';
 
 interface LogMeta {
     [key: string]: unknown;
@@ -30,46 +22,18 @@ function shouldForwardLoggerToSentry(): boolean {
     return import.meta.env.PROD;
 }
 
-/**
- * Format log message with metadata
- */
 function formatMessage(level: LogLevel, message: string, meta?: LogMeta): string {
     const prefix = `[${level.toUpperCase()}]`;
     const metaStr = meta ? ` ${JSON.stringify(meta)}` : '';
     return `${prefix} ${message}${metaStr}`;
 }
 
-function logInDevelopment(
-    level: 'debug' | 'info',
-    message: string,
-    meta?: LogMeta,
-): void {
-    if (!isDevelopment) return;
-    const out = formatMessage(level, message, meta);
-    if (level === 'debug') {
-        // eslint-disable-next-line no-console
-        console.debug(out);
-        return;
-    }
-    // eslint-disable-next-line no-console
-    console.info(out);
-}
-
-/**
- * Logger utility with different log levels
- */
 export const logger = {
-    /**
-     * Debug logs - only shown in development
-     */
-    debug: (message: string, meta?: LogMeta): void =>
-        logInDevelopment('debug', message, meta),
-
-    /**
-     * Info logs - general information
-     */
-    info: (message: string, meta?: LogMeta): void =>
-        logInDevelopment('info', message, meta),
+    debug: (message: string, meta?: LogMeta): void => {
+        if (!isDevelopment) return;
+        // eslint-disable-next-line no-console
+        console.debug(formatMessage('debug', message, meta));
+    },
 
     /**
      * Warning logs - non-critical issues

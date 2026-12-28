@@ -11,24 +11,12 @@ import {
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { useNotificationSocket } from '@/hooks/use-notification-socket';
+import { useDateFormatSync } from '@/lib/date-format';
 import { $api } from '@services/openapi/client';
 
 import React, { useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-/**
- * MainLayout component - The main layout that includes sidebar and content area
- *
- * This component provides the main structure for authenticated pages with:
- * - Left sidebar (an icon rail on desktop, a sheet on phones) with search and navigation
- * - Content area with Dockview (VS Code–style tabs / splits) hosting the route outlet
- * - The "/" search shortcut
- *
- * @example
- * ```tsx
- * <MainLayout />
- * ```
- */
 export default function MainLayout(): React.JSX.Element {
     const { isInitializing } = useAuthState();
     const { isLoggedIn } = useAuthActions();
@@ -36,6 +24,7 @@ export default function MainLayout(): React.JSX.Element {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const loggedIn = !isInitializing && isLoggedIn();
     const notificationsReady = useNotificationSocket(loggedIn);
+    useDateFormatSync(loggedIn);
 
     const { data: unreadNotifications } = $api.useQuery(
         'get',
@@ -60,8 +49,8 @@ export default function MainLayout(): React.JSX.Element {
     }
 
     return (
+        // An icon rail on desktop, a sheet on phones.
         <SidebarProvider open={false}>
-            {/* Sidebar */}
             <AppSidebar
                 onSearchClick={() => setIsSearchOpen(true)}
                 onNotificationsClick={handleNotifications}
@@ -73,7 +62,6 @@ export default function MainLayout(): React.JSX.Element {
                 <div className='relative min-h-0 flex-1 overflow-hidden'>
                     <AppDockviewShell />
 
-                    {/* Notifications Panel - Overlay */}
                     {showNotifications && (
                         <ResizablePanelGroup
                             orientation='horizontal'
