@@ -44,7 +44,9 @@ class DateFormat(models.TextChoices):
 
 class CradleUser(AbstractUser, LoggableModelMixin):
     id: models.UUIDField = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email: models.EmailField = models.EmailField(unique=True, help_text="User email address (used for login)")
+    email: models.EmailField = models.EmailField(
+        unique=True, help_text="User email address (used for notifications and password resets)"
+    )
     # Users are known by username; Django's personal name fields are not used.
     first_name = None
     last_name = None

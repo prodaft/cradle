@@ -11,7 +11,8 @@ notes, users, and file handling.
 ## Notes settings
 - **min_entries** sets the minimum number of entries required for a note.
 - **min_entities** sets the minimum number of entities required for a note.
-- **max_clique_size** sets the maximum clique size for note reference linking.
+- **max_clique_size** controls how a note's sections are linked: they are linked
+  together as one group while they have at most this many links in total.
 - **allow_dynamic_entry_class_creation** controls whether entry classes
   can be created on the fly.
 - **allow_sharing** controls whether authors can share fleeting notes through

@@ -19,7 +19,6 @@ from _base.enricher_base import (
     missing_mapping_warning,
     sentinel_relation,
 )
-from pycti.api.opencti_api_client import File
 
 TRIM_OBSERVABLE = [
     "objectMarkingIds",
@@ -29,15 +28,12 @@ TRIM_OBSERVABLE = [
     "parent_types",
 ]
 
-TRIM_REPORT = {
-    "objects",
+TRIM_REPORT = [
     "objectMarkingIds",
     "externalReferencesIds",
     "objectLabelIds",
     "parent_types",
-    "objectsIds",
-    "x_opencti_graph_data",
-}
+]
 
 
 def enrich(job: dict) -> dict:
@@ -52,6 +48,7 @@ def enrich(job: dict) -> dict:
     instance_url = settings.get("instance_url", "")
     ssl_verify = settings.get("ssl_verify", True)
     exact_search = settings.get("exact_search", True)
+    timeout = settings.get("timeout", 30)
     extract_observables = settings.get("extract_observables", False)
 
     if not api_key:
@@ -71,22 +68,21 @@ def enrich(job: dict) -> dict:
             token=api_key,
             ssl_verify=ssl_verify,
             proxies={},
+            requests_timeout=timeout,
         )
     except Exception as exc:
         return error_result(f"Could not connect to OpenCTI: {exc}")
 
     for entry in entries:
         try:
-            observables = pycti.StixCyberObservable(opencti_instance, File).list(search=entry["name"])
+            observables = opencti_instance.stix_cyber_observable.list(search=entry["name"])
 
             if exact_search:
                 observables = [obs for obs in observables if obs.get("observable_value") == entry["name"]]
 
             for observable in observables:
                 try:
-                    reports = pycti.Report(opencti_instance).list(
-                        filters=[{"key": "objectContains", "values": [observable["id"]]}]
-                    )
+                    reports = opencti_instance.stix_cyber_observable.reports(id=observable["id"])
                     for key in TRIM_OBSERVABLE:
                         observable.pop(key, None)
                     for report in reports:

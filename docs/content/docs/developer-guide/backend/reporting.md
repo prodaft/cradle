@@ -122,7 +122,7 @@ which the Docker settings read from environment variables:
 | `REPORT_BRANDING_LOGO` | Path to a logo image for the cover and footer. |
 | `REPORT_BRANDING_COVER_IMAGE` | Path to the cover's hero image. Without it the cover uses a gradient in the accent color. |
 | `REPORT_BRANDING_WATERMARK` | Path to an image drawn faintly in the middle of every page. |
-| `REPORT_BRANDING_DISCLAIMER` | Text printed at the bottom of every page. |
+| `REPORT_BRANDING_DISCLAIMER` | Text printed at the bottom of every page except the cover. |
 | `REPORT_BRANDING_STYLESHEET` | Path to a CSS file loaded after the default styles; set the `--report-*` variables here. |
 | `REPORT_BRANDING_FONT_DIR` | Directory of font files named `<Family>-<Style>.otf` (or `.ttf`, `.woff`, `.woff2`), for example `Brand-SemiBoldItalic.otf`. The fonts are embedded in both HTML and PDF reports. |
 | `REPORT_BRANDING_FONT_FAMILY` | Which family in the font directory to use. Defaults to the first one found. |

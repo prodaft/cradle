@@ -176,6 +176,29 @@ class GetAllUsersTest(UserTestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class AdminCreateUserTest(UserTestCase):
+    def test_password_follows_the_same_rules_as_signup(self):
+        admin = CradleUser.objects.create_superuser(username="admin", password="admin", email="b@c.d")
+        headers = {"HTTP_COOKIE": f"access_token={session_access_token(admin)}"}
+        body = {"username": "made", "email": "made@example.com"}
+
+        def create(password):
+            return self.client.post(
+                reverse("user_list"), {**body, "password": password}, content_type="application/json", **headers
+            )
+
+        for password in ("a", "aaaaaaaa", "userR11234112"):
+            with self.subTest(password=password):
+                response = create(password)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["code"], "INVALID_PASSWORD")
+        self.assertFalse(CradleUser.objects.filter(username="made").exists())
+
+        response = create("userR1#1234112")
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(CradleUser.objects.get(username="made").check_password("userR1#1234112"))
+
+
 class SimulateUserTest(UserTestCase):
     def test_simulate_retires_admin_refresh_token_and_records_session(self):
         user = CradleUser.objects.create_user(username="user", password="user", email="a@b.c")

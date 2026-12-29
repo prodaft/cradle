@@ -798,7 +798,9 @@ export default function EntryClassForm({ id, onSaved }: EntryClassFormProps) {
                                         Children
                                     </FieldLabel>
                                     <FieldDescription>
-                                        Entry classes that can be children of this class
+                                        Entry classes to look for inside this
+                                        class&apos;s entry names. Matches are linked to
+                                        the entry only if this class is an entity.
                                     </FieldDescription>
                                     {fieldState.invalid && (
                                         <FieldError className='text-sm mt-1'>

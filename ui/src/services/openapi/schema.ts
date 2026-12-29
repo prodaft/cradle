@@ -3087,8 +3087,8 @@ export interface components {
             readonly summary?: unknown;
             /** @description Entities associated with this digest */
             readonly entities?: components["schemas"]["Entry"][];
-            /** @description Who uploaded the digest */
-            readonly created_by?: components["schemas"]["EssentialUserRetrieve"];
+            /** @description Who uploaded the digest; null once that user is deleted. */
+            readonly created_by?: components["schemas"]["EssentialUserRetrieve"] | null;
             /** Format: date-time */
             readonly created_at?: string;
         };
@@ -3185,8 +3185,8 @@ export interface components {
             readonly title?: string;
             /** @description Note description from metadata or first paragraph. */
             readonly description?: string;
-            /** @description Who owns the note */
-            readonly created_by?: components["schemas"]["EssentialUserRetrieve"];
+            /** @description Who owns the note; null once that user is deleted. */
+            readonly created_by?: components["schemas"]["EssentialUserRetrieve"] | null;
             /**
              * Format: date-time
              * @description When the note was created.
@@ -3401,8 +3401,8 @@ export interface components {
             readonly artifact?: unknown;
             /** @description Ignored artifact (no matching enricher), at most one object matching `artifact` shape */
             readonly ignored?: unknown;
-            /** @description Who created the request */
-            readonly created_by?: components["schemas"]["EssentialUserRetrieve"];
+            /** @description Who created the request; null once that user is deleted. */
+            readonly created_by?: components["schemas"]["EssentialUserRetrieve"] | null;
             /** Format: date-time */
             readonly created_at?: string;
             /**
@@ -3457,8 +3457,8 @@ export interface components {
             /** @description Single artifact: {"entry_class": subtype string, "name": artifact value} */
             readonly artifact?: unknown;
             readonly ignored_count?: number;
-            /** @description Who created the request */
-            readonly created_by?: components["schemas"]["EssentialUserRetrieve"];
+            /** @description Who created the request; null once that user is deleted. */
+            readonly created_by?: components["schemas"]["EssentialUserRetrieve"] | null;
             /** Format: date-time */
             readonly created_at?: string;
             /**
@@ -3544,7 +3544,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3634,7 +3634,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3665,7 +3665,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3706,7 +3706,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3741,7 +3741,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3798,7 +3798,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3829,7 +3829,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3860,7 +3860,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3892,7 +3892,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -3948,7 +3948,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -4002,7 +4002,7 @@ export interface components {
             format?: components["schemas"]["EntryClassFormatEnum"] | null;
             /** @description Regex pattern for artifact validation */
             regex?: string;
-            /** @description Regex for generating child entries from parent text */
+            /** @description Regex for generating the values that replace this class in anonymized reports */
             generative_regex?: string;
             /** @description Allowed values (alternative to regex) */
             options?: string[];
@@ -4140,11 +4140,11 @@ export interface components {
             autoprocess_files: boolean;
             /** @description Max file size (bytes) to compute hashes for; larger files skip hashing. */
             max_file_size_for_hashing: number;
-            /** @description MIME subtype for MD5 hashes. */
+            /** @description Entry class for MD5 hashes. */
             md5_subtype: string;
-            /** @description MIME subtype for SHA1 hashes. */
+            /** @description Entry class for SHA1 hashes. */
             sha1_subtype: string;
-            /** @description MIME subtype for SHA256 hashes. */
+            /** @description Entry class for SHA256 hashes. */
             sha256_subtype: string;
             /** @description Max total upload size in bytes. */
             upload_limit: number;
@@ -4155,11 +4155,11 @@ export interface components {
             autoprocess_files?: boolean | null;
             /** @description Max file size (bytes) to compute hashes for; larger files skip hashing. */
             max_file_size_for_hashing?: number | null;
-            /** @description MIME subtype for MD5 hashes. */
+            /** @description Entry class for MD5 hashes. */
             md5_subtype?: string | null;
-            /** @description MIME subtype for SHA1 hashes. */
+            /** @description Entry class for SHA1 hashes. */
             sha1_subtype?: string | null;
-            /** @description MIME subtype for SHA256 hashes. */
+            /** @description Entry class for SHA256 hashes. */
             sha256_subtype?: string | null;
             /** @description Max total upload size in bytes. */
             upload_limit?: number | null;
@@ -4170,11 +4170,11 @@ export interface components {
             autoprocess_files?: boolean | null;
             /** @description Max file size (bytes) to compute hashes for; larger files skip hashing. */
             max_file_size_for_hashing?: number | null;
-            /** @description MIME subtype for MD5 hashes. */
+            /** @description Entry class for MD5 hashes. */
             md5_subtype?: string | null;
-            /** @description MIME subtype for SHA1 hashes. */
+            /** @description Entry class for SHA1 hashes. */
             sha1_subtype?: string | null;
-            /** @description MIME subtype for SHA256 hashes. */
+            /** @description Entry class for SHA256 hashes. */
             sha256_subtype?: string | null;
             /** @description Max total upload size in bytes. */
             upload_limit?: number | null;
@@ -4738,7 +4738,7 @@ export interface components {
             allow_sharing: boolean;
             /** @description Default template content for new notes. */
             default_note_template: string;
-            /** @description Maximum clique size for smart linking. */
+            /** @description Sections of a note are linked together as one group while they have at most this many links. */
             max_clique_size: number;
             /** @description Minimum entities required before a note is considered complete. */
             min_entities: number;
@@ -4753,7 +4753,7 @@ export interface components {
             allow_sharing?: boolean | null;
             /** @description Default template content for new notes. */
             default_note_template?: string | null;
-            /** @description Maximum clique size for smart linking. */
+            /** @description Sections of a note are linked together as one group while they have at most this many links. */
             max_clique_size?: number | null;
             /** @description Minimum entities required before a note is considered complete. */
             min_entities?: number | null;
@@ -4768,7 +4768,7 @@ export interface components {
             allow_sharing?: boolean | null;
             /** @description Default template content for new notes. */
             default_note_template?: string | null;
-            /** @description Maximum clique size for smart linking. */
+            /** @description Sections of a note are linked together as one group while they have at most this many links. */
             max_clique_size?: number | null;
             /** @description Minimum entities required before a note is considered complete. */
             min_entities?: number | null;
@@ -5367,7 +5367,7 @@ export interface components {
             tagline?: string;
             /** @description Contact line at the bottom of the cover. */
             contact?: string;
-            /** @description Text printed at the bottom of every page. */
+            /** @description Text printed at the bottom of every page except the cover. */
             disclaimer?: string;
             /** @description Which uploaded font family to use; empty uses the first one. */
             font_family?: string;
@@ -5442,7 +5442,7 @@ export interface components {
             role?: components["schemas"]["UserRoleEnum"];
             /** @description Whether the email address has been verified */
             email_confirmed?: boolean;
-            /** @description Whether the user can sign in */
+            /** @description Whether the account is enabled; signing in also needs a confirmed email */
             is_active?: boolean;
         };
         /** @description Input serializer for creating a new published report. */
@@ -5753,7 +5753,7 @@ export interface components {
             tagline?: string;
             /** @description Contact line at the bottom of the cover. */
             contact?: string;
-            /** @description Text printed at the bottom of every page. */
+            /** @description Text printed at the bottom of every page except the cover. */
             disclaimer?: string;
             /** @description Which uploaded font family to use; empty uses the first one. */
             font_family?: string;
@@ -5785,7 +5785,7 @@ export interface components {
             tagline: string;
             /** @description Contact line at the bottom of the cover. */
             contact: string;
-            /** @description Text printed at the bottom of every page. */
+            /** @description Text printed at the bottom of every page except the cover. */
             disclaimer: string;
             /** @description Font family used; empty uses the first one. */
             font_family: string;
@@ -6165,7 +6165,7 @@ export interface components {
              */
             date_format?: "day_first" | "month_first" | "month_name" | "iso";
         };
-        /** @description Admin serializer for user creation/update. Skips password validation, allows role/status fields. */
+        /** @description Admin serializer for user creation/update. Allows role/status fields. */
         UserCreateSerializerAdminRequest: {
             /** @description Unique username, used to sign in */
             username: string;
@@ -6174,7 +6174,7 @@ export interface components {
              * @description Used for notifications and password resets
              */
             email: string;
-            /** @description User password (admin can skip validation) */
+            /** @description User password (min 12 chars, upper, lower, digit, special) */
             password: string;
             /** @description Whether to enable Vim keybindings in the editor */
             vim_mode?: boolean;
@@ -6198,7 +6198,7 @@ export interface components {
             role?: components["schemas"]["UserRoleEnum"];
             /** @description Whether the email address has been verified */
             email_confirmed?: boolean;
-            /** @description Whether the user can sign in */
+            /** @description Whether the account is enabled; signing in also needs a confirmed email */
             is_active?: boolean;
         };
         UserMeSessionsPaginatedResponse: {
@@ -6231,7 +6231,7 @@ export interface components {
              *     * `author` - User
              */
             role?: components["schemas"]["UserRoleEnum"];
-            /** @description Whether the user can sign in */
+            /** @description Whether the account is enabled; signing in also needs a confirmed email */
             is_active?: boolean;
             /** @description Return True if the user has a local password (vs OAuth-only). */
             readonly has_password?: boolean;
@@ -15936,7 +15936,7 @@ export interface operations {
                 /** @description Search username, email or role. Supports AND/OR/NOT (or -term), parentheses, "quoted phrases", =exact and * wildcards (case-insensitive). */
                 search?: string;
                 /**
-                 * @description active: users who can sign in; inactive: deactivated users.
+                 * @description active: enabled accounts; inactive: disabled accounts.
                  *
                  *     * `active` - Active
                  *     * `inactive` - Inactive
@@ -16016,7 +16016,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserRetrieve"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description INVALID_PASSWORD; VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;

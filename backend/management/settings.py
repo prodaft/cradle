@@ -23,7 +23,7 @@ class NotesSettings(BaseSettingsSection):
 
     @property
     def max_clique_size(self):
-        """Maximum clique size for smart linking."""
+        """Sections of a note are linked together as one group while they have at most this many links."""
         return self.get("max_clique_size", 4)
 
     @property
@@ -75,17 +75,17 @@ class FileSettings(BaseSettingsSection):
 
     @property
     def md5_subtype(self):
-        """MIME subtype for MD5 hashes."""
+        """Entry class for MD5 hashes."""
         return self.get("md5_subtype", "hash/md5")
 
     @property
     def sha1_subtype(self):
-        """MIME subtype for SHA1 hashes."""
+        """Entry class for SHA1 hashes."""
         return self.get("sha1_subtype", "hash/sha1")
 
     @property
     def sha256_subtype(self):
-        """MIME subtype for SHA256 hashes."""
+        """Entry class for SHA256 hashes."""
         return self.get("sha256_subtype", "hash/sha256")
 
     @property

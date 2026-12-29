@@ -71,11 +71,9 @@ def enrich(job: dict) -> dict:
     for entry in entries:
         try:
             headers = {"Key": api_key, "Accept": "application/json"}
-            params = {
-                "ipAddress": entry["name"],
-                "maxAgeInDays": max_age,
-                "verbose": verbose,
-            }
+            params = {"ipAddress": entry["name"], "maxAgeInDays": max_age}
+            if verbose:
+                params["verbose"] = ""
             response = requests.get(API_URL, params=params, headers=headers, timeout=30)
             response.raise_for_status()
             result = response.json()
@@ -83,17 +81,16 @@ def enrich(job: dict) -> dict:
             warnings.append(f"AbuseIPDB API request failed for {entry['name']}: {exc}")
             continue
 
-        reports = result.get("data", {}).get("reports", [])
-        categories_found = _process_reports(reports)
-
         details = {
             "abuse_confidence_score": result.get("data", {}).get("abuseConfidenceScore", 0),
             "total_reports": result.get("data", {}).get("totalReports", 0),
             "is_whitelisted": result.get("data", {}).get("isWhitelisted", False),
-            "categories_found": categories_found,
-            "reports": reports[:max_reports],
             "permalink": f"https://www.abuseipdb.com/check/{entry['name']}",
         }
+        if verbose:
+            reports = result.get("data", {}).get("reports", [])
+            details["categories_found"] = _process_reports(reports)
+            details["reports"] = reports[:max_reports]
 
         relations.append(sentinel_relation(entry, sentinel, details=details))
 

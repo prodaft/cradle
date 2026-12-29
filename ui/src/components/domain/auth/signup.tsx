@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuthActions, useAuthState } from '@/hooks/auth/use-auth';
 import { getSuccessMessage, parseAPIError, setFormFieldErrors } from '@/lib/api';
 import { startOAuth } from '@/lib/oauth';
+import { newPasswordSchema } from '@/lib/password';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircleIcon, InfoIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -33,16 +34,7 @@ const signupSchema = z
         email: z
             .email({ error: 'Invalid email' })
             .min(1, { error: 'Email is required' }),
-        password: z
-            .string()
-            .min(12, { error: 'Password must be at least 12 characters' })
-            .regex(/[0-9]/, { error: 'Password must contain at least 1 digit' })
-            .regex(/[A-Z]/, {
-                error: 'Password must contain at least 1 uppercase letter',
-            })
-            .regex(/[^a-zA-Z0-9]/, {
-                error: 'Password must contain at least 1 special character',
-            }),
+        password: newPasswordSchema,
         passwordCheck: z.string().min(1, { error: 'Please confirm your password' }),
     })
     .refine((data) => data.password === data.passwordCheck, {

@@ -98,7 +98,10 @@ class EntryClass(LifecycleModelMixin, models.Model, LoggableModelMixin):
         max_length=65536, blank=True, default="", help_text="Regex pattern for artifact validation"
     )
     generative_regex: models.CharField = models.CharField(
-        max_length=65536, blank=True, default="", help_text="Regex for generating child entries from parent text"
+        max_length=65536,
+        blank=True,
+        default="",
+        help_text="Regex for generating the values that replace this class in anonymized reports",
     )
     options: models.CharField = models.CharField(
         max_length=65536, blank=True, default="", help_text="Newline-separated allowed values (alternative to regex)"

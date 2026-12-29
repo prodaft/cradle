@@ -1,12 +1,25 @@
+import * as z from 'zod';
+
 const PASSWORD_CHARSETS = {
     lower: 'abcdefghijklmnopqrstuvwxyz',
     upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
     digit: '0123456789',
-    special: '!@#$%^&*()-_=+',
+    special: '!@#$%^&*',
 } as const;
 
+/** The server's rules for a password being set; its special characters are the ones above. */
+export const newPasswordSchema = z
+    .string()
+    .min(12, { error: 'Password must be at least 12 characters' })
+    .regex(/[0-9]/, { error: 'Password must contain at least 1 digit' })
+    .regex(/[a-z]/, { error: 'Password must contain at least 1 lowercase letter' })
+    .regex(/[A-Z]/, { error: 'Password must contain at least 1 uppercase letter' })
+    .regex(/[!@#$%^&*]/, {
+        error: `Password must contain at least 1 special character (${PASSWORD_CHARSETS.special})`,
+    });
+
 const PASSWORD_CHARS = Object.values(PASSWORD_CHARSETS).join('');
-const DEFAULT_PASSWORD_LENGTH = 16;
+const GENERATED_PASSWORD_LENGTH = 16;
 
 function randomFrom(charset: string, count: number): string[] {
     const size = charset.length;
@@ -20,15 +33,14 @@ function randomFrom(charset: string, count: number): string[] {
     );
 }
 
-export function generatePassword({ length = DEFAULT_PASSWORD_LENGTH } = {}): string {
-    const targetLength = Math.max(8, length);
+export function generatePassword(): string {
     const chars = [
         ...Object.values(PASSWORD_CHARSETS).map(
             (charset) => randomFrom(charset, 1)[0]!,
         ),
         ...randomFrom(
             PASSWORD_CHARS,
-            targetLength - Object.keys(PASSWORD_CHARSETS).length,
+            GENERATED_PASSWORD_LENGTH - Object.keys(PASSWORD_CHARSETS).length,
         ),
     ];
 

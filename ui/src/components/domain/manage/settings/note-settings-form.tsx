@@ -304,7 +304,9 @@ export default function NoteSettingsForm() {
                                                 Maximum Clique Size
                                             </FieldLabel>
                                             <FieldDescription>
-                                                Maximum size for clique detection
+                                                Sections of a note are linked together
+                                                as one group while they have at most
+                                                this many links in total
                                             </FieldDescription>
                                             {fieldState.invalid && (
                                                 <FieldError
@@ -459,8 +461,8 @@ export default function NoteSettingsForm() {
                                         Relink All Notes
                                     </FieldLabel>
                                     <FieldDescription>
-                                        Regenerate all note links based on current
-                                        entries
+                                        Regenerate the links of all notes except drafts,
+                                        based on current entries
                                     </FieldDescription>
                                 </FieldContent>
                                 <Button

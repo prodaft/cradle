@@ -30,6 +30,10 @@ that host in `DIGEST_TRUSTED_FILE_HOSTS`; refused files are counted as failed
 in the digest summary. Each file must also fit within your upload limit.
 
 ## Viewing a digest
+You see the digests you uploaded; administrators see all of them, including
+those of deleted users. A digest whose uploader is deleted before it is
+processed ends with an error.
+
 Open **Digest Data** and click a digest to see what it imported. The page
 shows its status, type, uploader and summary counts, and the entities it is
 linked to. Tabs list:

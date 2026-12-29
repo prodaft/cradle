@@ -21,7 +21,7 @@ class MWDBEnricher(BaseEnricher):
         "extract_hashes": models.BooleanField(
             default=True,
             blank=True,
-            help_text="Extract related hashes (parents, children) as separate entries",
+            help_text="Extract the file's other hashes and its parents as separate entries",
         ),
     }
 

@@ -29,7 +29,7 @@ class MISPEnricher(BaseEnricher):
         "metadata": models.BooleanField(default=False, help_text="Only return event metadata"),
         "timeout": models.IntegerField(default=5, help_text="API request timeout in seconds"),
         "extract_artifacts": models.BooleanField(
-            default=False, help_text="Extract related IPs, domains, and hashes from MISP attributes"
+            default=False, help_text="Extract attributes of every mapped type as separate entries"
         ),
     }
 

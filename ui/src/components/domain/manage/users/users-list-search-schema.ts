@@ -9,7 +9,7 @@ export const SEARCH_SCHEMA: SearchSchema = {
         {
             key: 'status',
             kind: 'enum',
-            description: 'whether the user can sign in',
+            description: 'whether the account is enabled',
             values: [
                 { value: 'active', label: 'Active' },
                 { value: 'inactive', label: 'Inactive' },

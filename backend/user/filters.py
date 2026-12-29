@@ -16,7 +16,7 @@ class UserFilter(django_filters.FilterSet):
     status = django_filters.ChoiceFilter(
         choices=[("active", "Active"), ("inactive", "Inactive")],
         method="filter_status",
-        help_text="active: users who can sign in; inactive: deactivated users.",
+        help_text="active: enabled accounts; inactive: disabled accounts.",
     )
     date_joined_gte = django_filters.IsoDateTimeFilter(
         field_name="date_joined", lookup_expr="gte", help_text="Users who joined on or after this datetime."

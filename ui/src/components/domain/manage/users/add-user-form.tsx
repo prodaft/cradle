@@ -22,7 +22,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { parseQueryError, setFormFieldErrors } from '@/lib/api';
 import { USER_ROLE_OPTIONS } from '@/lib/auth';
-import { generatePassword } from '@/lib/password';
+import { generatePassword, newPasswordSchema } from '@/lib/password';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DiceSixIcon, UserPlusIcon } from '@phosphor-icons/react';
 import { fetchClient } from '@services/openapi/client';
@@ -41,10 +41,7 @@ interface AddUserFormProps {
 const addUserSchema = z.object({
     username: z.string().min(1, { error: 'Username is required' }),
     email: z.email({ error: 'Invalid email' }).min(1, { error: 'Email is required' }),
-    password: z
-        .string()
-        .min(8, { error: 'Password must be at least 8 characters' })
-        .min(1, { error: 'Password is required' }),
+    password: newPasswordSchema,
     role: z.enum(userRoleEnumValues, { error: 'Role is required' }),
     emailConfirmed: z.boolean().default(false),
     isActive: z.boolean().default(true),
@@ -205,7 +202,11 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                                 </TooltipHint>
                             }
                         />
-                        <FieldDescription>At least 8 characters</FieldDescription>
+                        <FieldDescription>
+                            Must be at least 12 characters and contain at least one
+                            uppercase letter, one lowercase letter, one digit, and one
+                            special character.
+                        </FieldDescription>
                         {errors.password && (
                             <FieldError>{errors.password.message}</FieldError>
                         )}
@@ -284,7 +285,7 @@ export default function AddUserForm({ onAdd }: AddUserFormProps) {
                         <FieldContent>
                             <FieldLabel htmlFor='isActive'>Active</FieldLabel>
                             <FieldDescription>
-                                Allow the user to sign in
+                                Allow the user to sign in once their email is confirmed
                             </FieldDescription>
                             {errors.isActive && (
                                 <FieldError>{errors.isActive.message}</FieldError>

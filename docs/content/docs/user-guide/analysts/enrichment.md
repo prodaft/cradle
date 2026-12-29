@@ -22,22 +22,21 @@ techniques below.
 
 ## Create an enrichment request
 You can create enrichment requests from the Enrichment page or directly from
-notes. When you create a request from notes, CRADLE automatically populates the
-artifact list and associated entities.
+notes. When you create a request from notes, CRADLE takes the artifact and the
+associated entities from them.
 
-When creating a request, provide the artifacts to enrich as text input, choose
-the enrichment techniques to run, and select the entities the request should be
+When creating a request, provide the artifact to enrich as text input, choose the
+enrichment techniques to run, and select the entities the request should be
 correlated with for access control and correlation.
 
   ```
   ip:1.1.1.1
-  domain:cradle.sh
-  hash:....
   ```
 
-Internally, CRADLE matches each artifact to the selected techniques. If an
-artifact does not match any technique, it is ignored and shown as ignored in
-the results.
+Each request takes exactly one artifact, counting both the text input and the
+selected notes. To enrich several, create a request for each. If the artifact
+does not match any selected technique, it is ignored and shown as ignored in the
+results.
 
 The **⋯** menu at the top right of a request's page exports the results that
 match your search as JSON, reruns the request, or deletes it.

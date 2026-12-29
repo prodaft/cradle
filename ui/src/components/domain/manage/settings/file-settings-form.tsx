@@ -531,7 +531,8 @@ export default function FileSettingsForm() {
                                                 Maximum File Size for Hashing
                                             </FieldLabel>
                                             <FieldDescription>
-                                                Maximum file size for hashing
+                                                Larger files are stored without MD5,
+                                                SHA1 and SHA256 hashes.
                                             </FieldDescription>
                                             {fieldState.invalid && (
                                                 <FieldError
@@ -578,7 +579,6 @@ export default function FileSettingsForm() {
                                             <FieldDescription>
                                                 Total size of files each user may
                                                 upload, which also caps a single file.
-                                                Administrators have no limit.
                                             </FieldDescription>
                                             {fieldState.invalid && (
                                                 <FieldError
@@ -618,7 +618,8 @@ export default function FileSettingsForm() {
                                         Process All Files
                                     </FieldLabel>
                                     <FieldDescription>
-                                        Reprocess all files with current settings
+                                        Fill in missing file details and link files to
+                                        their notes again. Existing hashes are kept.
                                     </FieldDescription>
                                 </FieldContent>
                                 <Button

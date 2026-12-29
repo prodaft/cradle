@@ -33,7 +33,7 @@ const IMAGE_SLOTS: { kind: AssetKind; label: string; description: string }[] = [
         kind: 'watermark',
         label: 'Watermark',
         description:
-            'Drawn faintly in the middle of every page. Set its size, rotation and opacity with the --report-watermark-* variables (Typography & CSS tab).',
+            'Drawn faintly in the middle of every page. Set its size, rotation and opacity with the --report-watermark-* variables (Typography & CSS section).',
     },
 ];
 

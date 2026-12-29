@@ -45,7 +45,7 @@ class URLScanEnricher(BaseEnricher):
         "extract_artifacts": models.BooleanField(
             default=True,
             blank=True,
-            help_text="Extract discovered IPs and domains as separate entries",
+            help_text="Extract discovered domains, IPs, URLs, ASNs, countries and servers as separate entries",
         ),
     }
 

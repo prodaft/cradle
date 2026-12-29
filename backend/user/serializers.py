@@ -31,7 +31,8 @@ from .utils.validators import password_validator
 
 USERNAME_HELP = "Unique username, used to sign in"
 EMAIL_HELP = "Used for notifications and password resets"
-IS_ACTIVE_HELP = "Whether the user can sign in"
+PASSWORD_HELP = "User password (min 12 chars, upper, lower, digit, special)"
+IS_ACTIVE_HELP = "Whether the account is enabled; signing in also needs a confirmed email"
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -52,7 +53,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs: Dict[str, Dict[str, List]] = {
             "username": {"validators": [], "help_text": USERNAME_HELP},
-            "password": {"help_text": "User password (min 12 chars, upper, lower, digit, special)"},
+            "password": {"help_text": PASSWORD_HELP},
         }
 
     allows_identity_change = False
@@ -66,7 +67,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
             CradleUser.username_validator(value)
         return value
 
-    def validate(self, data: Any, nocheck_pw: bool = False) -> Any:
+    def validate(self, data: Any) -> Any:
         """Refuse identity changes (403), check duplicate username/email (409), validate password (400).
 
         The refusal comes first, so a self-edit cannot learn which usernames or emails are taken.
@@ -95,7 +96,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         if "email" in data and others.filter(email=data["email"]).exists():
             raise UserAlreadyExistsException(detail="A user with this email already exists.")
 
-        if "password" in data and not nocheck_pw:
+        if "password" in data:
             try:
                 password_validation.validate_password(data["password"], password_validators=password_validator())
             except DjangoValidationError as e:
@@ -126,7 +127,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 
 class UserCreateSerializerAdmin(UserCreateSerializer):
-    """Admin serializer for user creation/update. Skips password validation, allows role/status fields."""
+    """Admin serializer for user creation/update. Allows role/status fields."""
 
     allows_identity_change = True
 
@@ -144,12 +145,9 @@ class UserCreateSerializerAdmin(UserCreateSerializer):
         ]
         extra_kwargs: Dict[str, Dict[str, List]] = {
             "username": {"validators": [], "help_text": USERNAME_HELP},
-            "password": {"help_text": "User password (admin can skip validation)"},
+            "password": {"help_text": PASSWORD_HELP},
             "is_active": {"help_text": IS_ACTIVE_HELP},
         }
-
-    def validate(self, data: Any) -> Any:
-        return super().validate(data, nocheck_pw=True)
 
     def update(self, instance: CradleUser, validated_data: dict[str, Any]):
         """Update user fields. Passwords are set through ``AdminSetPasswordView``, never here."""

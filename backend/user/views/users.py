@@ -120,6 +120,7 @@ def user_ordering(order_by: str | None) -> list:
             **get_error_responses(
                 UserErrorCodes.USERNAME_UNAVAILABLE,
                 UserErrorCodes.USER_ALREADY_EXISTS,
+                UserErrorCodes.INVALID_PASSWORD,
                 include_validation_error=True,
             ),
         },

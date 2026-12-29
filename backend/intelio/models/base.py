@@ -112,7 +112,11 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
         max_length=255, null=False, blank=False, help_text="Subclass name (e.g. CradleDigest, FalconDigest)"
     )
     user = models.ForeignKey(
-        "user.CradleUser", on_delete=models.CASCADE, related_name="digests", help_text="User who created the digest"
+        "user.CradleUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="digests",
+        help_text="User who created the digest; null once that user is deleted",
     )
 
     file: models.FileField = models.FileField(
@@ -155,7 +159,8 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.digest_type = self.__class__.__name__ if not self.digest_type else self.digest_type
+        if "digest_type" not in self.get_deferred_fields() and not self.digest_type:
+            self.digest_type = self.__class__.__name__
 
     @property
     def entry(self) -> Entry:
@@ -164,19 +169,10 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
 
     @classmethod
     def from_db(cls, db, field_names, values):
-        if cls.__name__ != "BaseDigest":
-            return super().from_db(db, field_names, values)
-
-        for i in range(len(field_names)):
-            if field_names[i] == "digest_type":
-                if cls.get_subclass(values[i]) is not None:
-                    cls = cls.get_subclass(values[i])
-                else:
-                    return super().from_db(db, field_names, values)
-
-        instance = cls.from_db(db, field_names, values)
-
-        return instance
+        """Load a row as the class of its ``digest_type``."""
+        if cls is BaseDigest and "digest_type" in field_names:
+            cls = cls.get_subclass(values[field_names.index("digest_type")]) or cls
+        return super(BaseDigest, cls).from_db(db, field_names, values)
 
     @hook(AFTER_DELETE)
     def delete_file(self):
@@ -198,20 +194,24 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
         """Tell the uploader once the digest ends, however it ended (finalize, mark_error or a failed chunk)."""
         from notifications.models import DigestCompleteNotification, DigestErrorNotification
 
+        user_id = BaseDigest.objects.filter(pk=self.pk).values_list("user_id", flat=True).first()
+        if user_id is None:
+            return
+
         if self.status == DigestStatus.ERROR:
             DigestErrorNotification.objects.create(
-                user=self.user, digest=self, message=f'Your digest "{self.title}" failed.'
+                user_id=user_id, digest=self, message=f'Your digest "{self.title}" failed.'
             )
         elif self.status in (DigestStatus.DONE, DigestStatus.WARNING):
             outcome = "finished with warnings" if self.status == DigestStatus.WARNING else "is complete"
             DigestCompleteNotification.objects.create(
-                user=self.user, digest=self, message=f'Your digest "{self.title}" {outcome}.'
+                user_id=user_id, digest=self, message=f'Your digest "{self.title}" {outcome}.'
             )
 
     @property
     def path(self):
         """Local cache path for digest file."""
-        upload_dir = os.path.join(settings.MEDIA_ROOT, "digests", str(self.user.id))
+        upload_dir = os.path.join(settings.MEDIA_ROOT, "digests")
         os.makedirs(upload_dir, exist_ok=True)
         fpath = os.path.join(upload_dir, str(self.id))
         return fpath
@@ -242,6 +242,8 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
         ``_digest`` may hand work to background tasks that finalize the digest on their own, so nothing here
         saves the whole row afterwards: that would overwrite their status, errors and warnings.
         """
+        if self.stop_without_user():
+            return
         try:
             self.ensure_local_file()
             self.status = DigestStatus.WORKING
@@ -274,6 +276,12 @@ class BaseDigest(SubclassLookupMixin, EntitiesAccessVectorMixin, LockedJSONField
         self.status = DigestStatus.ERROR
         self.save(update_fields=["status"])
         self.cleanup_local_file()
+
+    def stop_without_user(self) -> bool:
+        """End the digest with an error if its uploader was deleted: what it may import goes by their access."""
+        if self.user is None:
+            self.mark_error("The user who uploaded this digest was deleted before it was processed.")
+        return self.user is None
 
     def start_processing(self) -> None:
         """Queue the digest's processing once committed; if that fails, end the digest with an error instead."""
@@ -469,8 +477,9 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LockedJSONFieldsMixin, Lifecy
         CradleUser,
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name="enrichment_requests",
-        help_text="User who created the request",
+        help_text="User who created the request; null once that user is deleted",
     )
     enrichers_settings = models.ManyToManyField(EnricherSettings, help_text="Enrichers to run for this request")
     entities = models.ManyToManyField(
@@ -648,8 +657,11 @@ class EnrichmentRequest(EntitiesAccessVectorMixin, LockedJSONFieldsMixin, Lifecy
     def _send_enrichment_notification(self, instance):
         """Send notification when enrichment completes or fails.
 
-        Call after all enrichers have finished processing.
+        Call after all enrichers have finished processing. A request whose user was deleted has no one to tell.
         """
+        if instance.user_id is None:
+            return
+
         from notifications.models import (
             EnrichmentCompleteNotification,
             EnrichmentErrorNotification,

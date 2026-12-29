@@ -123,8 +123,8 @@ export default function AccountDangerZone({ target = 'me' }: AccountDangerZonePr
                         <AlertDialogTitle>Delete Account</AlertDialogTitle>
                         <AlertDialogDescription>
                             Your account, uploaded files, snippets and activity history
-                            will be permanently deleted. Notes you wrote stay, without
-                            an author. This action cannot be undone.
+                            will be permanently deleted. Your notes and digests stay,
+                            without an owner. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <FieldGroup className='gap-4'>

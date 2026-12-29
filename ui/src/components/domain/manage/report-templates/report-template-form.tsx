@@ -258,7 +258,8 @@ export default function ReportTemplateForm({
                                     placeholder: 'intel@example.com',
                                 })}
                                 {field('disclaimer', 'Disclaimer', {
-                                    description: 'Printed at the bottom of every page.',
+                                    description:
+                                        'Printed at the bottom of every page except the cover.',
                                     multiline: true,
                                     rows: 3,
                                 })}

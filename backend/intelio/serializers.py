@@ -175,7 +175,12 @@ class BaseDigestSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     display_name = serializers.SerializerMethodField()
     entities = EntrySerializer(many=True, read_only=True, help_text="Entities associated with this digest")
-    created_by = EssentialUserRetrieveSerializer(source="user", read_only=True, help_text="Who uploaded the digest")
+    created_by = EssentialUserRetrieveSerializer(
+        source="user",
+        read_only=True,
+        allow_null=True,
+        help_text="Who uploaded the digest; null once that user is deleted.",
+    )
 
     class Meta:
         model = BaseDigest
@@ -231,7 +236,12 @@ class BaseDigestCreateSerializer(serializers.ModelSerializer):
 class DigestNoteSerializer(serializers.ModelSerializer):
     """Serializer for notes imported by a digest."""
 
-    created_by = EssentialUserRetrieveSerializer(source="author", read_only=True, help_text="Who owns the note")
+    created_by = EssentialUserRetrieveSerializer(
+        source="author",
+        read_only=True,
+        allow_null=True,
+        help_text="Who owns the note; null once that user is deleted.",
+    )
 
     class Meta:
         model = Note
@@ -320,7 +330,12 @@ class EnrichmentRequestEnricherSerializer(EnrichmentRequestEnricherMinimal):
 class EnrichmentRequestListSerializer(serializers.ModelSerializer):
     """Serializer for enrichment request list items (summary view)."""
 
-    created_by = EssentialUserRetrieveSerializer(source="user", read_only=True, help_text="Who created the request")
+    created_by = EssentialUserRetrieveSerializer(
+        source="user",
+        read_only=True,
+        allow_null=True,
+        help_text="Who created the request; null once that user is deleted.",
+    )
     enrichers = serializers.SerializerMethodField(read_only=True)
     ignored_count = serializers.SerializerMethodField(read_only=True)
 
@@ -353,7 +368,12 @@ class EnrichmentRequestListSerializer(serializers.ModelSerializer):
 class EnrichmentRequestDetailSerializer(serializers.ModelSerializer):
     """Serializer for full enrichment request detail including ignored items."""
 
-    created_by = EssentialUserRetrieveSerializer(source="user", read_only=True, help_text="Who created the request")
+    created_by = EssentialUserRetrieveSerializer(
+        source="user",
+        read_only=True,
+        allow_null=True,
+        help_text="Who created the request; null once that user is deleted.",
+    )
     enrichers = serializers.SerializerMethodField(read_only=True)
 
     class Meta:

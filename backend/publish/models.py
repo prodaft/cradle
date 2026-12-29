@@ -213,7 +213,7 @@ class ReportTemplate(models.Model):
     disclaimer = models.TextField(
         blank=True,
         default="",
-        help_text="Text printed at the bottom of every page.",
+        help_text="Text printed at the bottom of every page except the cover.",
     )
     font_family = models.CharField(
         max_length=128,

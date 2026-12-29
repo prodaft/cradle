@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/field';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { setFormFieldErrors } from '@/lib/api';
-import { generatePassword } from '@/lib/password';
+import { generatePassword, newPasswordSchema } from '@/lib/password';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DiceSixIcon } from '@phosphor-icons/react';
 import { $api, fetchClient } from '@services/openapi/client';
@@ -31,16 +31,7 @@ import * as z from 'zod';
 
 const adminSetPasswordSchema = z
     .object({
-        newPassword: z
-            .string()
-            .min(12, { error: 'Password must be at least 12 characters' })
-            .regex(/[0-9]/, { error: 'Password must contain at least 1 digit' })
-            .regex(/[A-Z]/, {
-                error: 'Password must contain at least 1 uppercase letter',
-            })
-            .regex(/[^a-zA-Z0-9]/, {
-                error: 'Password must contain at least 1 special character',
-            }),
+        newPassword: newPasswordSchema,
         confirmNewPassword: z
             .string()
             .min(1, { error: 'Please confirm your new password' }),

@@ -543,7 +543,9 @@ export default function AddEntryClassForm({ onAdd }: AddEntryClassFormProps) {
                                     )}
                                 />
                                 <FieldDescription>
-                                    Entry classes that can be children of this class
+                                    Entry classes to look for inside this class&apos;s
+                                    entry names. Matches are linked to the entry only if
+                                    this class is an entity.
                                 </FieldDescription>
                                 {errors.children && (
                                     <FieldError>{errors.children.message}</FieldError>

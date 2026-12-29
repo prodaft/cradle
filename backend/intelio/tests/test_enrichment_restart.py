@@ -48,3 +48,10 @@ class EnrichmentRestartTest(IntelioTestCase):
                 start.assert_called_once()
                 self.request.refresh_from_db()
                 self.assertIsNotNone(self.request.started_at)
+
+    def test_request_whose_owner_was_deleted_restarts(self, start):
+        response = self.restart(user=None, completed_at=timezone.now())
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()["created_by"])
+        start.assert_called_once()

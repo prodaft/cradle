@@ -346,7 +346,8 @@ export default function UserAccountForm({
                                             Active
                                         </FieldLabel>
                                         <FieldDescription>
-                                            Disabled accounts cannot sign in
+                                            Disabled accounts cannot sign in. Active
+                                            ones also need a confirmed email.
                                         </FieldDescription>
                                     </FieldContent>
                                     <Switch

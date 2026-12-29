@@ -219,7 +219,9 @@ class ReportTemplateDetailSerializer(serializers.Serializer):
     organization = serializers.CharField(allow_blank=True, help_text="Name on the cover and in the footer.")
     tagline = serializers.CharField(allow_blank=True, help_text="Line under the organization name on the cover.")
     contact = serializers.CharField(allow_blank=True, help_text="Contact line at the bottom of the cover.")
-    disclaimer = serializers.CharField(allow_blank=True, help_text="Text printed at the bottom of every page.")
+    disclaimer = serializers.CharField(
+        allow_blank=True, help_text="Text printed at the bottom of every page except the cover."
+    )
     font_family = serializers.CharField(allow_blank=True, help_text="Font family used; empty uses the first one.")
     stylesheet = serializers.CharField(
         allow_blank=True, help_text="CSS added after the default report styles; overrides their CSS variables."
@@ -249,7 +251,7 @@ class ReportTemplateWriteSerializer(serializers.Serializer):
         required=False, allow_blank=True, max_length=512, help_text="Contact line at the bottom of the cover."
     )
     disclaimer = serializers.CharField(
-        required=False, allow_blank=True, help_text="Text printed at the bottom of every page."
+        required=False, allow_blank=True, help_text="Text printed at the bottom of every page except the cover."
     )
     font_family = serializers.CharField(
         required=False,

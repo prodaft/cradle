@@ -24,7 +24,7 @@ class OpenCTIEnricher(BaseEnricher):
         "extract_observables": models.BooleanField(
             default=False,
             blank=True,
-            help_text="Extract related observables from reports as separate entries",
+            help_text="Extract matching observables as separate entries (none while exact search is on)",
         ),
     }
 

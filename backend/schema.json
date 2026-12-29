@@ -25949,7 +25949,7 @@
                                 "inactive"
                             ]
                         },
-                        "description": "active: users who can sign in; inactive: deactivated users.\n\n* `active` - Active\n* `inactive` - Inactive"
+                        "description": "active: enabled accounts; inactive: disabled accounts.\n\n* `active` - Active\n* `inactive` - Inactive"
                     }
                 ],
                 "tags": [
@@ -26200,6 +26200,18 @@
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
                                 "examples": {
+                                    "INVALIDPASSWORD": {
+                                        "value": {
+                                            "type": "/errors/invalid-password",
+                                            "title": "Invalid Password",
+                                            "status": 400,
+                                            "detail": "Invalid Password",
+                                            "instance": "/api/example",
+                                            "timestamp": "2025-11-08T14:32:10.123456Z",
+                                            "code": "INVALID_PASSWORD"
+                                        },
+                                        "summary": "INVALID_PASSWORD"
+                                    },
                                     "VALIDATIONERROR": {
                                         "value": {
                                             "type": "/errors/validation-error",
@@ -26223,7 +26235,7 @@
                                 }
                             }
                         },
-                        "description": "VALIDATION_ERROR"
+                        "description": "INVALID_PASSWORD; VALIDATION_ERROR"
                     },
                     "401": {
                         "content": {
@@ -32559,7 +32571,8 @@
                             }
                         ],
                         "readOnly": true,
-                        "description": "Who uploaded the digest"
+                        "nullable": true,
+                        "description": "Who uploaded the digest; null once that user is deleted."
                     },
                     "created_at": {
                         "type": "string",
@@ -32760,7 +32773,8 @@
                             }
                         ],
                         "readOnly": true,
-                        "description": "Who owns the note"
+                        "nullable": true,
+                        "description": "Who owns the note; null once that user is deleted."
                     },
                     "created_at": {
                         "type": "string",
@@ -33194,7 +33208,8 @@
                             }
                         ],
                         "readOnly": true,
-                        "description": "Who created the request"
+                        "nullable": true,
+                        "description": "Who created the request; null once that user is deleted."
                     },
                     "created_at": {
                         "type": "string",
@@ -33319,7 +33334,8 @@
                             }
                         ],
                         "readOnly": true,
-                        "description": "Who created the request"
+                        "nullable": true,
+                        "description": "Who created the request; null once that user is deleted."
                     },
                     "created_at": {
                         "type": "string",
@@ -33527,7 +33543,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -33719,7 +33735,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -33784,7 +33800,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -33875,7 +33891,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -33960,7 +33976,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34083,7 +34099,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34148,7 +34164,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34213,7 +34229,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34285,7 +34301,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34423,7 +34439,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34547,7 +34563,7 @@
                     },
                     "generative_regex": {
                         "type": "string",
-                        "description": "Regex for generating child entries from parent text",
+                        "description": "Regex for generating the values that replace this class in anonymized reports",
                         "maxLength": 65536
                     },
                     "options": {
@@ -34852,15 +34868,15 @@
                     },
                     "md5_subtype": {
                         "type": "string",
-                        "description": "MIME subtype for MD5 hashes."
+                        "description": "Entry class for MD5 hashes."
                     },
                     "sha1_subtype": {
                         "type": "string",
-                        "description": "MIME subtype for SHA1 hashes."
+                        "description": "Entry class for SHA1 hashes."
                     },
                     "sha256_subtype": {
                         "type": "string",
-                        "description": "MIME subtype for SHA256 hashes."
+                        "description": "Entry class for SHA256 hashes."
                     },
                     "upload_limit": {
                         "type": "integer",
@@ -34895,17 +34911,17 @@
                     "md5_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for MD5 hashes."
+                        "description": "Entry class for MD5 hashes."
                     },
                     "sha1_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for SHA1 hashes."
+                        "description": "Entry class for SHA1 hashes."
                     },
                     "sha256_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for SHA256 hashes."
+                        "description": "Entry class for SHA256 hashes."
                     },
                     "upload_limit": {
                         "type": "integer",
@@ -34933,17 +34949,17 @@
                     "md5_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for MD5 hashes."
+                        "description": "Entry class for MD5 hashes."
                     },
                     "sha1_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for SHA1 hashes."
+                        "description": "Entry class for SHA1 hashes."
                     },
                     "sha256_subtype": {
                         "type": "string",
                         "nullable": true,
-                        "description": "MIME subtype for SHA256 hashes."
+                        "description": "Entry class for SHA256 hashes."
                     },
                     "upload_limit": {
                         "type": "integer",
@@ -36078,7 +36094,7 @@
                     "max_clique_size": {
                         "type": "integer",
                         "minimum": 0,
-                        "description": "Maximum clique size for smart linking."
+                        "description": "Sections of a note are linked together as one group while they have at most this many links."
                     },
                     "min_entities": {
                         "type": "integer",
@@ -36123,7 +36139,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "nullable": true,
-                        "description": "Maximum clique size for smart linking."
+                        "description": "Sections of a note are linked together as one group while they have at most this many links."
                     },
                     "min_entities": {
                         "type": "integer",
@@ -36162,7 +36178,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "nullable": true,
-                        "description": "Maximum clique size for smart linking."
+                        "description": "Sections of a note are linked together as one group while they have at most this many links."
                     },
                     "min_entities": {
                         "type": "integer",
@@ -37698,7 +37714,7 @@
                     },
                     "disclaimer": {
                         "type": "string",
-                        "description": "Text printed at the bottom of every page."
+                        "description": "Text printed at the bottom of every page except the cover."
                     },
                     "font_family": {
                         "type": "string",
@@ -37835,7 +37851,7 @@
                     },
                     "is_active": {
                         "type": "boolean",
-                        "description": "Whether the user can sign in"
+                        "description": "Whether the account is enabled; signing in also needs a confirmed email"
                     }
                 }
             },
@@ -38373,7 +38389,7 @@
                     },
                     "disclaimer": {
                         "type": "string",
-                        "description": "Text printed at the bottom of every page."
+                        "description": "Text printed at the bottom of every page except the cover."
                     },
                     "font_family": {
                         "type": "string",
@@ -38434,7 +38450,7 @@
                     },
                     "disclaimer": {
                         "type": "string",
-                        "description": "Text printed at the bottom of every page."
+                        "description": "Text printed at the bottom of every page except the cover."
                     },
                     "font_family": {
                         "type": "string",
@@ -39275,7 +39291,7 @@
             },
             "UserCreateSerializerAdminRequest": {
                 "type": "object",
-                "description": "Admin serializer for user creation/update. Skips password validation, allows role/status fields.",
+                "description": "Admin serializer for user creation/update. Allows role/status fields.",
                 "properties": {
                     "username": {
                         "type": "string",
@@ -39293,7 +39309,7 @@
                     "password": {
                         "type": "string",
                         "minLength": 1,
-                        "description": "User password (admin can skip validation)",
+                        "description": "User password (min 12 chars, upper, lower, digit, special)",
                         "maxLength": 128
                     },
                     "vim_mode": {
@@ -39325,7 +39341,7 @@
                     },
                     "is_active": {
                         "type": "boolean",
-                        "description": "Whether the user can sign in"
+                        "description": "Whether the account is enabled; signing in also needs a confirmed email"
                     }
                 },
                 "required": [
@@ -39398,7 +39414,7 @@
                     },
                     "is_active": {
                         "type": "boolean",
-                        "description": "Whether the user can sign in"
+                        "description": "Whether the account is enabled; signing in also needs a confirmed email"
                     },
                     "has_password": {
                         "type": "boolean",

@@ -115,7 +115,7 @@ export default function DigestsTable({
                             className='truncate w-32'
                             title={item.created_by?.username}
                         >
-                            {truncateText(item.created_by?.username || '', 16)}
+                            {truncateText(item.created_by?.username || 'N/A', 16)}
                         </div>
                     );
                 },

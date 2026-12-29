@@ -15,7 +15,7 @@ def digest_chunk(digest_id, start, end, last):
     """Process a chunk of Falcon digest data. If last=True, marks digest done and refreshes edges."""
     digest = BaseDigest.objects.get(id=digest_id)
 
-    if digest.status == DigestStatus.ERROR:
+    if digest.status == DigestStatus.ERROR or digest.stop_without_user():
         return
 
     try:

@@ -516,8 +516,9 @@ export default function EnrichmentRequestDialog({
                                 />
                             )}
                             <FieldDescription id={entitiesDescId}>
-                                Leave empty to keep the request visible only to you
-                                (unless you attach entities for shared access).
+                                Leave empty to keep the request visible only to you and
+                                admins. With entities, users who can read all of them
+                                also see it in their list.
                             </FieldDescription>
                         </Field>
 

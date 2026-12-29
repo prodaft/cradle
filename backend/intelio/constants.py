@@ -30,26 +30,6 @@ INTELIO_ENRICHMENT_MESSAGE_ACTION_DENIED_DEFAULT = (
     "You do not have permission to perform this action on this enrichment."
 )
 
-# OpenCTI enricher: fields stripped from API payloads for lighter storage (see Cortex-Analyzers/opencti).
-INTELIO_OPENCTI_RESULT_TRIM_MAP = {
-    "observable": [
-        "objectMarkingIds",
-        "objectLabelIds",
-        "externalReferencesIds",
-        "indicatorsIds",
-        "parent_types",
-    ],
-    "report": {
-        "objects",
-        "objectMarkingIds",
-        "externalReferencesIds",
-        "objectLabelIds",
-        "parent_types",
-        "objectsIds",
-        "x_opencti_graph_data",
-    },
-}
-
 # Falcon digest: Celery chunk sizes for objects and relations.
 INTELIO_FALCON_DIGEST_CHUNK_SIZE = 1000
 INTELIO_FALCON_DIGEST_REL_CHUNK_SIZE = 4000

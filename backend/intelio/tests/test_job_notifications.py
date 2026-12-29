@@ -11,12 +11,13 @@ from entries.models import EntryClass
 from intelio.enums import EnrichmentStatus
 from intelio.models.base import EnricherSettings, EnrichmentRequest
 from intelio.models.digest.cradle import CradleDigest
-from intelio.tasks.core import fail_stuck_enrichments, start_enrich
+from intelio.tasks.core import fail_stuck_enrichments, run_enricher, start_enrich
 from notifications.models import (
     DigestCompleteNotification,
     DigestErrorNotification,
     EnrichmentCompleteNotification,
     EnrichmentErrorNotification,
+    MessageNotification,
 )
 from user.models import CradleUser
 
@@ -122,3 +123,55 @@ class EnrichmentNotificationTest(JobNotificationTestCase):
         self.assertEqual(self.request.status, EnrichmentStatus.ERROR)
         self.assertEqual(EnrichmentErrorNotification.objects.filter(user=self.user).count(), 1)
         self.assertFalse(EnrichmentCompleteNotification.objects.exists())
+
+
+class OwnerlessEnrichmentTest(JobNotificationTestCase):
+    """A request outlives its deleted user, so it has to end without anyone to notify."""
+
+    def setUp(self):
+        super().setUp()
+        ip = EntryClass.objects.create(type=EntryType.ARTIFACT, subtype="ip")
+        self.settings = EnricherSettings.objects.create(enricher_type="VirusTotalEnricher", enabled=True)
+        self.settings.for_eclasses.add(ip)
+        self.request = self.create_request()
+        EnrichmentRequest.objects.update(user=None)
+
+    def create_request(self):
+        request = EnrichmentRequest.objects.create(
+            title="r", user=self.user, artifact={"entry_class": "ip", "name": "1.1.1.1"}
+        )
+        request.enrichers_settings.add(self.settings)
+        return request
+
+    @patch("entries.tasks.refresh_edges_materialized_view.apply_async")
+    @patch("intelio.runner.docker_runner.run_enricher_container")
+    def test_finished_run_still_refreshes_the_graph(self, container, refresh):
+        run_enricher(self.settings.id, self.request.id)
+
+        container.assert_called_once()
+        refresh.assert_called_once()
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.status, EnrichmentStatus.DONE)
+        self.assertFalse(MessageNotification.objects.exists())
+
+    @patch("intelio.runner.docker_runner.run_enricher_container", side_effect=RuntimeError)
+    def test_failed_run_ends_in_error(self, container):
+        run_enricher(self.settings.id, self.request.id)
+
+        container.assert_called_once()
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.status, EnrichmentStatus.ERROR)
+        self.assertFalse(MessageNotification.objects.exists())
+
+    def test_stuck_request_does_not_block_the_others(self):
+        owned = self.create_request()
+        EnrichmentRequest.objects.update(
+            status=EnrichmentStatus.WORKING, started_at=timezone.now() - timedelta(hours=1)
+        )
+
+        fail_stuck_enrichments()
+
+        for request in (self.request, owned):
+            request.refresh_from_db()
+            self.assertEqual(request.status, EnrichmentStatus.ERROR)
+        self.assertEqual([n.user for n in EnrichmentErrorNotification.objects.all()], [self.user])

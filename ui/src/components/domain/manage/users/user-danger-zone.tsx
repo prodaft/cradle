@@ -43,7 +43,7 @@ export default function UserDangerZone({ userId, username }: UserDangerZoneProps
             <ConfirmDialog
                 open={isDeleteOpen}
                 onOpenChange={setIsDeleteOpen}
-                description="This user's account, uploaded files, snippets and activity history will be permanently deleted. Notes they wrote stay, without an author. This action cannot be undone."
+                description="This user's account, uploaded files, snippets and activity history will be permanently deleted. Their notes and digests stay, without an owner. This action cannot be undone."
                 confirmPhrase={username || 'DELETE'}
                 onConfirmAsync={() => deleteUser.mutateAsync()}
                 errorTitle='Could not delete user'
