@@ -7,41 +7,74 @@ on:
       - main
   pull_request:
 
+env:
+  UV_PYTHON_PREFERENCE: only-managed
+
 jobs:
-  flake8:
-    name: Static Analysis - flake8
-    runs-on: ubuntu-latest
+  ruff:
+    name: Static Analysis - ruff
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ./backend
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.8"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run ruff
+        run: uv run ruff check .
+
+  schema:
+    name: OpenAPI Schema Up To Date
+    runs-on: ubuntu-26.04
+    container:
+      image: ghcr.io/osgeo/gdal:ubuntu-small-3.13.3
+    defaults:
+      run:
+        working-directory: ./backend
+    env:
+      SECRET_KEY: schema-check
+      DEBUG: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.8"
           enable-cache: true
 
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: "3.11"
+      - name: Install system dependencies
+        run: |
+          apt update
+          apt install -y libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: Install dependencies
-        run: uv sync --extra dev
-      - name: Run flake8
-        run: uv run flake8 --verbose .
+        run: uv sync --locked
+      - name: Regenerate schema and compare with the committed schema.json
+        run: |
+          uv run python3 manage.py spectacular --format openapi-json --file /tmp/schema.json --settings=cradle.settings_test
+          diff -q schema.json /tmp/schema.json || {
+            echo "::error::backend/schema.json is stale. Regenerate it with: python manage.py spectacular --format openapi-json --file schema.json"
+            exit 1
+          }
 
   tests:
     name: Run Django Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     container:
-      image: ghcr.io/osgeo/gdal:ubuntu-small-latest
+      image: ghcr.io/osgeo/gdal:ubuntu-small-3.13.3
     defaults:
       run:
         working-directory: ./backend
     services:
       postgres:
-        image: pgrouting/pgrouting:16-3.5-3.7
+        image: pgrouting/pgrouting:19-3.7-4.0
         env:
           POSTGRES_DB: "cradledb"
           POSTGRES_USER: "postgres"
@@ -55,7 +88,7 @@ jobs:
           --health-retries 5
 
       redis:
-        image: redis:7.2
+        image: redis:8-alpine
         ports:
           - 6379:6379
         options: >-
@@ -64,16 +97,29 @@ jobs:
           --health-timeout 5s
           --health-retries 3
 
+      minio:
+        image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+        command: server /data
+        env:
+          MINIO_ROOT_USER: "admin"
+          MINIO_ROOT_PASSWORD: "cradle_minio"
+        options: >-
+          --health-cmd "mc ready local"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.8"
           enable-cache: true
 
       - name: Cache APT packages
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             /var/cache/apt
@@ -84,9 +130,9 @@ jobs:
       - name: Install system dependencies
         run: |
           apt update
-          apt install -y python3-pip
+          apt install -y libmagic1 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-liberation fonts-roboto
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --locked
       - name: Settings Copy
         run: cp cradle/settings_test.py cradle/settings.py
       - name: Apply Migrations
@@ -95,5 +141,5 @@ jobs:
           uv run python3 manage.py check
       - name: Run Tests with Coverage
         run: |
-          uv run coverage run manage.py test
+          uv run coverage run -m pytest
           uv run coverage report

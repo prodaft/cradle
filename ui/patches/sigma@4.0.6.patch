@@ -1,0 +1,39 @@
+diff --git a/dist/factory-0b00f90f.cjs.dev.js b/dist/factory-0b00f90f.cjs.dev.js
+index 1c64472164226471f09bd9c97120a5f6238ceb56..4c001220859c07a9cb9f78c29fc4a2df26358080 100644
+--- a/dist/factory-0b00f90f.cjs.dev.js
++++ b/dist/factory-0b00f90f.cjs.dev.js
+@@ -2660,7 +2660,7 @@ var INF = 1e20;
+  */
+ 
+ function createSDFGenerator(fontSize, fontFamily, fontWeight, fontStyle, buffer) {
+-  var canvasSize = fontSize + buffer * 4;
++  var canvasSize = Math.ceil(fontSize + buffer * 4);
+   var canvas = document.createElement("canvas");
+   canvas.width = canvasSize;
+   canvas.height = canvasSize;
+diff --git a/dist/factory-63e3ce33.esm.js b/dist/factory-63e3ce33.esm.js
+index 67eea55257c7490f1c04ddf1e7424dcd0e7e5a05..8022c486fc005c10e988cde16d5cd31fd4027d0f 100644
+--- a/dist/factory-63e3ce33.esm.js
++++ b/dist/factory-63e3ce33.esm.js
+@@ -2658,7 +2658,7 @@ var INF = 1e20;
+  */
+ 
+ function createSDFGenerator(fontSize, fontFamily, fontWeight, fontStyle, buffer) {
+-  var canvasSize = fontSize + buffer * 4;
++  var canvasSize = Math.ceil(fontSize + buffer * 4);
+   var canvas = document.createElement("canvas");
+   canvas.width = canvasSize;
+   canvas.height = canvasSize;
+diff --git a/dist/factory-7432f98c.cjs.prod.js b/dist/factory-7432f98c.cjs.prod.js
+index d75112303df120adabdc0ec8aa1bd2902318a0e2..fdc743c70a5f2dc8832d2c352dada84853f83ba1 100644
+--- a/dist/factory-7432f98c.cjs.prod.js
++++ b/dist/factory-7432f98c.cjs.prod.js
+@@ -2660,7 +2660,7 @@ var INF = 1e20;
+  */
+ 
+ function createSDFGenerator(fontSize, fontFamily, fontWeight, fontStyle, buffer) {
+-  var canvasSize = fontSize + buffer * 4;
++  var canvasSize = Math.ceil(fontSize + buffer * 4);
+   var canvas = document.createElement("canvas");
+   canvas.width = canvasSize;
+   canvas.height = canvasSize;

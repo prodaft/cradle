@@ -1,34 +1,47 @@
+"""Django admin for the Note model."""
+
 from django.contrib import admin
-from .models import Note, ArchivedNote
+
+from .models import Note
+from .revisions import record_revision, revision_details
 
 
 @admin.register(Note)
 class NoteAdmin(admin.ModelAdmin):
+    """Admin for Note model: list, filter, search, and save hooks."""
+
     list_display = (
         "id",
         "content",
-        "publishable",
-        "timestamp",
         "author",
         "editor",
-        "edit_timestamp",
+        "created_at",
+        "updated_at",
     )
-    list_filter = ("publishable", "timestamp", "author", "editor")
+    list_filter = ("author", "editor", "created_at")
     search_fields = ("content", "author__username", "editor__username")
-    readonly_fields = ("id", "timestamp", "edit_timestamp")
+    readonly_fields = ("id", "created_at", "updated_at")
 
     def save_model(self, request, obj, form, change):
-        """Override to handle any additional logic when saving the note."""
+        """Set author on create, editor on update, and record the content as a revision and history event."""
         if not obj.pk:
-            obj.author = request.user  # Set the author when creating
+            obj.author = request.user
         else:
-            obj.editor = request.user  # Update the editor on edit
+            obj.editor = request.user
         super().save_model(request, obj, form, change)
+        revision, joined = record_revision(obj, request.user)
+        if not change:
+            obj.log_create(request.user, revision_details(revision))
+        elif joined:
+            obj.log_edit(request.user, revision_details(revision))
 
+    def delete_model(self, request, obj):
+        """Record the deletion, propagated to the entries the note links, before deleting."""
+        obj.log_delete(request.user)
+        super().delete_model(request, obj)
 
-@admin.register(ArchivedNote)
-class ArchivedNoteAdmin(admin.ModelAdmin):
-    list_display = ("id", "content", "publishable", "timestamp")
-    list_filter = ("publishable", "timestamp")
-    search_fields = ("content",)
-    readonly_fields = ("id", "timestamp")
+    def delete_queryset(self, request, queryset):
+        """Record each deletion of a bulk delete, as ``delete_model`` does."""
+        for note in queryset:
+            note.log_delete(request.user)
+        super().delete_queryset(request, queryset)
